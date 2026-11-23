@@ -1,14 +1,338 @@
 package com.wasimaster.wmchroma.ui.pick
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.Pending
 import com.wasimaster.wmchroma.R
-import com.wasimaster.wmchroma.ui.common.EmptyNote
+import com.wasimaster.wmchroma.Wiring
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Gamut
+import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.image.Plane
+import com.wasimaster.wmchroma.engine.measure.Contrast
+import com.wasimaster.wmchroma.engine.measure.Method
+import com.wasimaster.wmchroma.engine.names.Describe
+import com.wasimaster.wmchroma.engine.parse.Parse
+import com.wasimaster.wmchroma.settings.S
+import com.wasimaster.wmchroma.ui.LocalHost
+import com.wasimaster.wmchroma.ui.common.ColourEntryDialog
+import com.wasimaster.wmchroma.ui.common.CopyGlyph
+import com.wasimaster.wmchroma.ui.common.FormatRow
 import com.wasimaster.wmchroma.ui.common.TabScaffold
+import com.wasimaster.wmchroma.ui.common.channelText
+import com.wasimaster.wmchroma.ui.common.copyFormat
+import com.wasimaster.wmchroma.ui.common.fits
+import com.wasimaster.wmchroma.ui.common.formatOptions
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.rememberCopier
+import com.wasimaster.wmchroma.ui.common.rememberNames
+import com.wasimaster.wmchroma.ui.common.shownFormats
+import com.wasimaster.wmchroma.ui.common.spoken
+import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
+import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.Swatch
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.shown
+import com.wasimaster.wmchroma.ui.pickers.ChannelSlider
+import com.wasimaster.wmchroma.ui.pickers.PlaneView
+import com.wasimaster.wmchroma.ui.pickers.PlaneWords
+import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Redo
+import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Undo
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentPaste
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Edit
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
+
+/** Spaces a slider set can show, with the label it is shown under. */
+private val SLIDER_SPACES = listOf(
+    "oklch" to Space.OKLCH, "oklab" to Space.OKLAB, "srgb" to Space.SRGB, "hsl" to Space.HSL, "hsv" to Space.HSV,
+    "hwb" to Space.HWB, "lab" to Space.LAB, "lch" to Space.LCH, "hct" to Space.HCT, "p3" to Space.DISPLAY_P3,
+)
 
 @Composable
 fun PickScreen(open: (String) -> Unit) {
-    TabScaffold(title = stringResource(R.string.tab_pick), open = open) {
-        EmptyNote(stringResource(R.string.soon))
+    val host = LocalHost.current
+    val p = host.prefs
+    val session = host.session
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    var entering by remember { mutableStateOf(false) }
+
+    // A colour handed in from outside (shared text, a tile): it becomes the colour being edited.
+    LaunchedEffect(Unit) {
+        Wiring.pending.filterNotNull().filterIsInstance<Pending.Edit>().collect { e ->
+            Wiring.pending.value = null
+            val c = Parse.colour(e.text)
+            if (c != null) session.commit(c) else host.say(context.getString(R.string.no_colour_in, e.text.take(40)))
+        }
+    }
+
+    val clipHasText = remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val cm = context.getSystemService(ClipboardManager::class.java)
+        clipHasText.value = cm?.primaryClipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
+    }
+
+    TabScaffold(stringResource(R.string.tab_pick), open, actions = {
+        if (p[S.pasteChip] && clipHasText.value) IconButton(onClick = {
+            val cm = context.getSystemService(ClipboardManager::class.java)
+            val text = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+            val c = Parse.colour(text) ?: Parse.all(text).firstOrNull()?.colour
+            if (c != null) { session.commit(c); haptics.confirm() } else { haptics.reject(); host.say(context.getString(R.string.no_colour_in, text.take(40))) }
+        }) { Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste)) }
+        IconButton(onClick = { if (session.undo()) haptics.click() }, enabled = session.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
+        IconButton(onClick = { if (session.redo()) haptics.click() }, enabled = session.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
+    }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Header(session.colour, onEdit = { entering = true })
+            Editor()
+            Formats(session.colour)
+        }
+    }
+    if (entering) {
+        ColourEntryDialog(
+            initial = com.wasimaster.wmchroma.engine.format.Formats.Hex.write(session.committed),
+            onDismiss = { entering = false },
+            onColour = { session.commit(it); entering = false; haptics.confirm() },
+        )
+    }
+}
+
+/** The colour itself, large, with its hex, its name, where it fits and how it reads on white and black. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Header(colour: Colour, onEdit: () -> Unit) {
+    val host = LocalHost.current
+    val p = host.prefs
+    val copy = rememberCopier()
+    var copies by remember { mutableIntStateOf(0) }
+    val name = nameOf(colour)
+    val format = copyFormat(p)
+    val text = format.write(colour, formatOptions(p))
+    val hex = com.wasimaster.wmchroma.engine.format.Formats.Hex.write(colour, formatOptions(p))
+    val spokenText = spoken(p, colour, name)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Swatch(
+            colour,
+            Modifier
+                .size(width = 132.dp, height = 104.dp)
+                .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.edit), onLongClick = onEdit) { copy(text); copies++ },
+            SquircleShape(22.dp),
+            label = spokenText,
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    hex,
+                    Modifier.weight(1f, fill = false).combinedClickable(onClickLabel = stringResource(R.string.edit), onClick = onEdit),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
+                IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.entry_title), Modifier.size(20.dp)) }
+            }
+            Text(name ?: Describe.plain(colour), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GamutTag(colour)
+                IconButton(onClick = { copy(text); copies++ }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
+            }
+        }
+    }
+    ContrastStrip(colour)
+}
+
+@Composable
+private fun GamutTag(c: Colour) {
+    val g = fits(c)
+    val text = stringResource(
+        when (g) {
+            Gamut.SRGB -> R.string.gamut_srgb
+            Gamut.DISPLAY_P3 -> R.string.gamut_p3
+            Gamut.REC2020 -> R.string.gamut_2020
+            null -> R.string.gamut_none
+        },
+    )
+    val cc = LocalChromaColors.current
+    val warn = g != Gamut.SRGB
+    Text(
+        text,
+        Modifier.clip(SquircleShape(8.dp)).background(if (warn) cc.warn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (warn) cc.warn else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** "Aa" in the colour on the backgrounds the person chose, with the measure they chose. */
+@Composable
+private fun ContrastStrip(c: Colour) {
+    val p = LocalHost.current.prefs
+    val surface = MaterialTheme.colorScheme.surface
+    val bgs = when (p[S.contrastBg]) {
+        "white" -> listOf(Colour.White)
+        "black" -> listOf(Colour.Black)
+        "surface" -> listOf(Colour.fromArgb(surface.toArgb()))
+        else -> listOf(Colour.White, Colour.Black)
+    }
+    val method = p[S.contrastMethod]
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (bg in bgs) {
+            val wcag = Contrast.wcag(c, bg)
+            val apca = Contrast.apca(c, bg)
+            val cc = LocalChromaColors.current
+            val pass = when (method) {
+                "apca" -> kotlin.math.abs(apca) >= 60
+                else -> wcag >= 4.5
+            }
+            val label = buildString {
+                if (method != "apca") append(Contrast.wcagText(wcag)).append(' ').append(Contrast.wcagLevel(wcag))
+                if (method == "both") append(" · ")
+                if (method != "wcag") append("Lc ").append(kotlin.math.abs(apca).toInt())
+            }
+            Row(
+                Modifier.weight(1f).clip(SquircleShape(12.dp)).background(bg.shown()).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = c.shown())
+                Spacer(Modifier.width(10.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = if (bg.oklch.c1 > 0.5) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFEEEEEE), maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                Canvas(Modifier.size(8.dp)) { drawCircle(if (pass) cc.pass else cc.fail) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Editor() {
+    val host = LocalHost.current
+    val p = host.prefs
+    val session = host.session
+    val colour = session.colour
+    val plane = Plane.of(p[S.model])
+    val hue = com.wasimaster.wmchroma.ui.pickers.hueOn(plane, colour, session.hue)
+    val words = PlaneWords(
+        stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
+        stringResource(R.string.plane_more), stringResource(R.string.plane_less),
+    )
+    val describe: (Colour) -> String = { Describe.plain(it) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pl in Plane.entries) {
+            FilterChip(selected = pl == plane, onClick = { p[S.model] = pl.id }, label = { Text(stringResource(planeLabel(pl))) })
+        }
+    }
+    PlaneView(
+        plane = plane, hue = hue, colour = colour, words = words, describe = describe,
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.2f),
+        showFence = p[S.fence], useP3 = p[S.fenceP3],
+        onChange = { session.preview(it) },
+        onCommit = { session.commit(it) },
+    )
+    Spacer(Modifier.height(8.dp))
+    val inPlane = colour.to(plane.space).let { s -> if (s[plane.space.hueIndex].isNaN()) s.with(plane.space.hueIndex, hue) else s }
+    val detents = if (p[S.detents]) (0 until 360 step p[S.detentStep]).map { it.toDouble() } + 360.0 else emptyList()
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        ChannelSlider(
+            inPlane, plane.space.hueIndex, stringResource(R.string.ch_hue), channelText(plane.space, plane.space.hueIndex, inPlane[plane.space.hueIndex]),
+            detents = detents, detentPull = 3.0,
+            onChange = { c -> session.hue = c[plane.space.hueIndex]; session.preview(c) },
+            onCommit = { c -> session.hue = c[plane.space.hueIndex]; session.commit(c) },
+        )
+        ChannelSlider(
+            colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
+            onChange = { session.preview(it) }, onCommit = { session.commit(it) },
+        )
+    }
+    val shown = p[S.sliders]
+    for ((id, space) in SLIDER_SPACES) {
+        if (id !in shown) continue
+        SliderSet(space, colour)
+    }
+}
+
+private fun planeLabel(p: Plane) = when (p) {
+    Plane.OKLCH -> R.string.m_oklch
+    Plane.HSV -> R.string.m_hsv
+    Plane.HSL -> R.string.m_hsl
+    Plane.LCH -> R.string.m_lch
+}
+
+/** Three sliders for one space, each track showing what its coordinate would do. */
+@Composable
+private fun SliderSet(space: Space, colour: Colour) {
+    val session = LocalHost.current.session
+    val p = LocalHost.current.prefs
+    val c = colour.to(space).let { s -> if (space.hueIndex >= 0 && s[space.hueIndex].isNaN()) s.with(space.hueIndex, session.hue) else s }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp).animateContentSize()) {
+        Text(space.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        for (i in 0..2) {
+            val ch = space.channels[i]
+            ChannelSlider(
+                c, i, ch.label.take(1).let { if (space == Space.OKLCH || space == Space.LCH || space == Space.HCT) ch.id.uppercase() else it }, channelText(space, i, c[i], p[S.precision]),
+                onChange = { session.preview(it) }, onCommit = { session.commit(it) },
+            )
+        }
+    }
+}
+
+/** Every format the person asked to see, each a tap from the clipboard. */
+@Composable
+private fun Formats(colour: Colour) {
+    val p = LocalHost.current.prefs
+    val names = rememberNames() ?: com.wasimaster.wmchroma.engine.names.Names.Empty
+    val o = formatOptions(p)
+    val list = shownFormats(p, names)
+    Spacer(Modifier.height(16.dp))
+    Text(stringResource(R.string.formats), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    for ((i, f) in list.withIndex()) {
+        if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        FormatRow(f.label, f.write(colour, o))
     }
 }

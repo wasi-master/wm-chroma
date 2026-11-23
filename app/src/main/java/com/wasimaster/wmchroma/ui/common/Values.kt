@@ -1,0 +1,89 @@
+package com.wasimaster.wmchroma.ui.common
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.wasimaster.wmchroma.Wiring
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Gamut
+import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.format.AlphaMode
+import com.wasimaster.wmchroma.engine.format.Format
+import com.wasimaster.wmchroma.engine.format.FormatOptions
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.format.num
+import com.wasimaster.wmchroma.engine.names.Describe
+import com.wasimaster.wmchroma.engine.names.Names
+import com.wasimaster.wmchroma.prefs.PrefStore
+import com.wasimaster.wmchroma.settings.S
+import com.wasimaster.wmchroma.ui.LocalHost
+
+/** How the person likes values written, from their settings. */
+fun formatOptions(p: PrefStore) = FormatOptions(
+    precision = p[S.precision],
+    hexUpper = p[S.hexUpper],
+    hexHash = p[S.hexHash],
+    legacy = p[S.cssLegacy],
+    alpha = when (p[S.alphaHex]) {
+        "always" -> AlphaMode.ALWAYS
+        "never" -> AlphaMode.NEVER
+        else -> AlphaMode.AUTO
+    },
+)
+
+/** The person's own template, when they have written one. */
+fun customFormat(p: PrefStore, names: Names): Format? =
+    p[S.customFormat].takeIf { it.isNotBlank() }?.let { pattern -> Formats.template(pattern) { c -> names.nearest(c).firstOrNull()?.name.orEmpty() } }
+
+/** The formats shown in a colour's detail, in the person's order, their own last. */
+fun shownFormats(p: PrefStore, names: Names): List<Format> =
+    p[S.formatsShown].mapNotNull { Formats.byId(it) } + listOfNotNull(customFormat(p, names))
+
+/** The format a tap on a swatch copies. */
+fun copyFormat(p: PrefStore): Format = Formats.byId(p[S.copyFormat]) ?: Formats.Hex
+
+/** The name list in force, or null when names are off. */
+@Composable
+fun rememberNames(): Names? {
+    val p = LocalHost.current.prefs
+    val full by Wiring.names.collectAsState()
+    return when (p[S.names]) {
+        "off" -> null
+        "css" -> Wiring.cssNames
+        else -> full
+    }
+}
+
+/** The nearest name, or null when names are off or not loaded yet. */
+@Composable
+fun nameOf(c: Colour): String? {
+    val names = rememberNames() ?: return null
+    val argb = c.toArgb()
+    return remember(names, argb) { names.nearest(c).firstOrNull()?.name }
+}
+
+/** What TalkBack says for a colour, as the accessibility settings ask. */
+fun spoken(p: PrefStore, c: Colour, name: String?): String = when (p[S.describe]) {
+    "name" -> name ?: Describe.plain(c)
+    "value" -> Formats.Hex.write(c)
+    else -> Describe.plain(c)
+}
+
+/** A coordinate as a person reads it: 0 to 255 for RGB, percent for fractions, degrees for hue. */
+fun channelText(space: Space, i: Int, v: Double, precision: Int = 2): String {
+    if (i == 3) return "${num(v * 100, 0)}%"
+    if (v.isNaN()) return "—"
+    val ch = space.channels[i]
+    return when {
+        ch.hue -> "${num(v, 1)}°"
+        space == Space.SRGB -> num(v * 255, 0)
+        space == Space.DISPLAY_P3 || space == Space.SRGB_LINEAR || space == Space.REC2020 -> num(v, precision + 1)
+        ch.percent -> "${num(v * 100, 1)}%"
+        space == Space.OKLCH || space == Space.OKLAB -> num(v, precision + 1)
+        else -> num(v, 1)
+    }
+}
+
+/** Which gamut a colour first fits. */
+fun fits(c: Colour): Gamut? = Gamut.entries.firstOrNull { c.inGamut(it, 1e-5) }

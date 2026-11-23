@@ -57,6 +57,15 @@ import com.wasimaster.wmchroma.ui.settings.ProvideSettingsKit
 import com.wasimaster.wmchroma.ui.settings.SettingsHome
 import com.wasimaster.wmchroma.ui.settings.SettingsPageScreen
 import com.wasimaster.wmchroma.ui.settings.SettingsSearchScreen
+import com.wasimaster.wmchroma.ui.settings.DiagnosticsScreen
+import com.wasimaster.wmchroma.ui.settings.applyWindowGamut
+import com.wasimaster.wmchroma.ui.kit.LocalGamut
+import com.wasimaster.wmchroma.ui.kit.LocalVision
+import com.wasimaster.wmchroma.engine.Gamut
+import com.wasimaster.wmchroma.engine.vision.Kind
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.ui.platform.LocalContext
 import com.wasimaster.wmchroma.ui.kit.ChromaTheme
 import com.wasimaster.wmchroma.ui.kit.LocalHapticSpec
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
@@ -80,7 +89,12 @@ fun AppRoot() {
     val motion = remember(p[S.motionLevel], p[S.motionSpeed], systemOff) { Looks.motion(p, systemOff) }
     val haptics = remember(p[S.haptics], p[S.hapticDetents], p[S.hapticDrag], p[S.hapticConfirm], p[S.hapticStrength]) { Looks.haptics(p) }
     val seed = host.session.committed.toArgb()
-    CompositionLocalProvider(LocalMotion provides motion) {
+    val context = LocalContext.current
+    val activity = remember(context) { generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull() }
+    val wantWide = p[S.wideGamut] == "auto"
+    val wide = remember(wantWide, activity) { applyWindowGamut(activity, wantWide) }
+    val vision = Kind.of(p[S.vision])
+    CompositionLocalProvider(LocalMotion provides motion, LocalGamut provides (if (wide) Gamut.DISPLAY_P3 else Gamut.SRGB), LocalVision provides vision) {
         ChromaTheme(Looks.look(p, seed)) {
             CompositionLocalProvider(
                 LocalHost provides host,
@@ -189,6 +203,7 @@ private fun Graph(nav: NavHostController, start: String) {
             composable("settings") { SettingsHome(open = open, onBack = back) }
             composable("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
             for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
+            composable("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
         }
     }
 }

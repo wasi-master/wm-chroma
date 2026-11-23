@@ -112,6 +112,9 @@ fun SettingsPageScreen(page: Page, onBack: () -> Unit, open: (String) -> Unit) {
                 for (s in shown) item(visible = p.visible(s), level = s.level) { AutoRow(s) }
             }
         }
+        if (page == Page.LOOK) SettingsGroup(stringResource(R.string.diag_screen)) {
+            item { NavRow(title = stringResource(R.string.diagnostics), subtitle = stringResource(R.string.diagnostics_sum), route = "settings/diagnostics") { open("settings/diagnostics") } }
+        }
         if (page == Page.ABOUT) AboutRows()
     }
 }

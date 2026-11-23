@@ -2,6 +2,7 @@ package com.wasimaster.wmchroma.state
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.wasimaster.wmchroma.engine.Colour
@@ -10,13 +11,29 @@ import com.wasimaster.wmchroma.engine.Colour
  * What the person is working on, shared by every screen: the colour in the editor and the last
  * one they settled on. [colour] moves with a finger; [committed] moves when the finger lifts,
  * and the theme follows [committed] so the chrome does not flicker through a drag.
+ *
+ * Each commit is a step that Undo and Redo walk, up to [LIMIT] back.
  */
 @Stable
-class Session {
-    var colour by mutableStateOf(DEFAULT)
+class Session(initial: Colour = DEFAULT) {
+    var colour by mutableStateOf(initial)
         private set
-    var committed by mutableStateOf(DEFAULT)
+    var committed by mutableStateOf(initial)
         private set
+
+    /** The hue the editor keeps for a grey, which has none of its own. */
+    var hue by mutableDoubleStateOf(initial.oklch.c3.takeIf { !it.isNaN() } ?: 40.0)
+
+    var canUndo by mutableStateOf(false)
+        private set
+    var canRedo by mutableStateOf(false)
+        private set
+
+    /** Called after each commit, so the store can keep it. */
+    var onCommit: ((Colour) -> Unit)? = null
+
+    private val past = ArrayDeque<Colour>()
+    private val future = ArrayDeque<Colour>()
 
     /** A change in progress. */
     fun preview(c: Colour) {
@@ -25,11 +42,39 @@ class Session {
 
     /** A change the person meant: the end of a drag, a typed value, a swatch opened. */
     fun commit(c: Colour = colour) {
+        if (c != committed) {
+            past.addLast(committed)
+            while (past.size > LIMIT) past.removeFirst()
+            future.clear()
+        }
+        set(c)
+    }
+
+    fun undo(): Boolean {
+        val prev = past.removeLastOrNull() ?: return false
+        future.addLast(committed)
+        set(prev)
+        return true
+    }
+
+    fun redo(): Boolean {
+        val next = future.removeLastOrNull() ?: return false
+        past.addLast(committed)
+        set(next)
+        return true
+    }
+
+    private fun set(c: Colour) {
         colour = c
         committed = c
+        c.oklch.c3.takeIf { !it.isNaN() }?.let { hue = it }
+        canUndo = past.isNotEmpty()
+        canRedo = future.isNotEmpty()
+        onCommit?.invoke(c)
     }
 
     companion object {
         val DEFAULT = Colour.oklch(0.62, 0.14, 40.0)
+        const val LIMIT = 200
     }
 }
