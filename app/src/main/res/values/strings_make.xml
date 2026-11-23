@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gradient_help">Tap the bar to add a stop, drag a stop to move it, drop a tray swatch on a stop to recolour it.</string>
+    <string name="gradient_use_editor">Use editor colour</string>
+    <string name="gradient_remove_stop">Remove stop</string>
+    <string name="gradient_shape">Shape</string>
+    <string name="gradient_linear">Linear</string>
+    <string name="gradient_radial">Radial</string>
+    <string name="gradient_sweep">Sweep</string>
+    <string name="gradient_angle">Angle %1$d°</string>
+    <string name="gradient_space">Mix in</string>
+    <string name="hue_shorter">Shorter hue</string>
+    <string name="hue_longer">Longer hue</string>
+    <string name="hue_increasing">Increasing hue</string>
+    <string name="hue_decreasing">Decreasing hue</string>
+    <string name="gradient_code">Code</string>
+    <string name="gradient_png">Share PNG</string>
+    <string name="gradient_to_tray">7 steps to tray</string>
+    <string name="gradient_saved">Gradient saved</string>
+    <string name="gradient_saved_list">Saved gradients</string>
+
+    <string name="mix_paint">As paint</string>
+    <string name="mix_light">As light</string>
+    <string name="mix_note">Paint mixing darkens and can turn blue and yellow green; light blending averages. The paint model is an approximation, not a pigment prediction.</string>
+    <string name="mix_add">Add a colour</string>
+    <string name="mix_from">Add from</string>
+    <string name="mix_use_paint">Use paint mix</string>
+    <string name="mix_use_light">Use light mix</string>
+    <string name="mix_used">In the editor and the tray</string>
+
+    <string name="game_easy">Easy</string>
+    <string name="game_medium">Medium</string>
+    <string name="game_hard">Hard</string>
+    <string name="game_help">The ends stay put. Tap two colours to swap them until the row runs smoothly from one end to the other.</string>
+    <string name="game_check">Check</string>
+    <string name="game_next">Next</string>
+    <string name="game_best">Best %1$d</string>
+    <string name="game_score">Score %1$d</string>
+    <string name="game_perfect">Perfect order</string>
+    <string name="game_great">Very close. The numbers show where each belongs.</string>
+    <string name="game_again">The numbers show where each belongs.</string>
+
+    <string name="widget_last">Last colour</string>
+    <string name="widget_last_sum">The colour in the editor, ready to copy</string>
+    <string name="widget_palette">Palette</string>
+    <string name="widget_palette_sum">Your pinned palette, or your newest</string>
+    <string name="widget_no_palette">Save a palette to see it here</string>
+</resources>

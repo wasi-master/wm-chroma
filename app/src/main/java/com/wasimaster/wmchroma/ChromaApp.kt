@@ -13,15 +13,23 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
 /** The process: one settings store and one session, made on first use. No DI, as in the other WM apps. */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class ChromaApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         scope.launch(Dispatchers.IO) { Wiring.loadNames(this@ChromaApp) }
+        // Widgets follow the library and the editor, at most once a second.
+        scope.launch {
+            kotlinx.coroutines.flow.merge(Wiring.store(this@ChromaApp).changes, Wiring.commits)
+                .debounce(1000)
+                .collect { com.wasimaster.wmchroma.widget.refreshWidgets(this@ChromaApp) }
+        }
         // A snapshot taken on a countdown has no screen waiting for it: open it when the app is next shown.
         scope.launch {
             com.wasimaster.wmchroma.capture.Snapshots.result.collect { s ->
@@ -55,6 +63,9 @@ object Wiring {
     /** A picture shared into the app, waiting for the photo screen to open it. */
     val pendingImage = MutableStateFlow<android.net.Uri?>(null)
 
+    /** Ticks after each committed colour is written, for the widgets. */
+    val commits = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+
     /** A palette file opened from another app, waiting for the import screen: its name and bytes. */
     val pendingFile = MutableStateFlow<Pair<String, ByteArray>?>(null)
 
@@ -83,6 +94,7 @@ object Wiring {
                     io.launch {
                         store.sessionPut("colour", ColourText.encode(c))
                         store.sessionPut("hue", hue.toString())
+                        commits.tryEmit(System.nanoTime())
                     }
                 }
                 session = s

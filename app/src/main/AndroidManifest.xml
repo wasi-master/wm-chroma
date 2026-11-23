@@ -92,6 +92,26 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
+        <receiver
+            android:name=".widget.LastColourReceiver"
+            android:exported="false"
+            android:label="@string/widget_last">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_last" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PaletteReceiver"
+            android:exported="false"
+            android:label="@string/widget_palette">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_palette" />
+        </receiver>
+
         <service
             android:name=".tiles.PickTileService"
             android:exported="true"

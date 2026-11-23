@@ -224,6 +224,9 @@ private fun Graph(nav: NavHostController, start: String) {
             composable("export?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ExportScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
             composable("share?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ShareScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
             composable("capture/scan") { com.wasimaster.wmchroma.ui.files.ScanScreen(open, back) }
+            composable("lab/gradient") { com.wasimaster.wmchroma.ui.lab.GradientScreen(back) }
+            composable("lab/mix") { com.wasimaster.wmchroma.ui.lab.MixScreen(back) }
+            composable("lab/game") { com.wasimaster.wmchroma.ui.lab.GameScreen(back) }
             composable("lab/theme") { com.wasimaster.wmchroma.ui.lab.ThemeScreen(back) }
             composable("lab/playground") { com.wasimaster.wmchroma.ui.lab.PlaygroundScreen(back) }
             composable("capture/photo") { com.wasimaster.wmchroma.ui.capture.PhotoScreen(back) }

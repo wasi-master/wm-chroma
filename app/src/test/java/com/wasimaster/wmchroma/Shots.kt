@@ -114,6 +114,12 @@ class Shots {
 
     @Test fun playground() = shot("lab-playground", before = { seed(); go("lab/playground") }) { AppRoot() }
 
+    @Test fun gradient() = shot("lab-gradient", before = { go("lab/gradient") }) { AppRoot() }
+
+    @Test fun mix() = shot("lab-mix", before = { seed(); go("lab/mix") }) { AppRoot() }
+
+    @Test fun game() = shot("lab-game", before = { go("lab/game") }) { AppRoot() }
+
     @Test fun detail() {
         seed()
         rule.setContent { AppRoot() }
