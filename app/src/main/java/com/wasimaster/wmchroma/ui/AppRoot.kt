@@ -1,0 +1,194 @@
+package com.wasimaster.wmchroma.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.wasimaster.wmchroma.Pending
+import com.wasimaster.wmchroma.Wiring
+import com.wasimaster.wmchroma.settings.Looks
+import com.wasimaster.wmchroma.settings.Page
+import com.wasimaster.wmchroma.settings.S
+import com.wasimaster.wmchroma.settings.Tab
+import com.wasimaster.wmchroma.ui.capture.CaptureScreen
+import com.wasimaster.wmchroma.ui.lab.LabScreen
+import com.wasimaster.wmchroma.ui.library.LibraryScreen
+import com.wasimaster.wmchroma.ui.pick.PickScreen
+import com.wasimaster.wmchroma.ui.settings.ProvideSettingsKit
+import com.wasimaster.wmchroma.ui.settings.SettingsHome
+import com.wasimaster.wmchroma.ui.settings.SettingsPageScreen
+import com.wasimaster.wmchroma.ui.settings.SettingsSearchScreen
+import com.wasimaster.wmchroma.ui.kit.ChromaTheme
+import com.wasimaster.wmchroma.ui.kit.LocalHapticSpec
+import com.wasimaster.wmchroma.ui.kit.LocalMotion
+import com.wasimaster.wmchroma.ui.kit.rememberSystemAnimationsOff
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Science
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Style
+import com.wasimaster.wmsuite.settings.LocalReduceMotion
+import com.wasimaster.wmsuite.settings.LocalSharedTransition
+import kotlinx.coroutines.flow.filterNotNull
+
+/** The app: theme from settings and the session, then the tabs and the navigation graph. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun AppRoot() {
+    val scope = rememberCoroutineScope()
+    val host = rememberAppHost(scope)
+    val p = host.prefs
+    val systemOff = rememberSystemAnimationsOff()
+    val motion = remember(p[S.motionLevel], p[S.motionSpeed], systemOff) { Looks.motion(p, systemOff) }
+    val haptics = remember(p[S.haptics], p[S.hapticDetents], p[S.hapticDrag], p[S.hapticConfirm], p[S.hapticStrength]) { Looks.haptics(p) }
+    val seed = host.session.committed.toArgb()
+    CompositionLocalProvider(LocalMotion provides motion) {
+        ChromaTheme(Looks.look(p, seed)) {
+            CompositionLocalProvider(
+                LocalHost provides host,
+                LocalHapticSpec provides haptics,
+                LocalReduceMotion provides motion.reduced,
+            ) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                    Box(Modifier.fillMaxSize()) {
+                        SharedTransitionLayout {
+                            CompositionLocalProvider(LocalSharedTransition provides this) {
+                                Shell()
+                            }
+                        }
+                        // One place for every message and its Undo, above whichever screen is open.
+                        SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 88.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Tab.icon(): ImageVector = when (this) {
+    Tab.PICK -> Icons.Outlined.Colorize
+    Tab.CAPTURE -> Icons.Outlined.PhotoCamera
+    Tab.LIBRARY -> Icons.Outlined.Style
+    Tab.LAB -> Icons.Outlined.Science
+}
+
+/** Goes to a tab the way a bottom bar does: one copy of each, each keeping its own back stack. */
+fun NavHostController.goTab(route: String) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun Shell() {
+    val nav = rememberNavController()
+    val host = LocalHost.current
+    val p = host.prefs
+    val motion = LocalMotion.current
+    val tabs = Looks.tabs(p)
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val onTab = tabs.any { it.route == route }
+    LaunchedEffect(Unit) {
+        Wiring.pending.filterNotNull().collect { pending ->
+            Wiring.pending.value = null
+            when (pending) {
+                is Pending.Go -> nav.goTab(pending.route)
+                is Pending.Edit -> nav.goTab(Tab.PICK.route)
+            }
+        }
+    }
+    LaunchedEffect(route) { if (onTab && route != null) p[S.lastTab] = route }
+    val start = remember { Tab.of(p[S.startTab])?.takeIf { it in tabs }?.route ?: tabs.first().route }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
+            Graph(nav, start)
+        }
+        AnimatedVisibility(onTab, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
+            val labels = p[S.barLabels]
+            NavigationBar {
+                for (t in tabs) {
+                    val selected = route == t.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { if (!selected) nav.goTab(t.route) },
+                        icon = { Icon(t.icon(), contentDescription = if (labels == "never") stringResource(t.label) else null) },
+                        label = if (labels == "never") null else ({ Text(stringResource(t.label)) }),
+                        alwaysShowLabel = labels == "always",
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Graph(nav: NavHostController, start: String) {
+    val motion = LocalMotion.current
+    val ms = if (motion.still) 0 else (320 / motion.speed).toInt()
+    val tabRoutes = Tab.entries.map { it.route }.toSet()
+    val open: (String) -> Unit = { nav.navigate(it) }
+    val back: () -> Unit = { nav.popBackStack() }
+    ProvideSettingsKit(nav) {
+        NavHost(
+            nav, startDestination = start,
+            // Between tabs, a cross-fade: they are places side by side, not deeper and shallower.
+            enterTransition = {
+                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeIn(tween(ms))
+                else slideInHorizontally(tween(ms)) { it / 8 } + fadeIn(tween(ms))
+            },
+            exitTransition = {
+                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeOut(tween(ms / 2))
+                else fadeOut(tween(ms / 2)) + scaleOut(tween(ms), targetScale = 0.97f)
+            },
+            popEnterTransition = { fadeIn(tween(ms)) + scaleIn(tween(ms), initialScale = 0.97f) },
+            popExitTransition = { slideOutHorizontally(tween(ms)) { it / 8 } + fadeOut(tween(ms / 2)) },
+        ) {
+            composable(Tab.PICK.route) { PickScreen(open) }
+            composable(Tab.CAPTURE.route) { CaptureScreen(open) }
+            composable(Tab.LIBRARY.route) { LibraryScreen(open) }
+            composable(Tab.LAB.route) { LabScreen(open) }
+            composable("settings") { SettingsHome(open = open, onBack = back) }
+            composable("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
+            for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
+        }
+    }
+}

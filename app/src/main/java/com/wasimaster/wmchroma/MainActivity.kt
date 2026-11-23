@@ -1,0 +1,36 @@
+package com.wasimaster.wmchroma
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.wasimaster.wmchroma.ui.AppRoot
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) take(intent)
+        setContent { AppRoot() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        take(intent)
+    }
+
+    /** A door into the app: a colour to edit, or a place to open. */
+    private fun take(intent: Intent?) {
+        intent ?: return
+        intent.getStringExtra(EXTRA_EDIT)?.let { Wiring.pending.value = Pending.Edit(it) }
+        intent.getStringExtra(EXTRA_GO)?.let { Wiring.pending.value = Pending.Go(it) }
+        intent.removeExtra(EXTRA_EDIT)
+        intent.removeExtra(EXTRA_GO)
+    }
+
+    companion object {
+        const val EXTRA_EDIT = "com.wasimaster.wmchroma.EDIT"
+        const val EXTRA_GO = "com.wasimaster.wmchroma.GO"
+    }
+}
