@@ -4,6 +4,16 @@ A colour picker and colour manager for Android, part of the WM suite beside WM K
 
 Chroma edits colour in OKLCH, so lightness holds while the hue moves, and it shows the edge of sRGB on the picker so you can see when a colour will not survive being written as hex. It picks from the camera, from photos and from the screen, keeps palettes and a history, checks contrast with WCAG 2 and APCA, previews colour-vision differences, and exports to CSS, Tailwind, Compose, Android XML, SwiftUI, Flutter and the usual palette files. `FEATURES.md` tracks what is built and what has been checked on a phone.
 
+## Permissions
+
+| Permission | Why |
+|---|---|
+| Camera | The camera colour meter and the QR scanner. Asked for when one of them opens |
+| Notifications, foreground service (media projection) | The screen picker below Android 17: Android requires a visible notification while the screen is captured, and the "Take picture" button lives there |
+| Vibrate | Detents, the gamut edge and confirmations |
+
+There is no network permission. CameraX's video module asks for network state through media3; the app's manifest removes it, since Chroma never records or streams.
+
 ## What is where
 
 | Path | What it holds |

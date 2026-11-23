@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- No INTERNET: nothing in this app can reach a network. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -9,6 +10,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- CameraX's video module (pulled in by camera-view) brings media3, which asks for this to
+         tell Wi-Fi from mobile when streaming. Chroma never records or streams. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:name=".ChromaApp"
@@ -93,7 +98,7 @@
         </provider>
 
         <receiver
-            android:name=".widget.LastColourReceiver"
+            android:name=".widget.LastColourProvider"
             android:exported="false"
             android:label="@string/widget_last">
             <intent-filter>
@@ -103,7 +108,7 @@
         </receiver>
 
         <receiver
-            android:name=".widget.PaletteReceiver"
+            android:name=".widget.PaletteProvider"
             android:exported="false"
             android:label="@string/widget_palette">
             <intent-filter>

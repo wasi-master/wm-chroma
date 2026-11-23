@@ -1,42 +1,86 @@
 # WM Chroma features
 
-Status words: **planned**, **built** (in the code, with its tests passing), **verified** (seen working on a phone), **deferred** (left out of this release, with the reason).
+Status words: **planned**, **built** (in the code, with its tests passing and, for screens, a still checked by eye), **verified** (seen working on a phone), **deferred** (left out of this release, with the reason).
+
+No feature is marked verified yet: the phone was not reachable over wireless adb while this release was built. Everything below marked built compiles in the release build with R8, passes `./gradlew unitTests`, and, where it has a screen, was checked in a Roborazzi still.
 
 ## Foundation
 
 | Feature | Status | Notes |
 |---|---|---|
-| Gradle build, wm-suite at f6d3e1d, one build plus `fast` | built | No INTERNET permission in any build |
+| Gradle build, wm-suite at f6d3e1d, one build plus `fast` | built | Permissions: vibrate, camera (asked when the camera opens), notifications and a media-projection foreground service (screen picker). No INTERNET; ACCESS_NETWORK_STATE from CameraX's video module is removed in the manifest |
 | Settings registry, generated pages, search, reset, settings file | built | Copied from WM Calendar |
-| Theme that wears the active colour; graphite, wallpaper and accent looks | built | Scheme rebuilt on commit, glides on the `slow` spring |
+| Theme that wears the active colour; graphite, wallpaper and accent looks | built | Scheme rebuilt on commit, glides on the `slow` spring. Wallpaper look uses the system's dynamic colour on Android 12 and later, the wallpaper's main colour below that |
 | Motion levels and speed, vibration with detent and fence kinds | built | |
 | Four tabs, configurable order and start tab | built | |
-| Launcher icon | built | `tools/gen_icon.py` |
+| Launcher icon, app shortcuts (screen, camera, generator) | built | `tools/gen_icon.py` |
+| Wide-gamut window (Auto or Off) and a colour-pipeline diagnostics page | built | Needs the phone to confirm P3 output |
 
-## Colour engine
+## Colour engine (`engine/`)
 
 | Feature | Status | Notes |
 |---|---|---|
 | sRGB, linear sRGB, Display P3, Rec. 2020, HSL, HSV, HWB, XYZ D65/D50, Lab, LCH, OKLab, OKLCH, HCT | built | Round trips at 1e-9, CSS Color 4 reference values, colormath as an oracle |
 | CSS Color 4 gamut mapping, gamut edge | built | |
 | Material 3 schemes and tonal palettes | built | material-color-utilities 6.0.0, golden master |
-| Parsing and formats | planned | |
-| Delta E 76, 2000, OK; WCAG and APCA contrast with a fix | planned | |
-| Colour-vision simulation | planned | |
-| Harmonies, scales, generator | planned | |
-| Image palette, camera maths | planned | |
-| Paint-style mixing, gradients | planned | |
-| Colour names | planned | |
+| Parsing (hex, CSS functions, names, Android and Compose literals) and 16 output formats plus templates | built | `parse(format(c))` for every format, parser fuzzed |
+| ΔE 76, 2000 (Sharma pairs), OK; plain reading of a difference | built | |
+| WCAG 2 and APCA contrast, lightness-only fix | built | WCAG ratios round down, so 4.49 never passes |
+| Colour-vision simulation (Machado), confusable pairs | built | |
+| Harmonies, Tailwind-style scales, tints/shades/tones, scales by contrast, generator with locks, daily palette | built | |
+| Image palette (k-means in OKLab) with pins placed inside each colour | built | Pins sit at the point deepest inside their region |
+| Camera maths: linear-light window mean, rolling steadiness, white-card gains | built | |
+| Paint-like mixing (per-band Kubelka-Munk), gradient sampling in any space and hue path | built | Paint model is labelled approximate |
+| Colour names (32,004 from meodai/color-names) and CSS names | built | |
+
+## Library and data
+
+| Feature | Status | Notes |
+|---|---|---|
+| Store: palettes, tray, swatches, tags, history, gradients, reference libraries, session | built | Framework SQLite; tests on sqlite-jdbc |
+| Undo for deletes, reorders, contrast fixes | built | Snackbar with Undo, time from settings |
+| Library: palettes, tags, search, pin, sort, reorder, duplicate | built | |
+| History by day and source | built | |
+| Tray on every screen; drag swatches between tray, editor, palettes and tools | built | Long-press then move; drop targets in compare, mixer, gradient stops |
+| Colour detail sheet: every format, names, reference matches, contrast, scale, harmonies, similar | built | Slides in; the shared-element flight from the swatch is deferred |
+| Folders | deferred | Tags cover grouping for now |
+| Full-text search table | deferred | Search uses SQL LIKE over names, notes and hex, fast enough at 10,000 swatches |
 
 ## Screens
 
 | Feature | Status | Notes |
 |---|---|---|
-| Pick: OKLCH plane with gamut edge, hue ring, sliders, entry | planned | |
-| Colour detail sheet | planned | |
-| Tray and drag between tools | planned | |
-| Library, history, search, undo | planned | |
-| Capture: photo, camera, screen | planned | |
-| Lab tools | planned | |
-| Import, export, share | planned | |
-| Tiles, shortcuts, widgets, text selection | planned | |
+| Pick: OKLCH, HSV, HSL and LCH planes with gamut edge, detents, sliders, entry, paste chip, undo/redo | built | Frame times need the phone |
+| Capture tab | built | |
+| Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | |
+| Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | built | Needs the phone: lock behaviour varies by camera |
+| Screen picker: Android 17 eyedropper from the tile; MediaProjection snapshot below 17; wait-and-notify mode from inside the app | built | Needs the phone: consent flow and protected-content check |
+| Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | |
+| Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
+| Lab: mixer (paint beside light) | built | |
+| Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON) | built | |
+| Lab: playground (two sample screens, failing text marked in place) | built | |
+| Lab: hue-order game, three levels, best score kept | built | |
+| Import: ASE, ACO, GPL, Procreate, design tokens, CSS and text, share codes; as palettes or as a reference library | built | Readers fuzzed with truncated and corrupted files |
+| Export: CSS, CSS OKLCH, SCSS, Tailwind 3 and 4, Compose, Android XML, SwiftUI, Flutter, tokens, SVG, hex list; ASE, ACO, GPL, Procreate; PNG sheet | built | Wide-gamut colours keep their gamut where the target can say it |
+| Share: `wmchroma:` code and QR; QR scanner | built | Scanner needs the phone |
+| Backup and restore of the whole library and settings | built | Restore adds, never replaces |
+
+## System entry points
+
+| Feature | Status | Notes |
+|---|---|---|
+| Quick Settings tiles: pick from screen, copy colour | built | |
+| Widgets: last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions |
+| Text selection "Open in WM Chroma", share targets for text, pictures and palette files | built | |
+
+## Deferred
+
+| Feature | Reason |
+|---|---|
+| Live screen loupe that follows a drag | Needs a phone to judge whether it can run without freezing the screen it samples |
+| Mesh gradients | Left for a later release; the gradient editor covers linear, radial and sweep |
+| HCT plane | HCT is offered as sliders |
+| Pantone and RAL data | Licensed; people can import their own lists as reference libraries |
+| ICC-accurate CMYK | Needs printer profiles; CMYK is labelled approximate |
+| https share links | Need hosting; share codes and QR work offline |
