@@ -152,8 +152,8 @@ fun schemesFor(look: LookSpec): Pair<ColorScheme, ColorScheme> {
         return if (look.strength == Strength.FULL) l to d else accentOnly(l, greyLight) to accentOnly(d, greyDark)
     }
     return when (look.look) {
-        Look.ACTIVE -> from(look.seed)
-        Look.ACCENT, Look.WALLPAPER -> from(look.accent.argb.toInt())
+        Look.ACTIVE, Look.WALLPAPER -> from(look.seed)
+        Look.ACCENT -> from(look.accent.argb.toInt())
         Look.GRAPHITE -> M3.scheme(GREY_SEED, Variant.MONOCHROME, dark = false).toColorScheme() to M3.scheme(GREY_SEED, Variant.MONOCHROME, dark = true).toColorScheme()
     }
 }

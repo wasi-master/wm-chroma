@@ -28,6 +28,8 @@ class InboundActivity : ComponentActivity() {
         when {
             i.action == Intent.ACTION_PROCESS_TEXT -> text(i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty())
             i.action == Intent.ACTION_SEND && i.type?.startsWith("image/") == true -> image(stream(i))
+            i.action == Intent.ACTION_SEND && stream(i) != null -> file(stream(i)!!)
+            i.action == Intent.ACTION_VIEW && i.data != null -> file(i.data!!)
             i.action == Intent.ACTION_SEND -> text(i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())
             else -> finish()
         }
@@ -40,6 +42,20 @@ class InboundActivity : ComponentActivity() {
         if (uri == null) { finish(); return }
         Wiring.pendingImage.value = uri
         open(MainActivity.EXTRA_GO, "capture/photo", uri)
+    }
+
+    /** A palette file: read here, where the permission to read it was granted, and handed to import. */
+    private fun file(uri: Uri) {
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { com.wasimaster.wmchroma.ui.files.readUri(this@InboundActivity, uri) }
+            if (r == null) {
+                Toast.makeText(this@InboundActivity, R.string.import_too_big, Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Wiring.pendingFile.value = r
+                open(MainActivity.EXTRA_GO, "library/import")
+            }
+        }
     }
 
     private fun text(t: String) {

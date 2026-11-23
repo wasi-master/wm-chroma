@@ -1,0 +1,207 @@
+package com.wasimaster.wmchroma.ui.lab
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.data.Kind
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.m3.M3
+import com.wasimaster.wmchroma.engine.m3.Role
+import com.wasimaster.wmchroma.engine.m3.Scheme
+import com.wasimaster.wmchroma.engine.m3.Variant
+import com.wasimaster.wmchroma.formats.ThemeCode
+import com.wasimaster.wmchroma.formats.ThemeFormat
+import com.wasimaster.wmchroma.ui.LocalHost
+import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.common.wallpaperSeed
+import com.wasimaster.wmchroma.ui.files.OutFile
+import com.wasimaster.wmchroma.ui.files.shareFile
+import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.toColorScheme
+
+/**
+ * A whole Material 3 colour scheme from one seed: the editor's colour, the tray's first colour
+ * or the wallpaper. Each variant in light and dark, at three contrast levels, with sample
+ * components drawn in it and code to paste.
+ */
+@Composable
+fun ThemeScreen(onBack: () -> Unit) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val context = LocalContext.current
+    val (swatches, _, _) = rememberSource()
+    val wallpaper = remember { wallpaperSeed(context) }
+    var from by rememberSaveable { mutableStateOf("editor") }
+    var variantName by rememberSaveable { mutableStateOf(Variant.TONAL_SPOT.name) }
+    var dark by rememberSaveable { mutableStateOf(false) }
+    var contrast by rememberSaveable { mutableFloatStateOf(0f) }
+    var format by rememberSaveable { mutableStateOf(ThemeFormat.COMPOSE_THEME.id) }
+    val seedColour: Colour = when (from) {
+        "tray" -> swatches.firstOrNull()?.colour ?: host.session.committed
+        "wallpaper" -> wallpaper?.let { Colour.fromArgb(it) } ?: host.session.committed
+        else -> host.session.committed
+    }
+    val seed = seedColour.toArgb()
+    val variant = Variant.valueOf(variantName)
+    val light = remember(seed, variant, contrast) { M3.scheme(seed, variant, false, contrast.toDouble()) }
+    val darkS = remember(seed, variant, contrast) { M3.scheme(seed, variant, true, contrast.toDouble()) }
+    val shown = if (dark) darkS else light
+    val name = Formats.Hex.write(seedColour).removePrefix("#")
+    val saved = stringResource(R.string.theme_saved)
+    val copied = stringResource(R.string.copied)
+    val title = stringResource(R.string.theme_palette_name, Formats.Hex.write(seedColour))
+    ToolScaffold(stringResource(R.string.tool_theme), onBack) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(from == "editor", { from = "editor" }, label = { Text(stringResource(R.string.theme_from_editor)) })
+                FilterChip(from == "tray", { from = "tray" }, enabled = swatches.isNotEmpty(), label = { Text(stringResource(R.string.theme_from_tray)) })
+                if (wallpaper != null) FilterChip(from == "wallpaper", { from = "wallpaper" }, label = { Text(stringResource(R.string.theme_from_wallpaper)) })
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (v in Variant.entries) FilterChip(variant == v, { haptics.tick(); variantName = v.name }, label = { Text(v.label) })
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.theme_dark), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(dark, { dark = it; haptics.click() })
+            }
+            Text(
+                stringResource(when { contrast < -0.25f -> R.string.theme_contrast_reduced; contrast > 0.75f -> R.string.theme_contrast_high; contrast > 0.25f -> R.string.theme_contrast_medium; else -> R.string.theme_contrast_standard }),
+                Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge,
+            )
+            Slider(contrast, { contrast = it }, Modifier.padding(horizontal = 16.dp), valueRange = -1f..1f, steps = 3)
+            Preview(shown.toColorScheme())
+            ToolHeading(R.string.theme_roles)
+            Roles(shown)
+            ToolHeading(R.string.theme_code)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (f in ThemeFormat.entries) FilterChip(format == f.id, { format = f.id }, label = { Text(f.label) })
+            }
+            val f = ThemeFormat.entries.first { it.id == format }
+            val code = remember(f, light, darkS) { ThemeCode.write(f, light, darkS, name) }
+            Text(
+                code.lines().take(14).joinToString("\n") + if (code.lines().size > 14) "\n…" else "",
+                Modifier.padding(16.dp).fillMaxWidth().clip(SquircleShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState()).padding(12.dp),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { haptics.confirm(); host.copy(code, f.fileName); host.say(copied) }) { Text(stringResource(R.string.copy)) }
+                FilledTonalButton(onClick = { shareFile(context, OutFile(f.fileName, "text/plain", code.toByteArray()), f.label) }) { Text(stringResource(R.string.share)) }
+                OutlinedButton(onClick = {
+                    val roles = listOf(Role.PRIMARY, Role.SECONDARY, Role.TERTIARY, Role.ERROR, Role.SURFACE, Role.ON_SURFACE, Role.OUTLINE)
+                    host.write {
+                        val l = roles.map { Colour.fromArgb(light[it]) } + roles.map { Colour.fromArgb(darkS[it]) }
+                        host.store.createPalette(title, l, kind = Kind.THEME, names = roles.map { "${it.id} light" } + roles.map { "${it.id} dark" })
+                    }
+                    host.say(saved)
+                }) { Text(stringResource(R.string.save)) }
+            }
+        }
+    }
+}
+
+/** Common components drawn in [cs], so the scheme is judged in use, not as chips. */
+@Composable
+private fun Preview(cs: ColorScheme) {
+    MaterialTheme(colorScheme = cs) {
+        Column(
+            Modifier.padding(16.dp).fillMaxWidth().clip(SquircleShape(24.dp)).background(cs.surface).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.theme_sample_title), style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.theme_sample_card), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.theme_sample_body), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = {}) { Text(stringResource(R.string.theme_sample_primary)) }
+                FilledTonalButton(onClick = {}) { Text(stringResource(R.string.theme_sample_tonal)) }
+                Checkbox(true, {})
+                Switch(true, {})
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(true, {}, label = { Text(stringResource(R.string.theme_sample_chip)) })
+                Box(Modifier.clip(SquircleShape(8.dp)).background(cs.tertiaryContainer).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text(stringResource(R.string.theme_sample_tag), color = cs.onTertiaryContainer, style = MaterialTheme.typography.labelMedium)
+                }
+                Box(Modifier.clip(SquircleShape(8.dp)).background(cs.errorContainer).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text(stringResource(R.string.theme_sample_error), color = cs.onErrorContainer, style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.weight(1f))
+                ExtendedFloatingActionButton(onClick = {}) { Text(stringResource(R.string.theme_sample_fab)) }
+            }
+        }
+    }
+}
+
+/** The main roles as pairs, each with its "on" colour written on it. */
+@Composable
+private fun Roles(s: Scheme) {
+    val pairs = listOf(
+        Role.PRIMARY to Role.ON_PRIMARY, Role.PRIMARY_CONTAINER to Role.ON_PRIMARY_CONTAINER,
+        Role.SECONDARY to Role.ON_SECONDARY, Role.SECONDARY_CONTAINER to Role.ON_SECONDARY_CONTAINER,
+        Role.TERTIARY to Role.ON_TERTIARY, Role.TERTIARY_CONTAINER to Role.ON_TERTIARY_CONTAINER,
+        Role.ERROR to Role.ON_ERROR, Role.ERROR_CONTAINER to Role.ON_ERROR_CONTAINER,
+        Role.SURFACE to Role.ON_SURFACE, Role.SURFACE_CONTAINER_HIGHEST to Role.ON_SURFACE_VARIANT,
+        Role.INVERSE_SURFACE to Role.INVERSE_ON_SURFACE, Role.OUTLINE to Role.SURFACE,
+    )
+    val host = LocalHost.current
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        pairs.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((bg, fg) in row) {
+                    Column(
+                        Modifier.weight(1f).clip(SquircleShape(12.dp)).background(Color(s[bg]))
+                            .clickable { host.openDetail(Colour.fromArgb(s[bg])) }.padding(10.dp),
+                    ) {
+                        Text(bg.id, color = Color(s[fg]), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                        Text(Formats.Hex.write(Colour.fromArgb(s[bg])), color = Color(s[fg]).copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}

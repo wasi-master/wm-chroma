@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_open">Open file</string>
+    <string name="import_scan">Scan code</string>
+    <string name="import_kinds">ASE, ACO, GPL, Procreate swatches, design tokens, CSS and text. Files stay on the phone.</string>
+    <string name="import_paste_hint">Paste CSS, hex values, a WM Chroma code or any text with colours in it</string>
+    <string name="import_find">Find colours</string>
+    <string name="import_found">Found</string>
+    <string name="import_as_palettes">As palettes</string>
+    <string name="import_as_reference">As a reference library</string>
+    <string name="import_reference_note">A reference library is used for naming: the detail sheet shows the nearest colour from it. Import your own Pantone, RAL or brand lists this way.</string>
+    <string name="import_save">Save</string>
+    <string name="import_saved">Imported %1$d</string>
+    <string name="import_empty">That file is empty</string>
+    <string name="import_too_big">That file is larger than a palette file should be</string>
+    <string name="import_unknown">That file is not a palette format WM Chroma reads</string>
+    <string name="import_truncated">That file is cut short or damaged</string>
+    <string name="import_no_colours">No colours found in that file</string>
+
+    <string name="backup_title">Back up</string>
+    <string name="backup_note">One file with every palette, the tray, history, gradients and settings. Keep it wherever you keep files.</string>
+    <string name="backup_save">Back up library</string>
+    <string name="backup_open">Restore from file</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_found">A WM Chroma backup</string>
+    <string name="backup_found_sum">%1$d palettes, %2$d history entries, %3$d gradients. Restoring adds them to what is here; nothing is replaced.</string>
+    <string name="backup_with_settings">Also restore settings</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restored">Backup restored</string>
+
+    <string name="export_title">Export</string>
+    <string name="export_png">PNG swatch sheet</string>
+    <string name="export_png_sum">A picture of the palette with each colour\'s name and hex value, to share anywhere.</string>
+    <string name="export_file_sum">A palette file for design apps. Share it to the app, or save it where that app can open it.</string>
+    <string name="save_file">Save file</string>
+    <string name="file_saved">File saved</string>
+    <string name="save_failed">That file could not be saved</string>
+
+    <string name="share_title">Share</string>
+    <string name="share_qr">QR code of the palette</string>
+    <string name="share_note">Scan this with WM Chroma on another phone, or send the code. It holds the colours and the palette\'s name, and works offline.</string>
+    <string name="share_first_64">Only the first 64 colours fit in a code.</string>
+    <string name="share_qr_image">Share QR</string>
+
+    <string name="scan_title">Scan code</string>
+    <string name="scan_hint">Point at a WM Chroma QR code</string>
+    <string name="scan_not_ours">That code holds no palette or colour</string>
+    <string name="scan_why">The camera reads QR codes. Nothing is saved but the palette.</string>
+
+    <string name="theme_from_editor">Editor colour</string>
+    <string name="theme_from_tray">First tray colour</string>
+    <string name="theme_from_wallpaper">Wallpaper</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_contrast_reduced">Contrast: reduced</string>
+    <string name="theme_contrast_standard">Contrast: standard</string>
+    <string name="theme_contrast_medium">Contrast: medium</string>
+    <string name="theme_contrast_high">Contrast: high</string>
+    <string name="theme_roles">Roles</string>
+    <string name="theme_code">Code</string>
+    <string name="theme_saved">Key roles saved as a palette</string>
+    <string name="theme_palette_name">Theme %1$s</string>
+    <string name="theme_sample_title">Inbox</string>
+    <string name="theme_sample_card">Trip to the coast</string>
+    <string name="theme_sample_body">Tickets are booked. Pack something warm for the evenings.</string>
+    <string name="theme_sample_primary">Reply</string>
+    <string name="theme_sample_tonal">Archive</string>
+    <string name="theme_sample_chip">Travel</string>
+    <string name="theme_sample_tag">New</string>
+    <string name="theme_sample_error">Failed</string>
+    <string name="theme_sample_fab">Write</string>
+
+    <string name="part_background">Background</string>
+    <string name="part_surface">Surface</string>
+    <string name="part_text">Text</string>
+    <string name="part_primary">Primary</string>
+    <string name="part_on_primary">On primary</string>
+    <string name="part_accent">Accent</string>
+    <string name="playground_help">Tap part of the screen or a role, then a colour. A red mark shows where text fails WCAG AA.</string>
+    <string name="playground_reset">Reset</string>
+    <string name="playground_shop">Shop</string>
+    <string name="playground_profile">Profile</string>
+    <string name="pg_shop_title">New in</string>
+    <string name="pg_shop_item">Linen overshirt</string>
+    <string name="pg_shop_price">€89 · 4 colours</string>
+    <string name="pg_shop_buy">Add to bag</string>
+    <string name="pg_profile_name">Robin Ash</string>
+    <string name="pg_profile_row1">Notifications</string>
+    <string name="pg_profile_row2">Privacy</string>
+    <string name="pg_profile_row3">Payment</string>
+    <string name="pg_profile_note">Signed in since March</string>
+</resources>

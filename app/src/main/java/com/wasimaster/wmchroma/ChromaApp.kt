@@ -55,6 +55,9 @@ object Wiring {
     /** A picture shared into the app, waiting for the photo screen to open it. */
     val pendingImage = MutableStateFlow<android.net.Uri?>(null)
 
+    /** A palette file opened from another app, waiting for the import screen: its name and bytes. */
+    val pendingFile = MutableStateFlow<Pair<String, ByteArray>?>(null)
+
     /** Background work that should outlive a screen: writing the session, adding to history. */
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

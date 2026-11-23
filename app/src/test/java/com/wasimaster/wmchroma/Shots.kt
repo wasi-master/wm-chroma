@@ -102,6 +102,18 @@ class Shots {
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/capture-pins.png")
     }
 
+    @Test fun export() = shot("export", before = { val id = seed(); go("export?palette=$id") }) { AppRoot() }
+
+    @Test fun share() = shot("share", before = { val id = seed(); go("share?palette=$id") }) { AppRoot() }
+
+    @Test fun import() = shot("import", before = { go("library/import") }) { AppRoot() }
+
+    @Test fun theme() = shot("lab-theme", before = { go("lab/theme") }) { AppRoot() }
+
+    @Test fun themeDark() = shot("lab-theme-dark", dark = true, before = { go("lab/theme") }) { AppRoot() }
+
+    @Test fun playground() = shot("lab-playground", before = { seed(); go("lab/playground") }) { AppRoot() }
+
     @Test fun detail() {
         seed()
         rule.setContent { AppRoot() }

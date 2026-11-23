@@ -93,8 +93,12 @@ fun AppRoot() {
     val systemOff = rememberSystemAnimationsOff()
     val motion = remember(p[S.motionLevel], p[S.motionSpeed], systemOff) { Looks.motion(p, systemOff) }
     val haptics = remember(p[S.haptics], p[S.hapticDetents], p[S.hapticDrag], p[S.hapticConfirm], p[S.hapticStrength]) { Looks.haptics(p) }
-    val seed = host.session.committed.toArgb()
     val context = LocalContext.current
+    val wallpaper = remember(p[S.look]) { if (p[S.look] == "WALLPAPER") com.wasimaster.wmchroma.ui.common.wallpaperSeed(context) else null }
+    val seed = when {
+        p[S.look] == "WALLPAPER" -> wallpaper ?: com.wasimaster.wmchroma.ui.kit.Accent.of(p[S.accent]).argb.toInt()
+        else -> host.session.committed.toArgb()
+    }
     val activity = remember(context) { generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull() }
     val wantWide = p[S.wideGamut] == "auto"
     val wide = remember(wantWide, activity) { applyWindowGamut(activity, wantWide) }
@@ -216,6 +220,12 @@ private fun Graph(nav: NavHostController, start: String) {
             for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
             composable("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
             composable("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
+            composable("library/import") { com.wasimaster.wmchroma.ui.files.ImportScreen(open, back) }
+            composable("export?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ExportScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
+            composable("share?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ShareScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
+            composable("capture/scan") { com.wasimaster.wmchroma.ui.files.ScanScreen(open, back) }
+            composable("lab/theme") { com.wasimaster.wmchroma.ui.lab.ThemeScreen(back) }
+            composable("lab/playground") { com.wasimaster.wmchroma.ui.lab.PlaygroundScreen(back) }
             composable("capture/photo") { com.wasimaster.wmchroma.ui.capture.PhotoScreen(back) }
             composable("capture/camera") { com.wasimaster.wmchroma.ui.capture.CameraScreen(back, openPick = { nav.goTab(Tab.PICK.route) }) }
             composable("capture/snapshot") { com.wasimaster.wmchroma.ui.capture.SnapshotScreen(back) }
