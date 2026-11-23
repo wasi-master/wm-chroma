@@ -78,6 +78,7 @@ import com.wasimaster.wmchroma.ui.common.spoken
 import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.Swatch
+import com.wasimaster.wmchroma.ui.kit.dropTarget
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
 import com.wasimaster.wmchroma.ui.pickers.ChannelSlider
@@ -110,7 +111,7 @@ fun PickScreen(open: (String) -> Unit) {
         Wiring.pending.filterNotNull().filterIsInstance<Pending.Edit>().collect { e ->
             Wiring.pending.value = null
             val c = Parse.colour(e.text)
-            if (c != null) session.commit(c) else host.say(context.getString(R.string.no_colour_in, e.text.take(40)))
+            if (c != null) { session.commit(c); host.remember(c, com.wasimaster.wmchroma.data.Source.SHARED) } else host.say(context.getString(R.string.no_colour_in, e.text.take(40)))
         }
     }
 
@@ -125,7 +126,7 @@ fun PickScreen(open: (String) -> Unit) {
             val cm = context.getSystemService(ClipboardManager::class.java)
             val text = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
             val c = Parse.colour(text) ?: Parse.all(text).firstOrNull()?.colour
-            if (c != null) { session.commit(c); haptics.confirm() } else { haptics.reject(); host.say(context.getString(R.string.no_colour_in, text.take(40))) }
+            if (c != null) { session.commit(c); haptics.confirm(); host.remember(c, com.wasimaster.wmchroma.data.Source.PASTE) } else { haptics.reject(); host.say(context.getString(R.string.no_colour_in, text.take(40))) }
         }) { Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste)) }
         IconButton(onClick = { if (session.undo()) haptics.click() }, enabled = session.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
         IconButton(onClick = { if (session.redo()) haptics.click() }, enabled = session.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
@@ -163,7 +164,8 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
             colour,
             Modifier
                 .size(width = 132.dp, height = 104.dp)
-                .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.edit), onLongClick = onEdit) { copy(text); copies++ },
+                .dropTarget("editor") { o, _ -> host.session.commit(o.colour) }
+                .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.detail_title), onLongClick = { host.openDetail(colour) }) { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
             SquircleShape(22.dp),
             label = spokenText,
         )
@@ -182,7 +184,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GamutTag(colour)
-                IconButton(onClick = { copy(text); copies++ }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
+                IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
             }
         }
     }

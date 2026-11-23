@@ -2,7 +2,10 @@ package com.wasimaster.wmchroma
 
 import android.app.Application
 import android.content.Context
+import com.wasimaster.wmchroma.data.ChromaStore
+import com.wasimaster.wmchroma.data.ColourText
 import com.wasimaster.wmchroma.engine.names.Names
+import com.wasimaster.wmchroma.platform.ChromaDb
 import com.wasimaster.wmchroma.prefs.PrefStore
 import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.state.Session
@@ -37,6 +40,9 @@ object Wiring {
 
     val pending = MutableStateFlow<Pending?>(null)
 
+    /** Background work that should outlive a screen: writing the session, adding to history. */
+    val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /** The full name table, empty until it has been read from the APK. */
     val names = MutableStateFlow(Names.Empty)
     val cssNames: Names by lazy { Names.css() }
@@ -45,8 +51,25 @@ object Wiring {
         prefs ?: PrefStore(context.applicationContext, S).also { prefs = it }
     }
 
+    fun store(context: Context): ChromaStore = ChromaDb.store(context)
+
+    /** The session, restored from the store and written back on every commit. */
     fun session(context: Context): Session = session ?: synchronized(this) {
-        session ?: Session().also { session = it }
+        session ?: run {
+            val store = store(context)
+            val saved = store.sessionGet("colour")?.let { ColourText.decode(it) }
+            Session(saved ?: Session.DEFAULT).also { s ->
+                store.sessionGet("hue")?.toDoubleOrNull()?.let { s.hue = it }
+                s.onCommit = { c ->
+                    val hue = s.hue
+                    io.launch {
+                        store.sessionPut("colour", ColourText.encode(c))
+                        store.sessionPut("hue", hue.toString())
+                    }
+                }
+                session = s
+            }
+        }
     }
 
     fun loadNames(context: Context) {

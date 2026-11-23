@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tray -->
+    <string name="tray_add">Add the colour in the editor to the tray</string>
+    <string name="tray_add_short">Tray</string>
+    <string name="tray_added">Added to the tray</string>
+    <string name="tray_empty">Tap + to keep the colour you are editing here, or drag colours in.</string>
+    <string name="tray_remove">Remove from the tray</string>
+    <string name="tray_removed">Removed from the tray</string>
+    <string name="tray_save">Save as a palette</string>
+    <string name="tray_saved">Saved the tray as a palette</string>
+    <string name="tray_palette_name">From the tray</string>
+    <string name="tray_clear">Empty the tray</string>
+    <string name="tray_cleared">Emptied the tray</string>
+    <string name="tray_loaded">Added to the tray</string>
+    <string name="load_tray">Add all to the tray</string>
+
+    <!-- Detail -->
+    <string name="detail_title">Colour detail</string>
+    <string name="detail_edit">Edit</string>
+    <string name="detail_in_srgb">Fits sRGB</string>
+    <string name="detail_in_p3">Needs a Display P3 screen</string>
+    <string name="detail_wider">Wider than Display P3</string>
+    <string name="detail_contrast">Contrast</string>
+    <string name="detail_scale">Scale</string>
+    <string name="detail_harmonies">Harmonies</string>
+    <string name="detail_names">Nearest names</string>
+    <string name="detail_similar">Like it in your library</string>
+    <string name="r_complementary">Complementary</string>
+    <string name="r_analogous">Analogous</string>
+    <string name="r_triadic">Triadic</string>
+    <string name="r_split">Split</string>
+    <string name="r_tetradic">Tetradic</string>
+    <string name="r_square">Square</string>
+    <string name="r_monochromatic">Monochromatic</string>
+
+    <!-- Library -->
+    <string name="palettes">Palettes</string>
+    <string name="history">History</string>
+    <string name="library_search">Search palettes and colour names</string>
+    <string name="palettes_empty">No palettes yet. Make one with the button below, save the tray, or import a file.</string>
+    <string name="palettes_none">Nothing matches.</string>
+    <string name="new_palette">New palette</string>
+    <string name="new_palette_name">A new palette called…</string>
+    <string name="create">Create</string>
+    <string name="save_to_palette">Save to a palette</string>
+    <string name="saved_to">Saved to %s</string>
+    <string name="pinned">Pinned</string>
+    <string name="pin">Pin to the top</string>
+    <string name="unpin">Unpin</string>
+    <string name="tags">Tags</string>
+    <string name="tags_hint">work, brand, autumn</string>
+    <string name="reorder">Reorder</string>
+    <string name="sort_hue">Sort by hue</string>
+    <string name="sort_lightness">Sort by lightness</string>
+    <string name="sort_chroma">Sort by chroma</string>
+    <string name="sort_name">Sort by name</string>
+    <string name="palette_sorted">Sorted</string>
+    <string name="palette_deleted">Deleted the palette</string>
+    <string name="palette_empty">This palette is empty. Add the colour you are editing with +, or drag colours here from the tray.</string>
+    <string name="palette_empty_short">Empty</string>
+    <string name="palette_add_current">Add the colour in the editor</string>
+    <string name="drop_here">Drop to add it here</string>
+    <string name="removed">Removed</string>
+    <string name="export_code">Export as code</string>
+    <string name="import_title">Import</string>
+    <plurals name="colours_n">
+        <item quantity="one">%d colour</item>
+        <item quantity="other">%d colours</item>
+    </plurals>
+
+    <!-- History -->
+    <string name="history_empty">Colours you copy, capture and paste appear here.</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_cleared">Cleared history</string>
+    <string name="source_all">All</string>
+    <string name="source_editor">Editor</string>
+    <string name="source_camera">Camera</string>
+    <string name="source_photo">Photo</string>
+    <string name="source_screen">Screen</string>
+    <string name="source_paste">Pasted</string>
+    <string name="source_import">Imported</string>
+    <string name="source_shared">Shared</string>
+    <string name="source_tool">Tool</string>
+</resources>

@@ -52,6 +52,11 @@ import com.wasimaster.wmchroma.settings.Tab
 import com.wasimaster.wmchroma.ui.capture.CaptureScreen
 import com.wasimaster.wmchroma.ui.lab.LabScreen
 import com.wasimaster.wmchroma.ui.library.LibraryScreen
+import com.wasimaster.wmchroma.ui.library.PaletteScreen
+import com.wasimaster.wmchroma.ui.tray.Tray
+import com.wasimaster.wmchroma.ui.detail.DetailSheet
+import com.wasimaster.wmchroma.ui.kit.DragOverlay
+import com.wasimaster.wmchroma.ui.kit.LocalDrag
 import com.wasimaster.wmchroma.ui.pick.PickScreen
 import com.wasimaster.wmchroma.ui.settings.ProvideSettingsKit
 import com.wasimaster.wmchroma.ui.settings.SettingsHome
@@ -100,6 +105,7 @@ fun AppRoot() {
                 LocalHost provides host,
                 LocalHapticSpec provides haptics,
                 LocalReduceMotion provides motion.reduced,
+                LocalDrag provides host.drag,
             ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     Box(Modifier.fillMaxSize()) {
@@ -108,6 +114,8 @@ fun AppRoot() {
                                 Shell()
                             }
                         }
+                        DetailSheet()
+                        DragOverlay()
                         // One place for every message and its Undo, above whichever screen is open.
                         SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 88.dp))
                     }
@@ -155,6 +163,9 @@ private fun Shell() {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             Graph(nav, start)
+        }
+        AnimatedVisibility(onTab && p[S.tray], enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
+            Tray()
         }
         AnimatedVisibility(onTab, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
             val labels = p[S.barLabels]
@@ -204,6 +215,7 @@ private fun Graph(nav: NavHostController, start: String) {
             composable("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
             for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
             composable("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
+            composable("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
         }
     }
 }

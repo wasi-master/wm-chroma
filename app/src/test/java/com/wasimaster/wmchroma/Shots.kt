@@ -31,6 +31,8 @@ class Shots {
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
+    private val detailHost: com.wasimaster.wmchroma.ui.AppHost? get() = com.wasimaster.wmchroma.ui.lastHost
+
     private fun go(route: String) {
         Wiring.pending.value = Pending.Go(route)
     }
@@ -42,4 +44,31 @@ class Shots {
     @Test fun settings() = shot("settings", before = { go("settings") }) { AppRoot() }
 
     @Test fun settingsLook() = shot("settings-look", before = { go("settings/look") }) { AppRoot() }
+
+    private fun seed(): Long {
+        val store = Wiring.store(RuntimeEnvironment.getApplication())
+        val names = listOf("Clay", "Sand", "Moss", "Pine", "Dusk", "Ink")
+        val colours = listOf("#c96b4a", "#e3c9a0", "#7a8b4f", "#2f5d50", "#5b5f8f", "#22252b").map { com.wasimaster.wmchroma.engine.parse.Parse.colour(it)!! }
+        val id = store.createPalette("Field notes", colours, names = names)
+        store.setTags(id, listOf("autumn", "brand"))
+        store.createPalette("Sea glass", listOf("#a7d3cf", "#6fb3b8", "#388087", "#badfe7", "#f6f6f2").map { com.wasimaster.wmchroma.engine.parse.Parse.colour(it)!! })
+        store.addSwatches(store.trayId, colours.take(4))
+        store.addHistory(colours[0], com.wasimaster.wmchroma.data.Source.CAMERA)
+        store.addHistory(colours[3], com.wasimaster.wmchroma.data.Source.EDITOR)
+        return id
+    }
+
+    @Test fun library() = shot("library", before = { seed(); go("library") }) { AppRoot() }
+
+    @Test fun palette() = shot("palette", before = { val id = seed(); go("palette/$id") }) { AppRoot() }
+
+    @Test fun detail() {
+        seed()
+        rule.setContent { AppRoot() }
+        rule.waitForIdle()
+        val host = Wiring.session(RuntimeEnvironment.getApplication())
+        rule.runOnIdle { detailHost?.openDetail(host.committed) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/detail.png")
+    }
 }
