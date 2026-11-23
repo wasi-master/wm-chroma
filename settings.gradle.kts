@@ -1,0 +1,43 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "wm-chroma"
+
+// The WM Suite libraries come from source, so F-Droid and CI need nothing but this
+// checkout. `com.wasimaster.wmsuite:<module>` resolves to vendor/wm-suite.
+includeBuild("vendor/wm-suite")
+
+// Plain Kotlin, no Android: the colour maths, the file formats and the store.
+include(":engine")
+include(":formats")
+include(":data")
+
+// Android libraries.
+include(":platform")
+include(":capture")
+include(":prefs")
+include(":ui:kit")
+include(":ui:pickers")
+
+include(":app")

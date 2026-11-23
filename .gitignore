@@ -1,0 +1,14 @@
+.DS_Store
+.gradle/
+.kotlin/
+build/
+*/build/
+local.properties
+*.keystore
+*.jks
+captures/
+.idea/
+*.iml
+*.log
+# The colour-name source is downloaded by tools/gen_color_names.py; only the packed asset is kept.
+tools/.cache/
