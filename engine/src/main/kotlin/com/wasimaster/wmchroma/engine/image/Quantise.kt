@@ -63,13 +63,43 @@ object Quantise {
             if (!moved) break
         }
         val counts = IntArray(centres.size)
+        for (i in pts.indices) counts[label[i]]++
+        // A pin belongs inside its colour, not on an edge where the sample window would mix in a
+        // neighbour. Measure, on the sample grid, how far each point is from the nearest point of
+        // another colour (or the picture's edge); among points that match the colour well, take
+        // the one deepest inside.
+        val cols = (w - step / 2 + step - 1) / step
+        val rows = (h - step / 2 + step - 1) / step
+        val grid = IntArray(cols * rows) { -1 }
+        for (i in pts.indices) grid[(ys[i] / step).coerceAtMost(rows - 1) * cols + (xs[i] / step).coerceAtMost(cols - 1)] = i
+        val depth = IntArray(cols * rows) { Int.MAX_VALUE }
+        val queue = ArrayDeque<Int>()
+        for (cell in grid.indices) {
+            val i = grid[cell]
+            val gx = cell % cols; val gy = cell / cols
+            val edge = i < 0 || gx == 0 || gy == 0 || gx == cols - 1 || gy == rows - 1 ||
+                listOf(cell - 1, cell + 1, cell - cols, cell + cols).any { n -> grid[n].let { j -> j < 0 || label[j] != label[i] } }
+            if (edge) { depth[cell] = 0; queue.addLast(cell) }
+        }
+        while (queue.isNotEmpty()) {
+            val cell = queue.removeFirst()
+            val gx = cell % cols; val gy = cell / cols
+            for ((nx, ny) in listOf(gx - 1 to gy, gx + 1 to gy, gx to gy - 1, gx to gy + 1)) {
+                if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue
+                val n = ny * cols + nx
+                if (depth[n] > depth[cell] + 1) { depth[n] = depth[cell] + 1; queue.addLast(n) }
+            }
+        }
+        val cellOf = IntArray(pts.size) { (ys[it] / step).coerceAtMost(rows - 1) * cols + (xs[it] / step).coerceAtMost(cols - 1) }
+        val dist = DoubleArray(pts.size) { dist(pts[it], centres[label[it]]) }
         val rep = IntArray(centres.size) { -1 }
-        val repD = DoubleArray(centres.size) { Double.MAX_VALUE }
-        for (i in pts.indices) {
-            val c = label[i]
-            counts[c]++
-            val d = dist(pts[i], centres[c])
-            if (d < repD[c]) { repD[c] = d; rep[c] = i }
+        for (c in centres.indices) {
+            val members = pts.indices.filter { label[it] == c }
+            if (members.isEmpty()) continue
+            val best = members.minOf { dist[it] }
+            // Close to the centre colour: within a just-noticeable step of the best match.
+            val good = members.filter { dist[it] <= best + 0.0004 }.ifEmpty { members }
+            rep[c] = good.maxWith(compareBy<Int> { depth[cellOf[it]] }.thenBy { -dist[it] })
         }
         return centres.indices.filter { counts[it] > 0 }.map { c ->
             val cc = centres[c]

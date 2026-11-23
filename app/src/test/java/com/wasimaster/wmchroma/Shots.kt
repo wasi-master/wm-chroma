@@ -2,7 +2,9 @@ package com.wasimaster.wmchroma
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.wasimaster.wmchroma.ui.AppRoot
 import org.junit.Rule
@@ -75,6 +77,30 @@ class Shots {
     @Test fun vision() = shot("lab-vision", before = { seed(); go("lab/vision") }) { AppRoot() }
 
     @Test fun compare() = shot("lab-compare", before = { seed(); go("lab/compare") }) { AppRoot() }
+
+    @Test fun capture() = shot("capture", before = { seed(); go("capture") }) { AppRoot() }
+
+    private fun snapshotBitmap() {
+        val w = 360; val h = 640
+        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val cs = intArrayOf(0xFFC96B4A.toInt(), 0xFFE3C9A0.toInt(), 0xFF7A8B4F.toInt(), 0xFF2F5D50.toInt(), 0xFF5B5F8F.toInt())
+        for (y in 0 until h) for (x in 0 until w) b.setPixel(x, y, cs[(y * cs.size / h + x / 180) % cs.size])
+        com.wasimaster.wmchroma.capture.Snapshots.last = b
+    }
+
+    @Test fun snapshot() = shot("capture-snapshot", before = { snapshotBitmap(); go("capture/snapshot") }) { AppRoot() }
+
+    @Test fun snapshotPins() {
+        snapshotBitmap()
+        go("capture/snapshot")
+        rule.setContent { AppRoot() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Find palette").performClick()
+        rule.waitForIdle()
+        Thread.sleep(500)
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/capture-pins.png")
+    }
 
     @Test fun detail() {
         seed()

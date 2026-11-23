@@ -1,0 +1,75 @@
+package com.wasimaster.wmchroma
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import com.wasimaster.wmchroma.data.Source
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.parse.Parse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Doors from other apps: selected text ("Open in WM Chroma" in the text menu), shared text and
+ * shared pictures. One colour opens in the editor; several become a palette; a picture opens in
+ * the photo palette. Text with no colour in it says so and goes no further.
+ */
+class InboundActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) { finish(); return }
+        val i = intent
+        when {
+            i.action == Intent.ACTION_PROCESS_TEXT -> text(i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty())
+            i.action == Intent.ACTION_SEND && i.type?.startsWith("image/") == true -> image(stream(i))
+            i.action == Intent.ACTION_SEND -> text(i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())
+            else -> finish()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun stream(i: Intent): Uri? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else i.getParcelableExtra(Intent.EXTRA_STREAM)
+
+    private fun image(uri: Uri?) {
+        if (uri == null) { finish(); return }
+        Wiring.pendingImage.value = uri
+        open(MainActivity.EXTRA_GO, "capture/photo", uri)
+    }
+
+    private fun text(t: String) {
+        val found = Parse.all(t).map { it.colour }.distinctBy { Formats.Hex.write(it) }
+        when {
+            found.isEmpty() -> {
+                Toast.makeText(this, R.string.no_colour_in_text, Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            found.size == 1 -> {
+                val c = found.first()
+                record(c)
+                open(MainActivity.EXTRA_EDIT, Formats.Oklch.write(c))
+            }
+            else -> lifecycleScope.launch {
+                val id = withContext(Dispatchers.IO) { Wiring.store(this@InboundActivity).createPalette(getString(R.string.palette_from_text), found.take(200)) }
+                open(MainActivity.EXTRA_GO, "palette/$id")
+            }
+        }
+    }
+
+    private fun record(c: Colour) {
+        val store = Wiring.store(this)
+        Wiring.io.launch { runCatching { store.addHistory(c, Source.SHARED) } }
+    }
+
+    private fun open(extra: String, value: String, grant: Uri? = null) {
+        val out = Intent(this, MainActivity::class.java).putExtra(extra, value).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (grant != null) { out.data = grant; out.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        startActivity(out)
+        finish()
+    }
+}

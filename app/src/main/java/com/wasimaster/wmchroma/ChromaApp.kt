@@ -22,6 +22,18 @@ class ChromaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         scope.launch(Dispatchers.IO) { Wiring.loadNames(this@ChromaApp) }
+        // A snapshot taken on a countdown has no screen waiting for it: open it when the app is next shown.
+        scope.launch {
+            com.wasimaster.wmchroma.capture.Snapshots.result.collect { s ->
+                if (s is com.wasimaster.wmchroma.capture.Snap.Ready) {
+                    kotlinx.coroutines.delay(400)
+                    if (com.wasimaster.wmchroma.capture.Snapshots.result.value === s) {
+                        com.wasimaster.wmchroma.capture.Snapshots.result.value = null
+                        Wiring.pending.value = Pending.Go("capture/snapshot")
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -39,6 +51,9 @@ object Wiring {
     @Volatile private var session: Session? = null
 
     val pending = MutableStateFlow<Pending?>(null)
+
+    /** A picture shared into the app, waiting for the photo screen to open it. */
+    val pendingImage = MutableStateFlow<android.net.Uri?>(null)
 
     /** Background work that should outlive a screen: writing the session, adding to history. */
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)

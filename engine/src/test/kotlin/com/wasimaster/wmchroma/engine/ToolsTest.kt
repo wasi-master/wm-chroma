@@ -227,6 +227,21 @@ class ToolsTest {
         assertEquals("#ff0000", hex(Quantise.sample(img, w, h, 5, 5, 5)))
     }
 
+    @Test fun quantisePinsSitInsideTheirColour() {
+        // Two bands of five blocks; each pin must sit well inside a block, never on its edge.
+        val w = 200; val h = 400
+        val cs = intArrayOf(0xFFC96B4A.toInt(), 0xFFE3C9A0.toInt(), 0xFF7A8B4F.toInt(), 0xFF2F5D50.toInt(), 0xFF5B5F8F.toInt())
+        val img = IntArray(w * h) { i -> val x = i % w; val y = i / w; cs[(y * 5 / h + x / 100) % 5] }
+        val cl = Quantise.palette(img, w, h, 5)
+        assertEquals(5, cl.size)
+        for (c in cl) {
+            val fromEdgeX = minOf(c.x % 100, 99 - c.x % 100)
+            val fromEdgeY = minOf(c.y % 80, 79 - c.y % 80)
+            assertTrue("pin at ${c.x},${c.y}", fromEdgeX >= 20 && fromEdgeY >= 20)
+            assertEquals(img[c.y * w + c.x], c.colour.toArgb())
+        }
+    }
+
     // ---- names ----
     @Test fun namesFromThePackedTable() {
         val f = File("../app/src/main/assets/colornames.bin")

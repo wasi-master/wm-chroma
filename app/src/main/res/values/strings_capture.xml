@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_camera">Camera</string>
+    <string name="capture_camera_sum">Point at a surface; the reading settles over a few frames</string>
+    <string name="capture_photo">Photo palette</string>
+    <string name="capture_photo_sum">Pins on a photo\'s main colours; drag them where you like</string>
+    <string name="capture_screen">Pick from screen</string>
+    <string name="capture_screen_sum">Open what you want to pick from, then take a picture from the notification</string>
+    <string name="capture_screen_sum_17">Take a picture of any app\'s screen and place pins on it</string>
+    <string name="capture_recent">Recent captures</string>
+    <string name="capture_recent_none">Colours you capture show up here.</string>
+    <string name="tile_hint">Quickest from any app: the Quick Settings tile</string>
+    <string name="tile_add">Add tile</string>
+    <string name="tile_pick">Pick colour</string>
+    <string name="tile_copy">Copy colour</string>
+    <string name="shortcut_screen">Pick from screen</string>
+    <string name="shortcut_camera">Camera</string>
+    <string name="shortcut_generate">Generate palette</string>
+    <string name="open_in_chroma">Open in WM Chroma</string>
+    <string name="no_colour_in_text">No colour found in that text</string>
+    <string name="palette_from_text">From text</string>
+
+    <string name="choose_photo">Choose photo</string>
+    <string name="photo_none">Choose a photo to find its colours.</string>
+    <string name="photo_failed">That picture could not be read.</string>
+    <string name="find_palette">Find palette</string>
+    <string name="to_tray">To tray</string>
+    <string name="probe_help">Tap to add a pin, drag to move, hold to remove</string>
+    <string name="probe_empty">No pins yet</string>
+    <string name="probe_full">Eight pins is the most</string>
+    <string name="probe_pins">Picture with %1$d pins</string>
+    <string name="probe_add_centre">Add a pin in the middle</string>
+
+    <string name="snap_none">No screen picture yet.</string>
+    <string name="snap_secure">That screen is protected, so Android shows it as black</string>
+    <string name="snap_failed">The screen picture did not come through</string>
+
+    <string name="camera_why">The camera reads colours from the world. Pictures stay on the phone and are never saved unless you freeze one.</string>
+    <string name="camera_allow">Allow camera</string>
+    <string name="camera_ask_again">Ask again</string>
+    <string name="camera_frozen">Frozen frame</string>
+    <string name="camera_lock">Hold exposure</string>
+    <string name="camera_locked">Held</string>
+    <string name="camera_cant_lock">This camera cannot hold its exposure</string>
+    <string name="camera_balanced_chip">White card</string>
+    <string name="camera_unbalance">Stop balancing</string>
+    <string name="camera_torch">Torch</string>
+    <string name="camera_white">White card</string>
+    <string name="camera_not_white">Fill the ring with a white card and hold still</string>
+    <string name="camera_balanced">Balanced to your white card</string>
+    <string name="camera_freeze">Freeze</string>
+    <string name="camera_use">Use</string>
+    <string name="camera_steady">Steady</string>
+    <string name="camera_settling">Settling</string>
+</resources>

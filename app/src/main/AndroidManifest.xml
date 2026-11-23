@@ -3,6 +3,12 @@
 
     <!-- No INTERNET: nothing in this app can reach a network. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The camera colour meter. Asked for only when the camera screen opens. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- So the screen picker's "Take picture" notification can show. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".ChromaApp"
@@ -23,6 +29,63 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Picks from the screen: system eyedropper on Android 17, a snapshot below that. -->
+        <activity
+            android:name=".ScreenPickActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=".pick"
+            android:theme="@style/Theme.WmChroma.Clear" />
+
+        <!-- Selected text, shared text and shared pictures. -->
+        <activity
+            android:name=".InboundActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/open_in_chroma"
+            android:taskAffinity=".inbound"
+            android:theme="@style/Theme.WmChroma.Clear">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".tiles.PickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_pick"
+            android:label="@string/tile_pick"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.CopyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_copy"
+            android:label="@string/tile_copy"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

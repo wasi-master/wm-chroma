@@ -1,0 +1,130 @@
+package com.wasimaster.wmchroma
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Parcelable
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import com.wasimaster.wmchroma.capture.ScreenSnapService
+import com.wasimaster.wmchroma.capture.Snap
+import com.wasimaster.wmchroma.capture.Snapshots
+import com.wasimaster.wmchroma.data.Source
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.settings.S
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * Picks a colour from whatever is on screen. Invisible: it sits over the app the person is
+ * using while Android asks for consent and the picture is taken.
+ *
+ * - From the Quick Settings tile on Android 17 and later, it opens the system eyedropper.
+ * - From the tile below that, it takes one MediaProjection snapshot of the screen underneath.
+ * - From inside the app ([EXTRA_DELAY]), the snapshot waits: the person goes to what they want
+ *   to pick from and takes the picture from the notification.
+ */
+class ScreenPickActivity : ComponentActivity() {
+    private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode != Activity.RESULT_OK || r.data == null) { finish(); return@registerForActivityResult }
+        val wait = intent.getBooleanExtra(EXTRA_DELAY, false)
+        ScreenSnapService.grabIntent = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ScreenSnapService.start(this, r.resultCode, r.data!!, wait)
+        if (wait) {
+            // Step aside so the person can open what they want to pick from.
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        } else {
+            awaitSnapshot()
+        }
+    }
+
+    private val eyedropper = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val c = if (r.resultCode == Activity.RESULT_OK) colourFrom(r.data) else null
+        if (c != null) {
+            Wiring.session(this).commit(c)
+            Wiring.store(this).let { store -> Wiring.io.launch { runCatching { store.addHistory(c, Source.SCREEN, "", 0L, Wiring.prefs(this@ScreenPickActivity)[S.historyLimit]) } } }
+            open(MainActivity.EXTRA_EDIT, Formats.Oklch.write(c))
+        } else {
+            finish()
+        }
+    }
+
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askConsent() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
+        when {
+            intent.action == ACTION_TAKE -> {
+                ScreenSnapService.grab(this)
+                awaitSnapshot()
+            }
+            !intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 37 && canEyedrop() ->
+                runCatching { eyedropper.launch(Intent(ACTION_EYE_DROPPER)) }.onFailure { askConsent() }
+            intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> askConsent()
+        }
+    }
+
+    private fun canEyedrop() = Intent(ACTION_EYE_DROPPER).resolveActivity(packageManager) != null
+
+    private fun askConsent() {
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        runCatching { consent.launch(mpm.createScreenCaptureIntent()) }.onFailure { finish() }
+    }
+
+    private fun awaitSnapshot() {
+        lifecycleScope.launch {
+            val s = Snapshots.result.filterNotNull().first()
+            Snapshots.result.value = null
+            when (s) {
+                is Snap.Ready -> open(MainActivity.EXTRA_GO, "capture/snapshot")
+                Snap.Secure -> { Toast.makeText(this@ScreenPickActivity, R.string.snap_secure, Toast.LENGTH_LONG).show(); finish() }
+                Snap.Failed -> { Toast.makeText(this@ScreenPickActivity, R.string.snap_failed, Toast.LENGTH_LONG).show(); finish() }
+            }
+        }
+    }
+
+    private fun open(extra: String, value: String) {
+        startActivity(Intent(this, MainActivity::class.java).putExtra(extra, value).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        finish()
+    }
+
+    /** The eyedropper's answer, which may come as an ARGB int, a packed colour long or a Color. */
+    private fun colourFrom(data: Intent?): Colour? {
+        val v: Any? = data?.extras?.let { @Suppress("DEPRECATION") it.get(EXTRA_COLOUR) }
+        return when (v) {
+            is Int -> Colour.fromArgb(v)
+            is Long -> runCatching {
+                val c = Color.valueOf(v).convert(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3))
+                Colour(Space.DISPLAY_P3, c.red().toDouble(), c.green().toDouble(), c.blue().toDouble(), c.alpha().toDouble())
+            }.getOrNull()
+            is Parcelable -> (v as? Color)?.let { c ->
+                val p = c.convert(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3))
+                Colour(Space.DISPLAY_P3, p.red().toDouble(), p.green().toDouble(), p.blue().toDouble(), p.alpha().toDouble())
+            }
+            else -> null
+        }
+    }
+
+    companion object {
+        const val EXTRA_DELAY = "com.wasimaster.wmchroma.DELAY"
+        const val ACTION_TAKE = "com.wasimaster.wmchroma.TAKE"
+        // Android 17's system eyedropper, named by value so the app builds against any SDK.
+        private const val ACTION_EYE_DROPPER = "android.intent.action.OPEN_EYE_DROPPER"
+        private const val EXTRA_COLOUR = "android.intent.extra.COLOR"
+    }
+}

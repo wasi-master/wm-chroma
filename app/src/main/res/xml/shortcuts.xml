@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="screen"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_pick"
+        android:shortcutShortLabel="@string/shortcut_screen">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wasimaster.wmchroma"
+            android:targetClass="com.wasimaster.wmchroma.ScreenPickActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="camera"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_camera"
+        android:shortcutShortLabel="@string/shortcut_camera">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wasimaster.wmchroma"
+            android:targetClass="com.wasimaster.wmchroma.MainActivity">
+            <extra android:name="com.wasimaster.wmchroma.GO" android:value="capture/camera" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="generate"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_generate"
+        android:shortcutShortLabel="@string/shortcut_generate">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wasimaster.wmchroma"
+            android:targetClass="com.wasimaster.wmchroma.MainActivity">
+            <extra android:name="com.wasimaster.wmchroma.GO" android:value="lab/generate?daily=false" />
+        </intent>
+    </shortcut>
+</shortcuts>

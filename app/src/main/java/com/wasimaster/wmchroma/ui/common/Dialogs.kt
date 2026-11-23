@@ -56,7 +56,7 @@ fun ColourStrip(colours: List<Colour>, modifier: Modifier = Modifier) {
 
 /** Picks a palette to put [colours] in, or names a new one. */
 @Composable
-fun SaveToPaletteDialog(colours: List<Colour>, onDismiss: () -> Unit) {
+fun SaveToPaletteDialog(colours: List<Colour>, kind: com.wasimaster.wmchroma.data.Kind = com.wasimaster.wmchroma.data.Kind.PALETTE, onCreated: ((Long) -> Unit)? = null, onDismiss: () -> Unit) {
     val host = LocalHost.current
     val palettes by rememberQuery(emptyList<Palette>()) { it.palettes() }
     var name by remember { mutableStateOf("") }
@@ -70,7 +70,7 @@ fun SaveToPaletteDialog(colours: List<Colour>, onDismiss: () -> Unit) {
                     OutlinedTextField(name, { name = it.take(80) }, Modifier.weight(1f), singleLine = true, placeholder = { Text(stringResource(R.string.new_palette_name)) })
                     TextButton(onClick = {
                         val n = name.trim().ifEmpty { "Palette" }
-                        host.write { host.store.createPalette(n, colours) }
+                        host.write { val id = host.store.createPalette(n, colours, kind = kind); onCreated?.invoke(id) }
                         host.say(saved.format(n)); onDismiss()
                     }) { Text(stringResource(R.string.create)) }
                 }
