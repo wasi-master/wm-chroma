@@ -1,0 +1,60 @@
+package com.wasimaster.wmchroma.ui.pickers
+
+import android.graphics.Bitmap
+import android.graphics.ColorSpace
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.wasimaster.wmchroma.engine.Gamut
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+
+/**
+ * RGBA bytes from the engine's renderers into a bitmap that carries the gamut's colour space.
+ * `setPixels` would treat the values as sRGB and convert them; copying the buffer keeps Display
+ * P3 values as they are.
+ */
+fun rgbaToBitmap(bytes: ByteArray, w: Int, h: Int, gamut: Gamut): ImageBitmap {
+    val space = when (gamut) {
+        Gamut.DISPLAY_P3 -> ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+        Gamut.REC2020 -> ColorSpace.get(ColorSpace.Named.BT2020)
+        Gamut.SRGB -> ColorSpace.get(ColorSpace.Named.SRGB)
+    }
+    if (gamut == Gamut.SRGB) {
+        // sRGB values are what setPixels expects, so no conversion happens and no buffer is needed.
+        val px = IntArray(w * h) { i ->
+            val j = i * 4
+            ((bytes[j + 3].toInt() and 0xFF) shl 24) or ((bytes[j].toInt() and 0xFF) shl 16) or ((bytes[j + 1].toInt() and 0xFF) shl 8) or (bytes[j + 2].toInt() and 0xFF)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, true, space)
+    bmp.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, 0, w * h * 4))
+    return bmp.asImageBitmap()
+}
+
+/**
+ * Renders [key] into an image off the main thread, always the latest key and never more than
+ * one at a time: while one render runs, newer keys are conflated into the next. A drag never
+ * waits for a frame, and a frame never shows a picture older than the one before it.
+ */
+@Composable
+fun <K> rememberRendered(key: K, render: (K) -> ImageBitmap?): State<ImageBitmap?> {
+    val keyState: MutableState<K> = remember { mutableStateOf(key) }
+    keyState.value = key
+    val out = remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { keyState.value }.conflate().collect { k ->
+            out.value = withContext(Dispatchers.Default) { runCatching { render(k) }.getOrNull() } ?: out.value
+        }
+    }
+    return out
+}
