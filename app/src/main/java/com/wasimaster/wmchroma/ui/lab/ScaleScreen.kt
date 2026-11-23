@@ -1,0 +1,127 @@
+package com.wasimaster.wmchroma.ui.lab
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.data.Kind
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.make.Scale
+import com.wasimaster.wmchroma.engine.make.Step
+import com.wasimaster.wmchroma.engine.measure.Contrast
+import com.wasimaster.wmchroma.ui.LocalHost
+import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.kit.LocalMotion
+import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.contentOn
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.shown
+
+/**
+ * Ramps built from the editor's colour: a Tailwind-style 50 to 950 scale that keeps the hue in
+ * OKLCH, tints, shades and tones, and the steps that reach set contrast ratios on white or black.
+ */
+@Composable
+fun ScaleScreen(onBack: () -> Unit) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val base = host.session.committed
+    var kind by rememberSaveable { mutableStateOf("tailwind") }
+    var steps by rememberSaveable { mutableFloatStateOf(6f) }
+    var onDark by rememberSaveable { mutableStateOf(false) }
+    val n = steps.toInt()
+    val scale: List<Step> = remember(base, kind, n, onDark) {
+        when (kind) {
+            "tints" -> Scale.tints(base, n).mapIndexed { i, c -> Step("${i * 100 / n}%", c, i == 0) }
+            "shades" -> Scale.shades(base, n).mapIndexed { i, c -> Step("${i * 100 / n}%", c, i == 0) }
+            "tones" -> Scale.tones(base, n).mapIndexed { i, c -> Step("${i * 100 / n}%", c, i == 0) }
+            "contrast" -> Scale.byContrast(base, if (onDark) Colour.Black else Colour.White, listOf(1.5, 2.0, 3.0, 4.5, 7.0, 10.0, 14.0))
+            else -> Scale.tailwind(base)
+        }
+    }
+    val saved = stringResource(R.string.scale_saved)
+    val title = stringResource(R.string.scale_title, Formats.Hex.write(base))
+    ToolScaffold(stringResource(R.string.tool_scale), onBack) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((id, label) in listOf("tailwind" to R.string.scale_tailwind, "tints" to R.string.scale_tints, "shades" to R.string.scale_shades, "tones" to R.string.scale_tones, "contrast" to R.string.scale_contrast)) {
+                    FilterChip(kind == id, { haptics.tick(); kind = id }, label = { Text(stringResource(label)) })
+                }
+            }
+            when (kind) {
+                "tailwind" -> ToolNote(stringResource(R.string.scale_note_tailwind))
+                "contrast" -> {
+                    ToolNote(stringResource(R.string.scale_note_contrast))
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!onDark, { onDark = false }, label = { Text(stringResource(R.string.on_white)) })
+                        FilterChip(onDark, { onDark = true }, label = { Text(stringResource(R.string.on_black)) })
+                    }
+                }
+                else -> {
+                    Text(stringResource(R.string.steps_n, n), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
+                    Slider(steps, { if (it.toInt() != n) haptics.detent(); steps = it }, Modifier.padding(horizontal = 16.dp), valueRange = 3f..12f, steps = 8)
+                }
+            }
+            Column(Modifier.padding(16.dp).clip(SquircleShape(18.dp))) {
+                for (s in scale) StepRow(s, if (kind == "contrast") (if (onDark) Colour.Black else Colour.White) else null)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = {
+                    haptics.confirm()
+                    host.write { host.store.createPalette(title, scale.map { it.colour }, names = scale.map { it.name }, kind = Kind.SCALE) }
+                    host.say(saved)
+                }) { Text(stringResource(R.string.save_as_palette)) }
+                OutlinedButton(onClick = { host.write { host.store.addSwatches(host.store.trayId, scale.map { it.colour }) } }) { Text(stringResource(R.string.add_all_to_tray)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepRow(s: Step, against: Colour?) {
+    val host = LocalHost.current
+    val fill by animateColorAsState(s.colour.shown(), LocalMotion.current.glide(), label = "step")
+    val ink = contentOn(fill)
+    val hex = Formats.Hex.write(s.colour)
+    val right = if (against != null) Contrast.wcagText(Contrast.wcag(s.colour, against)) else hex
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).background(fill).clickable { host.openDetail(s.colour) }.padding(horizontal = 16.dp)
+            .semantics { contentDescription = "${s.name} $hex" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (s.isBase) FontWeight.Bold else FontWeight.Medium, fontFeatureSettings = "tnum"), color = ink)
+        if (s.isBase) Text(stringResource(R.string.base), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.8f))
+        Text(right, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = ink)
+    }
+}

@@ -1,0 +1,214 @@
+package com.wasimaster.wmchroma.ui.lab
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.make.Generator
+import com.wasimaster.wmchroma.engine.make.Rule
+import com.wasimaster.wmchroma.engine.make.Slot
+import com.wasimaster.wmchroma.engine.names.Describe
+import com.wasimaster.wmchroma.settings.S
+import com.wasimaster.wmchroma.ui.LocalHost
+import com.wasimaster.wmchroma.ui.common.SaveToPaletteDialog
+import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.common.formatOptions
+import com.wasimaster.wmchroma.ui.common.rememberNames
+import com.wasimaster.wmchroma.ui.kit.DragOrigin
+import com.wasimaster.wmchroma.ui.kit.LocalMotion
+import com.wasimaster.wmchroma.ui.kit.contentOn
+import com.wasimaster.wmchroma.ui.kit.dragSource
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.shown
+import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Redo
+import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Undo
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LibraryAdd
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Lock
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LockOpen
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Remove
+import java.time.LocalDate
+import kotlin.math.sqrt
+
+/**
+ * Palettes at the press of a button, or a shake: unlocked colours change, locked ones stay.
+ * Every roll is a step Undo can walk back.
+ */
+@Composable
+fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
+    val host = LocalHost.current
+    val p = host.prefs
+    val haptics = rememberHaptics()
+    val seed0 = remember { if (daily) LocalDate.now().toEpochDay() * 7919 + 17 else System.nanoTime() }
+    val gen = remember { Generator(seed0 + 1) }
+    var rule by rememberSaveable { mutableStateOf<String?>(null) }
+    var variety by rememberSaveable { mutableFloatStateOf(0.5f) }
+    var count by rememberSaveable { mutableIntStateOf(5) }
+    val slots = remember {
+        mutableStateListOf<Slot>().apply {
+            addAll(if (daily) Generator.daily(LocalDate.now().toEpochDay()).map { Slot(it) } else Generator(seed0).next(List(5) { Slot(Colour.White) }))
+        }
+    }
+    val past = remember { ArrayDeque<List<Slot>>() }
+    val future = remember { ArrayDeque<List<Slot>>() }
+    var canUndo by remember { mutableStateOf(false) }
+    var canRedo by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+
+    fun set(next: List<Slot>) {
+        past.addLast(slots.toList()); if (past.size > 100) past.removeFirst()
+        future.clear()
+        slots.clear(); slots.addAll(next)
+        canUndo = true; canRedo = false
+    }
+
+    fun roll() {
+        val base = slots.toList().let { if (it.size < count) it + List(count - it.size) { Slot(Colour.White) } else it.take(count) }
+        set(gen.next(base, rule?.let { Rule.of(it) }, variety.toDouble()))
+        haptics.click()
+    }
+
+    val shakeOn = p[S.shake]
+    val latestRoll by rememberUpdatedState(::roll)
+    ShakeListener(shakeOn) { latestRoll() }
+
+    ToolScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, actions = {
+        IconButton(onClick = { past.removeLastOrNull()?.let { future.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
+        IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
+        IconButton(onClick = { saving = true }) { Icon(Icons.Outlined.LibraryAdd, stringResource(R.string.save_to_palette)) }
+    }) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+                slots.forEachIndexed { i, s ->
+                    Stripe(s, Modifier.weight(1f).fillMaxWidth(),
+                        onLock = { slots[i] = s.copy(locked = !s.locked); haptics.click() },
+                        onRemove = if (slots.size > 2) ({ set(slots.toList().filterIndexed { j, _ -> j != i }); count = slots.size }) else null,
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(rule == null, { rule = null }, label = { Text(stringResource(R.string.rule_any)) })
+                for ((r, label) in RULE_LABELS) FilterChip(rule == r.id, { rule = r.id }, label = { Text(stringResource(label)) })
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.variety), style = MaterialTheme.typography.labelLarge)
+                Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 12.dp))
+                IconButton(onClick = { if (count > 2) { count--; set(slots.take(count)) } }) { Icon(Icons.Outlined.Remove, stringResource(R.string.fewer)) }
+                Text("$count", style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { if (count < 8) { count++; set(gen.next(slots.toList() + Slot(Colour.White), rule?.let { Rule.of(it) }, variety.toDouble()).let { n -> slots.toList() + n.last() }) } }) { Icon(Icons.Outlined.Add, stringResource(R.string.more_colours)) }
+            }
+            Button(onClick = { roll() }, Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
+            }
+        }
+    }
+    if (saving) SaveToPaletteDialog(slots.map { it.colour }) { saving = false }
+}
+
+private val RULE_LABELS = listOf(
+    Rule.COMPLEMENTARY to R.string.r_complementary, Rule.ANALOGOUS to R.string.r_analogous, Rule.TRIADIC to R.string.r_triadic,
+    Rule.SPLIT to R.string.r_split, Rule.TETRADIC to R.string.r_tetradic, Rule.SQUARE to R.string.r_square, Rule.MONOCHROMATIC to R.string.r_monochromatic,
+)
+
+/** One colour of the palette, filling its band: its hex and name in whichever ink reads on it. */
+@Composable
+private fun Stripe(s: Slot, modifier: Modifier, onLock: () -> Unit, onRemove: (() -> Unit)?) {
+    val host = LocalHost.current
+    val motion = LocalMotion.current
+    val fill by animateColorAsState(s.colour.shown(), motion.glide(), label = "stripe")
+    val ink = contentOn(fill)
+    val names = rememberNames()
+    val name = remember(names, s.colour) { names?.nearest(s.colour)?.firstOrNull()?.name ?: Describe.plain(s.colour) }
+    val hex = Formats.Hex.write(s.colour, formatOptions(host.prefs))
+    val lockLabel = stringResource(if (s.locked) R.string.unlock else R.string.lock)
+    val toTray = stringResource(R.string.tray_add)
+    Box(
+        modifier
+            .background(fill)
+            .semantics {
+                contentDescription = "$hex, $name"
+                customActions = listOf(CustomAccessibilityAction(lockLabel) { onLock(); true }, CustomAccessibilityAction(toTray) { host.addToTray(s.colour); true })
+            }
+            .dragSource({ DragOrigin(s.colour) }, onTap = { host.openDetail(s.colour) }, onHold = { host.openDetail(s.colour) }),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(hex, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace), color = ink)
+                Text(name, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), maxLines = 1)
+            }
+            if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Remove, stringResource(R.string.remove_colour), tint = ink.copy(alpha = 0.7f)) }
+            Spacer(Modifier.width(4.dp))
+            IconButton(onClick = onLock) { Icon(if (s.locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, lockLabel, tint = ink) }
+        }
+    }
+}
+
+/** Calls [onShake] on a firm shake, at most once a second, while [enabled]. */
+@Composable
+fun ShakeListener(enabled: Boolean, onShake: () -> Unit) {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onShake)
+    DisposableEffect(enabled) {
+        if (!enabled) return@DisposableEffect onDispose {}
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        var last = 0L
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                val (x, y, z) = Triple(e.values[0], e.values[1], e.values[2])
+                val g = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
+                val now = System.currentTimeMillis()
+                if (g > 2.4f && now - last > 1000) { last = now; latest() }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (accel != null) sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm?.unregisterListener(listener) }
+    }
+}

@@ -216,6 +216,12 @@ private fun Graph(nav: NavHostController, start: String) {
             for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
             composable("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
             composable("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
+            composable("lab/generate?daily={daily}") { e -> com.wasimaster.wmchroma.ui.lab.GeneratorScreen(e.arguments?.getString("daily") == "true", back) }
+            composable("lab/harmony") { com.wasimaster.wmchroma.ui.lab.HarmonyScreen(back) }
+            composable("lab/scale") { com.wasimaster.wmchroma.ui.lab.ScaleScreen(back) }
+            composable("lab/contrast") { com.wasimaster.wmchroma.ui.lab.ContrastScreen(back) }
+            composable("lab/vision") { com.wasimaster.wmchroma.ui.lab.VisionScreen(back) }
+            composable("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
         }
     }
 }

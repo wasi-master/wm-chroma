@@ -62,6 +62,20 @@ class Shots {
 
     @Test fun palette() = shot("palette", before = { val id = seed(); go("palette/$id") }) { AppRoot() }
 
+    @Test fun lab() = shot("lab", before = { go("lab") }) { AppRoot() }
+
+    @Test fun generator() = shot("lab-generate", before = { go("lab/generate?daily=true") }) { AppRoot() }
+
+    @Test fun harmony() = shot("lab-harmony", before = { go("lab/harmony") }) { AppRoot() }
+
+    @Test fun scale() = shot("lab-scale", before = { go("lab/scale") }) { AppRoot() }
+
+    @Test fun contrast() = shot("lab-contrast", before = { seed(); go("lab/contrast") }) { AppRoot() }
+
+    @Test fun vision() = shot("lab-vision", before = { seed(); go("lab/vision") }) { AppRoot() }
+
+    @Test fun compare() = shot("lab-compare", before = { seed(); go("lab/compare") }) { AppRoot() }
+
     @Test fun detail() {
         seed()
         rule.setContent { AppRoot() }
