@@ -220,6 +220,8 @@ object S : SettingsRegistry() {
     /** Never carried in by a settings file: root is this person's own decision on this phone. */
     val root = toggle("use_root", false, Page.SYSTEM, R.string.g_access, R.string.s_root, R.string.s_root_sum, portability = Portability.PROTECTED)
     val shellScreen = toggle("shell_screen", true, Page.SYSTEM, R.string.g_system_screen, R.string.s_shell_screen, R.string.s_shell_screen_sum, level = SettingLevel.STANDARD, portability = Portability.DEVICE)
+    /** What WM Keyboard may ask for; see bridge/KeyboardProvider. This phone's choice, so a settings file never turns it on. */
+    val keyboardLink = toggle("keyboard_link", true, Page.SYSTEM, R.string.g_other_apps, R.string.s_keyboard_link, R.string.s_keyboard_link_sum, portability = Portability.DEVICE)
 
     // ---- About ----
     val depth = choice("settings_depth", "STANDARD", listOf("SIMPLE" to R.string.depth_simple, "STANDARD" to R.string.depth_standard, "EVERYTHING" to R.string.depth_everything), Page.ABOUT, R.string.g_settings, R.string.s_depth)

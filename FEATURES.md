@@ -107,6 +107,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Quick Settings tiles: pick from screen, camera colour, copy colour | built | Adding a tile needs the system's consent dialog, left to the phone's owner |
 | Widgets: today's palette (tap a colour to copy it), last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions. Placing one needs the launcher, left to the phone's owner |
 | Text selection "Open in WM Chroma", share targets for text, pictures and palette files | verified | Text action checked by sending the selection intent from adb: the colour opens in the editor from any tab. Share targets not tried |
+| WM Keyboard link: `com.wasimaster.wmchroma.keyboard` answers the real keyboard (package and signing certificate) with a typed colour named and in the shown formats, the palettes, tray and recent colours, and a screen pick opened from the keyboard with a token. Work with WM Keyboard under Settings › System turns it off | built | The wire is `bridge/ChromaWire.kt`, kept equal to WM Keyboard's copy by one golden test in each repo. A pick from the eyedropper finishes straight back to the app being typed in; a snapshot pick offers its pins to the keyboard and steps back after one is sent |
 
 ## System (Shizuku and root)
 

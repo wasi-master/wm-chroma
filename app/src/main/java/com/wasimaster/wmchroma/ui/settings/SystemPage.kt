@@ -208,6 +208,10 @@ fun SystemRows() {
             )
         }
     }
+
+    SettingsGroup(stringResource(R.string.g_other_apps)) {
+        item { AutoRow(S.keyboardLink) }
+    }
 }
 
 /** The app's name for a System UI style name, so the page speaks one language. */

@@ -23,6 +23,11 @@
          tell Wi-Fi from mobile when streaming. Chroma never records or streams. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
+    <!-- WM Keyboard, checked by its signing certificate before it is answered. -->
+    <queries>
+        <package android:name="com.wasimaster.wmkeyboard" />
+    </queries>
+
     <application
         android:name=".ChromaApp"
         android:allowBackup="true"
@@ -114,6 +119,13 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- WM Keyboard's way in: call() only, from the real keyboard (its certificate is checked on
+             every call), and only while Work with WM Keyboard is on under Settings, System. -->
+        <provider
+            android:name=".bridge.KeyboardProvider"
+            android:authorities="com.wasimaster.wmchroma.keyboard"
+            android:exported="true" />
 
         <receiver
             android:name=".widget.LastColourProvider"

@@ -32,6 +32,10 @@
 
     <string name="s_shell_screen">Screen pictures without the prompt</string>
     <string name="s_shell_screen_sum">Picking from the screen takes the picture through Shizuku or root: no screen-share dialog and no recording chip</string>
+    <string name="g_other_apps">Other apps</string>
+    <string name="s_keyboard_link">Work with WM Keyboard</string>
+    <string name="s_keyboard_link_sum">WM Keyboard can show your palettes and recent colours, name a colour you type, and type a colour you pick from the screen. Only the real WM Keyboard is answered</string>
+    <string name="keyboard_collect_label">WM Keyboard</string>
     <string name="skip_prompt">Skip the screen-share prompt</string>
     <string name="skip_prompt_sum">Android lets WM Chroma share the screen without asking, so the live loupe starts at once. Stays until you turn it off here</string>
 

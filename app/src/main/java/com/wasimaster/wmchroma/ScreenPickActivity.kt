@@ -13,6 +13,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import com.wasimaster.wmchroma.bridge.ChromaWire
+import com.wasimaster.wmchroma.bridge.KeyboardPicks
 import com.wasimaster.wmchroma.capture.ScreenSnapService
 import com.wasimaster.wmchroma.capture.Snap
 import com.wasimaster.wmchroma.capture.Snapshots
@@ -66,7 +68,11 @@ class ScreenPickActivity : ComponentActivity() {
 
     private val eyedropper = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val c = if (r.resultCode == Activity.RESULT_OK) colourFrom(r.data) else null
-        if (c != null) {
+        if (c != null && KeyboardPicks.done(this, c)) {
+            // WM Keyboard asked: the colour waits for it, and the app being typed in comes back.
+            Wiring.store(this).let { store -> Wiring.io.launch { runCatching { store.addHistory(c, Source.SCREEN, "", 0L, Wiring.prefs(this@ScreenPickActivity)[S.historyLimit]) } } }
+            finish()
+        } else if (c != null) {
             // When a Lab tool asked for this colour it goes there (via the edit link below), not to Pick.
             if (com.wasimaster.wmchroma.ui.lastHost?.collecting == null) Wiring.session(this).commit(c)
             Wiring.store(this).let { store -> Wiring.io.launch { runCatching { store.addHistory(c, Source.SCREEN, "", 0L, Wiring.prefs(this@ScreenPickActivity)[S.historyLimit]) } } }
@@ -107,6 +113,12 @@ class ScreenPickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
+        // WM Keyboard opens the pick with a token; any other start is the person's own pick.
+        val token = intent.getStringExtra(ChromaWire.EXTRA_TOKEN)?.takeIf { it.isNotBlank() }
+        when {
+            token != null -> KeyboardPicks.begin(this, token)
+            intent.action != ACTION_TAKE && intent.action != ACTION_SHELL_TAKE -> KeyboardPicks.cancel(this)
+        }
         when {
             intent.getBooleanExtra(EXTRA_LIVE, false) && !android.provider.Settings.canDrawOverlays(this) ->
                 explain("overlay", R.string.disclose_overlay_title, R.string.disclose_overlay_body, onGo = {

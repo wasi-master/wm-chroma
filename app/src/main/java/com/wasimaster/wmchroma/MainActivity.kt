@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.wasimaster.wmchroma.bridge.KeyboardPickLink
 import com.wasimaster.wmchroma.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
@@ -12,7 +13,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) take(intent)
-        setContent { AppRoot() }
+        setContent {
+            AppRoot()
+            KeyboardPickLink(this)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
