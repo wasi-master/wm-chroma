@@ -123,41 +123,22 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                     Tab(tab == i, { tab = i; haptics.tick() }, text = { Text(stringResource(label)) })
                 }
             }
-            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 420.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 560.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
                 val choose: (Colour) -> Unit = { c ->
                     current = c; haptics.click()
                     c.to(Space.HSV).c1.takeUnless { it.isNaN() }?.let { hue = it }
                 }
                 when (tab) {
-                    0 -> PickPart(current, hue, onHue = { hue = it }, onChange = { current = it })
+                    0 -> {
+                        var settled by remember { mutableStateOf(current) }
+                        com.wasimaster.wmchroma.ui.pick.PickerPanel(current, settled, hue, onHue = { hue = it }, onPreview = { current = it }, onCommit = { current = it; settled = it }, aspect = 1.5f)
+                    }
                     1 -> SavedPart(current, choose)
                     else -> CapturePart(current, choose, title, key, onLeave = onDismiss)
                 }
             }
         }
     }
-}
-
-/** A square and a hue slider: enough to make any colour by hand. */
-@Composable
-private fun PickPart(current: Colour, hue: Double, onHue: (Double) -> Unit, onChange: (Colour) -> Unit) {
-    val hsv = current.to(Space.HSV).let { if (it.c1.isNaN()) it.with(0, hue) else it }
-    PlaneView(
-        plane = Plane.HSV, hue = Plane.HSV.fixedOf(hsv, hue), colour = hsv,
-        words = PlaneWords(
-            stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
-            stringResource(R.string.plane_more), stringResource(R.string.plane_less),
-        ),
-        describe = { "${Formats.Hex.write(it)}, ${Describe.plain(it)}" },
-        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().aspectRatio(1.6f),
-        onChange = onChange, onCommit = onChange,
-    )
-    ChannelSlider(
-        hsv, 0, "H", "${hsv.c1.toInt()}°",
-        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        trackColour = hsv.with(1, 1.0).with(2, 1.0),
-        onChange = { onHue(it.c1); onChange(it) }, onCommit = { onHue(it.c1); onChange(it) },
-    )
 }
 
 /** Colours already kept somewhere in the app, each group in its own row. */

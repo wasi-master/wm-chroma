@@ -21,7 +21,7 @@
     <string name="tool_playground">Playground</string>
     <string name="tool_playground_sum">Try a palette on sample app screens</string>
     <string name="tool_game">Colour games</string>
-    <string name="tool_game_sum">Six small games to train your eye for colour</string>
+    <string name="tool_game_sum">Nine small games to train your eye for colour</string>
 
     <string name="daily_title">Today\'s palette</string>
     <string name="daily_sum">A new one every day, the same on every phone</string>

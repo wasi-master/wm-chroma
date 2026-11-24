@@ -49,6 +49,8 @@ import com.wasimaster.wmchroma.engine.make.Generator
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ColourStrip
 import com.wasimaster.wmchroma.ui.common.TabScaffold
+import com.wasimaster.wmchroma.ui.common.TwoOrMore
+import com.wasimaster.wmchroma.ui.common.sharedTitle
 import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.BlurOn
@@ -102,7 +104,7 @@ fun LabScreen(open: (String) -> Unit) {
     LaunchedEffect(Unit) { host.lab.load() }
     TabScaffold(stringResource(R.string.tab_lab), open, actions = { BaseChip() }) {
         LazyVerticalGrid(
-            GridCells.Adaptive(160.dp), Modifier.fillMaxSize(),
+            TwoOrMore, Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -149,7 +151,7 @@ private fun ToolCard(t: Tool, index: Int, onClick: () -> Unit) {
             Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(fill), contentAlignment = Alignment.Center) {
                 Icon(t.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(fill))
             }
-            Text(stringResource(t.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(stringResource(t.title), Modifier.padding(top = 10.dp).sharedTitle(t.route), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(stringResource(t.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
         }
     }

@@ -55,6 +55,7 @@ import com.wasimaster.wmchroma.data.Swatch
 import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.rememberQuery
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.ui.kit.LocalDrag
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
@@ -100,6 +101,7 @@ fun Tray() {
         Modifier
             .fillMaxWidth()
             .height(48.dp)
+            .coachTarget("tray")
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(2.dp, border)
             .dropTarget("tray", accept = { it.paletteId != host.store.trayId }) { o, _ ->

@@ -58,6 +58,14 @@ import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.SaveToPaletteDialog
 import com.wasimaster.wmchroma.ui.common.ChipRow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronRight
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.FindReplace
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.VerticalAlignBottom
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.VerticalAlignTop
 import com.wasimaster.wmchroma.ui.common.LocalOpen
 import com.wasimaster.wmchroma.ui.common.MenuEntry
 import androidx.compose.foundation.layout.size
@@ -114,6 +122,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
     var canUndo by remember { mutableStateOf(false) }
     var canRedo by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var choosingRule by remember { mutableStateOf(false) }
 
     fun set(next: List<Slot>) {
         past.addLast(slots.toList()); if (past.size > 100) past.removeFirst()
@@ -133,9 +142,8 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
 
     /** Puts these colours in the Lab's set and opens [route] on them. */
     fun tryIn(route: String) {
-        host.lab.replaceAll(slots.map { it.colour })
-        if (route == "lab/theme") host.lab.changeBase(slots.first().colour)
-        open(route)
+        host.lab.replaceAll(slots.map { it.colour }, host.context.getString(R.string.from_generator))
+        open(when (route) { "lab/theme" -> "lab/theme?from=set"; "lab/mesh" -> "lab/mesh?fresh=true"; else -> route })
     }
     val added = stringResource(R.string.added_to_tray)
     val menu = listOf(
@@ -146,9 +154,19 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
             MenuEntry.Item(stringResource(R.string.tool_vision), Icons.Outlined.Visibility) { tryIn("lab/vision") },
             MenuEntry.Item(stringResource(R.string.tool_mesh), Icons.Outlined.BlurOn) { tryIn("lab/mesh") },
         )),
-        MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(slots.map { it.colour }); host.say(host.context.getString(R.string.lab_set_loaded)) },
+        MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(slots.map { it.colour }, host.context.getString(R.string.from_generator)); host.say(host.context.getString(R.string.lab_set_loaded)) },
         MenuEntry.Divider,
-        MenuEntry.Item(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2) { host.write { host.store.addSwatches(host.store.trayId, slots.map { it.colour }) }; host.say(added) },
+        MenuEntry.Sub(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2, children = listOf(
+            MenuEntry.Item(stringResource(R.string.tray_at_end), Icons.Outlined.VerticalAlignBottom) { host.write { host.store.addSwatches(host.store.trayId, slots.map { it.colour }) }; host.say(added) },
+            MenuEntry.Item(stringResource(R.string.tray_at_start), Icons.Outlined.VerticalAlignTop) {
+                val cs = slots.map { it.colour }
+                host.write { cs.forEachIndexed { i, c -> host.store.addSwatch(host.store.trayId, c, at = i) } }; host.say(added)
+            },
+            MenuEntry.Item(stringResource(R.string.tray_replace), Icons.Outlined.FindReplace) {
+                val cs = slots.map { it.colour }
+                host.change(host.context.getString(R.string.tray_replaced)) { host.store.replaceSwatches(host.store.trayId, cs) }
+            },
+        )),
         MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
     )
 
@@ -165,10 +183,15 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                     )
                 }
             }
-            // A rule chip rolls straight away: every roll can be undone, so there is nothing to lose.
-            ChipRow(Modifier.padding(top = 8.dp, bottom = 4.dp), padding = 12.dp) {
-                FilterChip(rule == null, { rule = null; roll(null); haptics.click() }, label = { Text(stringResource(R.string.rule_any)) })
-                for ((r, label) in RULE_LABELS) FilterChip(rule == r.id, { rule = r.id; roll(r.id); haptics.click() }, label = { Text(stringResource(label)) })
+            Row(
+                Modifier.fillMaxWidth().clickable { choosingRule = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.gen_rule), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(rule?.let { id -> RULE_LABELS.first { it.first.id == id }.second } ?: R.string.rule_any), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.gen_colours), style = MaterialTheme.typography.labelLarge)
@@ -180,21 +203,68 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.variety), style = MaterialTheme.typography.labelLarge)
                 Text(stringResource(R.string.gen_calm), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 8.dp))
+                // Letting go rolls a new palette at the new variety; Undo brings the last one back.
+                Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 8.dp), onValueChangeFinished = { roll(); haptics.click() })
                 Text(stringResource(R.string.gen_wild), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { roll(); haptics.click() }, Modifier.weight(1f)) {
                     Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
                 }
-                FilledTonalButton(onClick = { tryIn("lab/playground") }) {
-                    Icon(Icons.Outlined.Smartphone, null, Modifier.size(18.dp))
+                FilledTonalButton(onClick = { tryIn("lab/theme") }) {
+                    Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp))
                     Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
                 }
             }
         }
     }
     if (saving) SaveToPaletteDialog(slots.map { it.colour }) { saving = false }
+    if (choosingRule) RuleDialog(rule, slots.firstOrNull { it.locked }?.colour ?: slots.first().colour, onDismiss = { choosingRule = false }) { id ->
+        choosingRule = false; rule = id; roll(id); haptics.click()
+    }
+}
+
+/** What each rule does, in a line. */
+private val RULE_WORDS = mapOf(
+    null to R.string.rule_any_sum,
+    Rule.COMPLEMENTARY.id to R.string.rule_complementary_sum, Rule.ANALOGOUS.id to R.string.rule_analogous_sum,
+    Rule.TRIADIC.id to R.string.rule_triadic_sum, Rule.SPLIT.id to R.string.rule_split_sum, Rule.TETRADIC.id to R.string.rule_tetradic_sum,
+    Rule.SQUARE.id to R.string.rule_square_sum, Rule.MONOCHROMATIC.id to R.string.rule_mono_sum,
+)
+
+/**
+ * The rules to choose from, each with a line on what it does and a palette it could make from
+ * [from], so the choice is made by seeing rather than by name.
+ */
+@Composable
+private fun RuleDialog(current: String?, from: Colour, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+    val samples = remember(from) {
+        (listOf<Rule?>(null) + RULE_LABELS.map { it.first }).associate { r ->
+            r?.id to (if (r == null) Generator(7).next(List(5) { Slot(from) }.mapIndexed { i, s -> if (i == 0) s.copy(locked = true) else s }) else Generator(7).next(List(5) { Slot(from) }.mapIndexed { i, s -> if (i == 0) s.copy(locked = true) else s }, r, 0.5)).map { it.colour }
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.gen_rule)) },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                for (id in listOf<String?>(null) + RULE_LABELS.map { it.first.id }) {
+                    val label = id?.let { x -> RULE_LABELS.first { it.first.id == x }.second } ?: R.string.rule_any
+                    val on = id == current
+                    Column(
+                        Modifier.fillMaxWidth().clip(com.wasimaster.wmchroma.ui.kit.SquircleShape(14.dp))
+                            .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { onPick(id) }.padding(12.dp),
+                    ) {
+                        Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(RULE_WORDS.getValue(id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        com.wasimaster.wmchroma.ui.common.ColourStrip(samples.getValue(id), Modifier.padding(top = 8.dp).fillMaxWidth().height(24.dp).clip(com.wasimaster.wmchroma.ui.kit.SquircleShape(8.dp)))
+                    }
+                }
+            }
+        },
+    )
 }
 
 private val RULE_LABELS = listOf(

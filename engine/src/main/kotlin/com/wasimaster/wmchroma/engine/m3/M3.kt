@@ -142,6 +142,24 @@ object M3 {
         return Scheme(variant, dark, contrast, out)
     }
 
+    /**
+     * A scheme whose primary, secondary and tertiary palettes come from three colours of their
+     * own ([primary], [secondary], [tertiary], each keeping its hue and chroma), as Material's
+     * custom-colour themes do. Neutrals and error come from [primary]'s scheme for [variant].
+     */
+    fun schemeFrom(primary: Int, secondary: Int?, tertiary: Int?, variant: Variant = Variant.TONAL_SPOT, dark: Boolean = false, contrast: Double = 0.0): Scheme {
+        val base = dynamic(primary or (0xFF shl 24), variant, dark, contrast.coerceIn(-1.0, 1.0))
+        val s = DynamicScheme(
+            base.sourceColorHct, base.variant, dark, contrast.coerceIn(-1.0, 1.0), base.platform, base.specVersion,
+            TonalPalette.fromInt(primary or (0xFF shl 24)),
+            secondary?.let { TonalPalette.fromInt(it or (0xFF shl 24)) } ?: base.secondaryPalette,
+            tertiary?.let { TonalPalette.fromInt(it or (0xFF shl 24)) } ?: base.tertiaryPalette,
+            base.neutralPalette, base.neutralVariantPalette, base.errorPalette,
+        )
+        val out = IntArray(Role.entries.size) { roleColor(Role.entries[it]).getArgb(s) }
+        return Scheme(variant, dark, contrast, out)
+    }
+
     /** The tonal palettes behind a scheme: primary, secondary, tertiary, neutral, neutral variant, error. */
     fun palettes(seed: Int, variant: Variant = Variant.TONAL_SPOT, tones: List<Int> = KEY_TONES): List<Pair<String, Tones>> {
         val s = dynamic(seed or (0xFF shl 24), variant, false, 0.0)

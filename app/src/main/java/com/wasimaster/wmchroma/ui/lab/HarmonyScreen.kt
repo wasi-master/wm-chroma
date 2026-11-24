@@ -109,7 +109,7 @@ fun HarmonyScreen(onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     val colours = remember(base, rule) { Harmony.of(base, Rule.of(rule)) }
     val added = stringResource(R.string.added_to_tray)
-    fun tryIn(route: String) { host.lab.replaceAll(colours); open(route) }
+    fun tryIn(route: String) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony)); open(route) }
     val menu = listOf(
         MenuEntry.Sub(stringResource(R.string.try_in), Icons.Outlined.Preview, children = listOf(
             MenuEntry.Item(stringResource(R.string.tool_playground), Icons.Outlined.Smartphone) { tryIn("lab/playground") },
@@ -117,7 +117,7 @@ fun HarmonyScreen(onBack: () -> Unit) {
             MenuEntry.Item(stringResource(R.string.tool_contrast), Icons.Outlined.Contrast) { tryIn("lab/contrast") },
             MenuEntry.Item(stringResource(R.string.tool_vision), Icons.Outlined.Visibility) { tryIn("lab/vision") },
         )),
-        MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(colours); host.say(host.context.getString(R.string.lab_set_loaded)) },
+        MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony)); host.say(host.context.getString(R.string.lab_set_loaded)) },
         MenuEntry.Divider,
         MenuEntry.Item(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2) { haptics.confirm(); host.write { host.store.addSwatches(host.store.trayId, colours) }; host.say(added) },
         MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },

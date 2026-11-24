@@ -97,7 +97,7 @@ fun meshPng(m: Mesh, size: Int = 1080): ByteArray {
  * colour between them. Tap a point to choose it, then a colour below to give it that colour.
  */
 @Composable
-fun MeshScreen(onBack: () -> Unit) {
+fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val context = LocalContext.current
@@ -108,7 +108,8 @@ fun MeshScreen(onBack: () -> Unit) {
     var choosing by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) {
         val saved = withContext(Dispatchers.IO) { host.store.sessionGet(SESSION_KEY) }?.let { Mesh.parse(it) }
-        mesh = saved ?: Mesh.grid(3, 3, palette)
+        // Sent from another tool: start from the colours sent, not the mesh kept from last time.
+        mesh = if (fresh) Mesh.grid(3, 3, palette) else saved ?: Mesh.grid(3, 3, palette)
     }
     val m = mesh
     if (m == null) { LabScaffold(stringResource(R.string.tool_mesh), onBack) {}; return }

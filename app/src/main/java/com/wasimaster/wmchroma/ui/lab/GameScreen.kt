@@ -46,6 +46,9 @@ import com.wasimaster.wmchroma.ui.LocalHost
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.GridView
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LightMode
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Contrast
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LinearScale
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Psychology
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tag
@@ -125,6 +128,9 @@ enum class Game(val id: String, @androidx.annotation.StringRes val title: Int, @
     MEMORY("memory", R.string.game_memory, R.string.game_memory_sum, Icons.Outlined.Psychology),
     NAME("name", R.string.game_name, R.string.game_name_sum, Icons.AutoMirrored.Outlined.Label),
     HEX("hex", R.string.game_mode_guess, R.string.game_hex_sum, Icons.Outlined.Tag),
+    LIGHTER("lighter", R.string.game_lighter, R.string.game_lighter_sum, Icons.Outlined.LightMode),
+    COMPLEMENT("complement", R.string.game_complement, R.string.game_complement_sum, Icons.Outlined.Contrast),
+    MIXGUESS("mixguess", R.string.game_mixguess, R.string.game_mixguess_sum, Icons.Outlined.Brush),
 }
 
 /** The games: a hub of cards, each opening its own game, with its best score kept. */
@@ -142,6 +148,9 @@ fun GameScreen(onBack: () -> Unit) {
             Game.RGB -> RgbGuessGame()
             Game.MEMORY -> MemoryGame()
             Game.NAME -> NameItGame()
+            Game.LIGHTER -> LighterGame()
+            Game.COMPLEMENT -> ComplementGame()
+            Game.MIXGUESS -> MixGuessGame()
         }
     }
 }
@@ -150,7 +159,7 @@ fun GameScreen(onBack: () -> Unit) {
 private fun Hub(open: (Game) -> Unit) {
     val lab = LocalHost.current.lab
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        androidx.compose.foundation.lazy.grid.GridCells.Adaptive(160.dp), Modifier.fillMaxSize(),
+        com.wasimaster.wmchroma.ui.common.TwoOrMore, Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -163,7 +172,7 @@ private fun Hub(open: (Game) -> Unit) {
                         androidx.compose.material3.Icon(g.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(tint.shown()))
                     }
                     Text(stringResource(g.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(g.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                    Text(stringResource(g.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
                 }
             }
         }

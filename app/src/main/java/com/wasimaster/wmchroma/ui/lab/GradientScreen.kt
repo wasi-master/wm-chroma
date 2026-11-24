@@ -258,7 +258,7 @@ fun GradientScreen(onBack: () -> Unit) {
         },
         MenuEntry.Divider,
         MenuEntry.Item(stringResource(R.string.gradient_to_tray), Icons.Outlined.Inventory2) { host.write { host.store.addSwatches(host.store.trayId, g.samples(7)) }; host.say(added) },
-        MenuEntry.Item(stringResource(R.string.gradient_stops_to_lab), Icons.Outlined.Science) { lab.replaceAll(stopsSorted.map { it.colour }); host.say(host.context.getString(R.string.lab_set_loaded)) },
+        MenuEntry.Item(stringResource(R.string.gradient_stops_to_lab), Icons.Outlined.Science) { lab.replaceAll(stopsSorted.map { it.colour }, host.context.getString(R.string.from_gradient)); host.say(host.context.getString(R.string.lab_set_loaded)) },
     )
     LabScaffold(name, onBack, guide = GRADIENT_GUIDE, menu = menu) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {

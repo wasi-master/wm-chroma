@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -130,6 +131,7 @@ fun AppRoot() {
                 LocalHapticSpec provides haptics,
                 LocalReduceMotion provides motion.reduced,
                 LocalDrag provides host.drag,
+                com.wasimaster.wmchroma.ui.common.LocalCoach provides androidx.compose.runtime.remember { com.wasimaster.wmchroma.ui.common.CoachTargets() },
             ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     Box(Modifier.fillMaxSize()) {
@@ -140,7 +142,7 @@ fun AppRoot() {
                         }
                         DetailSheet()
                         DragOverlay()
-                        com.wasimaster.wmchroma.ui.common.IntroTour()
+                        com.wasimaster.wmchroma.ui.common.CoachTour()
                         // One place for every message and its Undo, above whichever screen is open.
                         SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (p[S.navStyle] == "menu") 56.dp else 112.dp))
                     }
@@ -216,6 +218,7 @@ private fun Shell() {
                         ShortNavigationBarItem(
                             selected = selected,
                             onClick = { if (!selected) nav.goTab(t.route) },
+                            modifier = Modifier.coachTarget("nav-${t.id}"),
                             icon = { Icon(t.icon(), contentDescription = if (labels == "never" || (labels == "selected" && !selected)) stringResource(t.label) else null) },
                             label = if (labels == "never" || (labels == "selected" && !selected)) null else ({ Text(stringResource(t.label)) }),
                         )
@@ -280,6 +283,18 @@ private fun VisionBanner() {
     }
 }
 
+/** Adds [route], giving its screen the animation scope and the route itself, for shared titles. */
+private fun androidx.navigation.NavGraphBuilder.dest(
+    route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
+    content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { e ->
+    CompositionLocalProvider(
+        com.wasimaster.wmchroma.ui.common.LocalNavScope provides this,
+        com.wasimaster.wmchroma.ui.common.LocalRoute provides route.substringBefore('?'),
+    ) { content(e) }
+}
+
 @Composable
 private fun Graph(nav: NavHostController, start: String) {
     val motion = LocalMotion.current
@@ -303,34 +318,34 @@ private fun Graph(nav: NavHostController, start: String) {
             popEnterTransition = { fadeIn(tween(ms)) + scaleIn(tween(ms), initialScale = 0.97f) },
             popExitTransition = { slideOutHorizontally(tween(ms)) { it / 8 } + fadeOut(tween(ms / 2)) },
         ) {
-            composable(Tab.PICK.route) { PickScreen(open) }
-            composable(Tab.CAPTURE.route) { CaptureScreen(open) }
-            composable(Tab.LIBRARY.route) { LibraryScreen(open) }
-            composable(Tab.LAB.route) { LabScreen(open) }
-            composable("settings") { SettingsHome(open = open, onBack = back) }
-            composable("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
+            dest(Tab.PICK.route) { PickScreen(open) }
+            dest(Tab.CAPTURE.route) { CaptureScreen(open) }
+            dest(Tab.LIBRARY.route) { LibraryScreen(open) }
+            dest(Tab.LAB.route) { LabScreen(open) }
+            dest("settings") { SettingsHome(open = open, onBack = back) }
+            dest("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
             for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
-            composable("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
-            composable("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
-            composable("library/import") { com.wasimaster.wmchroma.ui.files.ImportScreen(open, back) }
-            composable("export?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ExportScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
-            composable("share?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ShareScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
-            composable("capture/scan") { com.wasimaster.wmchroma.ui.files.ScanScreen(open, back) }
-            composable("lab/gradient") { com.wasimaster.wmchroma.ui.lab.GradientScreen(back) }
-            composable("lab/mix") { com.wasimaster.wmchroma.ui.lab.MixScreen(back) }
-            composable("lab/mesh") { com.wasimaster.wmchroma.ui.lab.MeshScreen(back) }
-            composable("lab/game") { com.wasimaster.wmchroma.ui.lab.GameScreen(back) }
-            composable("lab/theme") { com.wasimaster.wmchroma.ui.lab.ThemeScreen(back) }
-            composable("lab/playground") { com.wasimaster.wmchroma.ui.lab.PlaygroundScreen(back) }
-            composable("capture/photo") { com.wasimaster.wmchroma.ui.capture.PhotoScreen(back) }
-            composable("capture/camera") { com.wasimaster.wmchroma.ui.capture.CameraScreen(back, openPick = { nav.goTab(Tab.PICK.route) }) }
-            composable("capture/snapshot") { com.wasimaster.wmchroma.ui.capture.SnapshotScreen(back) }
-            composable("lab/generate?daily={daily}") { e -> com.wasimaster.wmchroma.ui.lab.GeneratorScreen(e.arguments?.getString("daily") == "true", back) }
-            composable("lab/harmony") { com.wasimaster.wmchroma.ui.lab.HarmonyScreen(back) }
-            composable("lab/scale") { com.wasimaster.wmchroma.ui.lab.ScaleScreen(back) }
-            composable("lab/contrast") { com.wasimaster.wmchroma.ui.lab.ContrastScreen(back) }
-            composable("lab/vision") { com.wasimaster.wmchroma.ui.lab.VisionScreen(back) }
-            composable("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
+            dest("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
+            dest("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
+            dest("library/import") { com.wasimaster.wmchroma.ui.files.ImportScreen(open, back) }
+            dest("export?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ExportScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
+            dest("share?palette={palette}") { e -> com.wasimaster.wmchroma.ui.files.ShareScreen(e.arguments?.getString("palette")?.toLongOrNull(), back) }
+            dest("capture/scan") { com.wasimaster.wmchroma.ui.files.ScanScreen(open, back) }
+            dest("lab/gradient") { com.wasimaster.wmchroma.ui.lab.GradientScreen(back) }
+            dest("lab/mix") { com.wasimaster.wmchroma.ui.lab.MixScreen(back) }
+            dest("lab/mesh?fresh={fresh}", arguments = listOf(androidx.navigation.navArgument("fresh") { defaultValue = "false" })) { e -> com.wasimaster.wmchroma.ui.lab.MeshScreen(back, fresh = e.arguments?.getString("fresh") == "true") }
+            dest("lab/game") { com.wasimaster.wmchroma.ui.lab.GameScreen(back) }
+            dest("lab/theme?from={from}", arguments = listOf(androidx.navigation.navArgument("from") { defaultValue = "base" })) { e -> com.wasimaster.wmchroma.ui.lab.ThemeScreen(back, from0 = e.arguments?.getString("from") ?: "base") }
+            dest("lab/playground") { com.wasimaster.wmchroma.ui.lab.PlaygroundScreen(back) }
+            dest("capture/photo") { com.wasimaster.wmchroma.ui.capture.PhotoScreen(back) }
+            dest("capture/camera") { com.wasimaster.wmchroma.ui.capture.CameraScreen(back, openPick = { nav.goTab(Tab.PICK.route) }) }
+            dest("capture/snapshot") { com.wasimaster.wmchroma.ui.capture.SnapshotScreen(back) }
+            dest("lab/generate?daily={daily}", arguments = listOf(androidx.navigation.navArgument("daily") { defaultValue = "false" })) { e -> com.wasimaster.wmchroma.ui.lab.GeneratorScreen(e.arguments?.getString("daily") == "true", back) }
+            dest("lab/harmony") { com.wasimaster.wmchroma.ui.lab.HarmonyScreen(back) }
+            dest("lab/scale") { com.wasimaster.wmchroma.ui.lab.ScaleScreen(back) }
+            dest("lab/contrast") { com.wasimaster.wmchroma.ui.lab.ContrastScreen(back) }
+            dest("lab/vision") { com.wasimaster.wmchroma.ui.lab.VisionScreen(back) }
+            dest("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
         }
       }
     }

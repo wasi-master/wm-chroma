@@ -152,13 +152,15 @@ fun ChannelSlider(
                             val ev = awaitPointerEvent()
                             val p = ev.changes.firstOrNull { it.id == down.id } ?: break
                             if (!p.pressed) break
-                            if (p.positionChange() != Offset.Zero) {
+                            // Read the movement before consuming it: once consumed it reads as zero.
+                            val delta = p.positionChange()
+                            if (delta != Offset.Zero) {
                                 moved = true
                                 p.consume()
                                 val away = abs(p.position.y - size.height / 2f)
                                 val t = (away / step).toInt().coerceIn(0, 3)
                                 if (t != tier) { tier = t; haptics.tick() }
-                                x = (x + p.positionChange().x * FINE[tier]).coerceIn(0f, w)
+                                x = (x + delta.x * FINE[tier]).coerceIn(0f, w)
                                 c = at(x, w, inDetent)
                                 change(c)
                             }

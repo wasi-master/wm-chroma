@@ -130,9 +130,9 @@ object S : SettingsRegistry() {
 
     // ---- Picker ----
     val model = choice(
-        "picker_model", "hsv",
+        "picker_model", "wheel",
         listOf(
-            "hsv" to R.string.p_square, "wheel" to R.string.p_wheel, "spectrum" to R.string.p_spectrum, "grid" to R.string.p_grid,
+            "wheel" to R.string.p_wheel, "hsv" to R.string.p_square, "spectrum" to R.string.p_spectrum, "grid" to R.string.p_grid,
             "rgb" to R.string.p_rgb, "hsl" to R.string.p_hsl, "oklch" to R.string.p_oklch, "lch" to R.string.p_lch,
         ),
         Page.PICKER, R.string.g_plane, R.string.s_model, R.string.s_model_sum,

@@ -73,29 +73,35 @@ import com.wasimaster.wmchroma.ui.kit.toColorScheme
  * components drawn in it and code to paste.
  */
 @Composable
-fun ThemeScreen(onBack: () -> Unit) {
+fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val context = LocalContext.current
     val lab = host.lab
     val wallpaper = remember { wallpaperSeed(context) }
-    var from by rememberSaveable { mutableStateOf("base") }
+    var from by rememberSaveable { mutableStateOf(from0) }
     var variantName by rememberSaveable { mutableStateOf(Variant.TONAL_SPOT.name) }
     var dark by rememberSaveable { mutableStateOf(false) }
     var contrast by rememberSaveable { mutableFloatStateOf(0f) }
     var format by rememberSaveable { mutableStateOf(ThemeFormat.COMPOSE_THEME.id) }
     val seeds = listOfNotNull(
         Triple("base", R.string.theme_from_base, lab.base),
-        lab.set.firstOrNull()?.let { Triple("lab", R.string.theme_from_lab, it) },
+        lab.set.firstOrNull()?.let { Triple("set", R.string.theme_from_set, it) },
         wallpaper?.let { Triple("wallpaper", R.string.theme_from_wallpaper, Colour.fromArgb(it)) },
     )
     val seedColour: Colour = seeds.firstOrNull { it.first == from }?.third ?: lab.base
     val seed = seedColour.toArgb()
     val variant = Variant.valueOf(variantName)
-    val light = remember(seed, variant, contrast) { M3.scheme(seed, variant, false, contrast.toDouble()) }
-    val darkS = remember(seed, variant, contrast) { M3.scheme(seed, variant, true, contrast.toDouble()) }
+    // From the Lab's colours: three of them lead, primary, secondary and tertiary, each keeping
+    // its own hue, so a whole palette (from the generator, say) shapes the theme.
+    val trio = remember(lab.set.toList()) { themeTrio(lab.set.toList()) }
+    val fromSet = from == "set" && trio.isNotEmpty()
+    fun build(v: Variant, dk: Boolean, ct: Double) =
+        if (fromSet) M3.schemeFrom(trio[0].toArgb(), trio.getOrNull(1)?.toArgb(), trio.getOrNull(2)?.toArgb(), v, dk, ct) else M3.scheme(seed, v, dk, ct)
+    val light = remember(seed, variant, contrast, fromSet, trio) { build(variant, false, contrast.toDouble()) }
+    val darkS = remember(seed, variant, contrast, fromSet, trio) { build(variant, true, contrast.toDouble()) }
     // Each style's three key colours for this seed, so its chip shows what it does.
-    val previews = remember(seed, dark) { Variant.entries.associateWith { v -> M3.scheme(seed, v, dark, 0.0).let { sc -> listOf(sc[Role.PRIMARY], sc[Role.SECONDARY], sc[Role.TERTIARY]) } } }
+    val previews = remember(seed, dark, fromSet, trio) { Variant.entries.associateWith { v -> build(v, dark, 0.0).let { sc -> listOf(sc[Role.PRIMARY], sc[Role.SECONDARY], sc[Role.TERTIARY]) } } }
     val shown = if (dark) darkS else light
     val name = Formats.Hex.write(seedColour).removePrefix("#")
     val saved = stringResource(R.string.theme_saved)
@@ -107,7 +113,11 @@ fun ThemeScreen(onBack: () -> Unit) {
                 for ((id, label, c) in seeds) FilterChip(
                     from == id, { from = id; haptics.tick() },
                     label = { Text(stringResource(label)) },
-                    leadingIcon = { Box(Modifier.size(18.dp).clip(CircleShape).background(c.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)) },
+                    leadingIcon = {
+                        if (id == "set") Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
+                            for (t in trio) Box(Modifier.size(14.dp).clip(CircleShape).background(t.shown()).border(1.dp, MaterialTheme.colorScheme.surface, CircleShape))
+                        } else Box(Modifier.size(18.dp).clip(CircleShape).background(c.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape))
+                    },
                 )
             }
             Text(stringResource(R.string.theme_style), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -219,4 +229,22 @@ private fun Roles(s: Scheme) {
             }
         }
     }
+}
+
+/**
+ * Three colours of [set] to lead a theme: the most colourful first, then the colour whose hue is
+ * farthest from it, then the one farthest from both. Near-greys only lead when nothing else can.
+ */
+fun themeTrio(set: List<Colour>): List<Colour> {
+    if (set.isEmpty()) return emptyList()
+    fun hue(c: Colour) = c.to(com.wasimaster.wmchroma.engine.Space.OKLCH).c3.takeUnless { it.isNaN() } ?: 0.0
+    fun gap(a: Double, b: Double) = kotlin.math.abs(((a - b + 540) % 360) - 180)
+    val byChroma = set.sortedByDescending { it.oklch.c2 }
+    val out = mutableListOf(byChroma.first())
+    while (out.size < 3) {
+        val next = set.filter { c -> out.none { com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it) == com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c) } }
+            .maxByOrNull { c -> out.minOf { gap(hue(it), hue(c)) } * (0.3 + kotlin.math.min(c.oklch.c2, 0.15) / 0.15) } ?: break
+        out += next
+    }
+    return out
 }

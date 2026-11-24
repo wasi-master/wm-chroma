@@ -67,6 +67,8 @@ import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.HelpOutline
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ArrowDropDown
+import androidx.compose.foundation.layout.widthIn
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Adjust
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronLeft
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronRight
@@ -192,13 +194,39 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
     val palettes by rememberQuery(emptyList<Palette>()) { s -> s.palettes().filter { it.swatches.size >= 2 }.take(20) }
     val captured by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(80).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN } }
     val loaded = stringResource(R.string.lab_set_loaded)
-    fun load(cs: List<Colour>) { if (cs.isNotEmpty()) { lab.replaceAll(cs); haptics.confirm(); host.say(loaded) } }
+    fun load(cs: List<Colour>, label: String) { if (cs.isNotEmpty()) { lab.replaceAll(cs, label); haptics.confirm(); host.say(loaded) } }
+    val sourceName = when (val src = lab.source) {
+        is LabSource.Loose -> src.label
+        is LabSource.Stored -> if (lab.madeUp) stringResource(R.string.lab_source_made) else src.name ?: stringResource(R.string.chooser_tray)
+    }
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.lab_set), Modifier.padding(start = 16.dp, end = 4.dp),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // Where the colours come from: tap to take them from somewhere else.
+            Box {
+                Row(
+                    Modifier.padding(start = 12.dp).clip(SquircleShape(10.dp)).clickable(onClickLabel = stringResource(R.string.lab_set_load)) { loading = true }
+                        .padding(horizontal = 6.dp, vertical = 8.dp).widthIn(max = 110.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(sourceName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                NestedMenu(loading, { loading = false }, listOfNotNull(
+                    MenuEntry.Item(stringResource(R.string.lab_load_tray), Icons.Outlined.Inventory2) { lab.useTray(); haptics.click() },
+                    MenuEntry.Sub(stringResource(R.string.lab_load_palette), Icons.Outlined.PaletteIcon, enabled = palettes.isNotEmpty(), children = palettes.map { p ->
+                        MenuEntry.Item(p.name.ifBlank { "—" }, Icons.Outlined.PaletteIcon) { lab.usePalette(p.id, p.name); haptics.click() }
+                    }),
+                    MenuEntry.Divider,
+                    MenuEntry.Item(stringResource(R.string.lab_load_wallpaper), Icons.Outlined.Wallpaper) { load(wallpaperColours(context).take(LAB_MAX), context.getString(R.string.lab_load_wallpaper)) },
+                    MenuEntry.Item(stringResource(R.string.lab_load_captured), Icons.Outlined.Colorize, enabled = captured.isNotEmpty()) { load(captured.map { it.colour }.distinctBy { Formats.Hex.write(it) }.take(8), context.getString(R.string.lab_load_captured)) },
+                    MenuEntry.Item(stringResource(R.string.lab_load_history), Icons.Outlined.History) {
+                        host.scope.launch {
+                            load(withContext(Dispatchers.IO) { host.store.history(60).map { it.colour }.distinctBy { Formats.Hex.write(it) }.take(8) }, context.getString(R.string.lab_load_history))
+                        }
+                    },
+                    MenuEntry.Item(stringResource(R.string.lab_load_daily), Icons.Outlined.Today) { load(Generator.daily(LocalDate.now().toEpochDay()), context.getString(R.string.lab_load_daily)) },
+                ))
+            }
             ChipRow(Modifier.weight(1f).padding(vertical = 8.dp), padding = 8.dp, spacing = 6.dp) {
                 lab.set.forEachIndexed { i, c ->
                     Box {
@@ -224,23 +252,6 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
                         .clickable(onClickLabel = stringResource(R.string.lab_set_add)) { haptics.click(); choosing = -1 },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Outlined.Add, stringResource(R.string.lab_set_add), Modifier.size(20.dp)) }
-            }
-            Box {
-                IconButton(onClick = { loading = true }) { Icon(Icons.Outlined.PlaylistAdd, stringResource(R.string.lab_set_load)) }
-                NestedMenu(loading, { loading = false }, listOfNotNull(
-                    MenuEntry.Item(stringResource(R.string.lab_load_tray), Icons.Outlined.Inventory2, enabled = tray.size >= 2) { load(tray.map { it.colour }) },
-                    MenuEntry.Sub(stringResource(R.string.lab_load_palette), Icons.Outlined.PaletteIcon, enabled = palettes.isNotEmpty(), children = palettes.map { p ->
-                        MenuEntry.Item(p.name.ifBlank { "—" }, Icons.Outlined.PaletteIcon) { load(p.swatches.map { it.colour }) }
-                    }),
-                    MenuEntry.Item(stringResource(R.string.lab_load_wallpaper), Icons.Outlined.Wallpaper) { load(wallpaperColours(context).take(LAB_MAX)) },
-                    MenuEntry.Item(stringResource(R.string.lab_load_captured), Icons.Outlined.Colorize, enabled = captured.isNotEmpty()) { load(captured.map { it.colour }.distinctBy { Formats.Hex.write(it) }.take(8)) },
-                    MenuEntry.Item(stringResource(R.string.lab_load_history), Icons.Outlined.History) {
-                        host.scope.launch {
-                            load(withContext(Dispatchers.IO) { host.store.history(60).map { it.colour }.distinctBy { Formats.Hex.write(it) }.take(8) })
-                        }
-                    },
-                    MenuEntry.Item(stringResource(R.string.lab_load_daily), Icons.Outlined.Today) { load(Generator.daily(LocalDate.now().toEpochDay())) },
-                ))
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

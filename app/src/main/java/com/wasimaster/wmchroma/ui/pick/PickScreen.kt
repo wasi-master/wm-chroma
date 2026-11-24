@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +86,7 @@ import com.wasimaster.wmchroma.ui.common.nameOf
 import com.wasimaster.wmchroma.ui.common.rememberCopier
 import com.wasimaster.wmchroma.ui.common.rememberNames
 import com.wasimaster.wmchroma.ui.common.shownFormats
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.ui.common.spoken
 import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
@@ -213,21 +216,45 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
         // takes the same width, so nothing below moves when the sliver comes and goes.
         val old = host.session.old?.takeIf { it != colour }
         val oldLabel = old?.let { stringResource(R.string.previous_colour, com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it)) }
-        Row(Modifier.size(width = 132.dp, height = 104.dp).clip(SquircleShape(22.dp))) {
+        // A pick hands over: the colour that was showing shrinks into the old slot, the one
+        // there slides out to the left, and the new colour comes in from the right.
+        val shown = remember { arrayOf<Colour?>(colour) }
+        val leaving = remember { mutableStateOf<Colour?>(null) }
+        val t = remember { androidx.compose.animation.core.Animatable(1f) }
+        val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
+        val lastOld = remember { arrayOf<Colour?>(old) }
+        LaunchedEffect(old) {
+            val before = shown[0]
+            leaving.value = lastOld[0]
+            lastOld[0] = old
+            if (old != null && old == before && !motion.still) {
+                t.snapTo(0f)
+                t.animateTo(1f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+            leaving.value = null
+        }
+        LaunchedEffect(colour) { shown[0] = colour }
+        val k = t.value
+        val sliver = 30.dp; val full = 132.dp
+        fun lerp(a: androidx.compose.ui.unit.Dp, b: androidx.compose.ui.unit.Dp) = a + (b - a) * k
+        Box(Modifier.size(width = full, height = 104.dp).coachTarget("pick-swatch").clip(SquircleShape(22.dp))) {
+            val out = leaving.value?.takeIf { k < 1f && it != old }
+            if (out != null) Box(Modifier.offset(x = lerp(0.dp, -sliver)).width(sliver).fillMaxHeight().background(out.shown()))
             if (old != null) Box(
-                Modifier.width(30.dp).fillMaxHeight().background(old.shown())
+                Modifier.offset(x = lerp(sliver, 0.dp)).width(lerp(full - sliver, sliver)).fillMaxHeight().background(old.shown())
                     .clickable(onClickLabel = oldLabel) { if (host.session.colour == host.session.committed) host.session.undo() else host.session.commit(old) }
                     .semantics { contentDescription = oldLabel.orEmpty() },
             )
-        SplitSwatch(
-            colour, outside,
-            Modifier
-                .weight(1f).fillMaxHeight()
-                .dropTarget("editor") { o, _ -> host.session.commit(o.colour) }
-                .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.detail_title), onLongClick = { host.openDetail(colour) }) { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
-            spokenText,
-            square = old != null,
-        )
+            SplitSwatch(
+                colour, outside,
+                Modifier
+                    .offset(x = if (old != null) lerp(full, sliver) else 0.dp)
+                    .width(if (old != null) full - sliver else full).fillMaxHeight()
+                    .dropTarget("editor") { o, _ -> host.session.commit(o.colour) }
+                    .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.detail_title), onLongClick = { host.openDetail(colour) }) { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
+                spokenText,
+                square = old != null,
+            )
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -249,7 +276,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GamutTag(colour)
-                if (p[S.pickContrast] == "compact") ContrastPills(colour)
+                if (p[S.pickContrast] == "compact") ContrastChip(colour)
             }
         }
     }
@@ -270,36 +297,51 @@ private fun contrastBackgrounds(): List<Colour> {
 }
 
 /**
- * The contrast readout made small enough to sit beside the gamut tag: "Aa" in the colour on each
- * background, the ratio (or Lc) beside it, struck through when it fails body text.
+ * The contrast readout as one small chip: "Aa" and its ratio for one pairing at a time, the
+ * colour as text on white, on black, then white and black text on the colour. A tap moves to the
+ * next pairing, sliding the new one in.
  */
 @Composable
-private fun ContrastPills(c: Colour) {
+private fun ContrastChip(c: Colour) {
     val p = LocalHost.current.prefs
-    val cc = LocalChromaColors.current
+    val haptics = rememberHaptics()
+    var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val apcaOnly = p[S.contrastMethod] == "apca"
-    for (bg in contrastBackgrounds()) {
-        val wcag = Contrast.wcag(c, bg)
-        val apca = kotlin.math.abs(Contrast.apca(c, bg))
-        val pass = if (apcaOnly) apca >= 60 else wcag >= 4.5
-        val value = if (apcaOnly) "Lc ${apca.toInt()}" else "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(wcag * 10) / 10)
-        val ink = if (bg.oklch.c1 > 0.5) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFEEEEEE)
-        val said = stringResource(if (pass) R.string.contrast_pill_pass else R.string.contrast_pill_fail, com.wasimaster.wmchroma.engine.format.Formats.Hex.write(bg), value)
+    val pairs = listOf(c to Colour.White, c to Colour.Black, Colour.White to c, Colour.Black to c)
+    val words = listOf(R.string.aa_on_white, R.string.aa_on_black, R.string.aa_white_on, R.string.aa_black_on)
+    val (fg, bg) = pairs[mode]
+    val wcag = Contrast.wcag(fg, bg)
+    val apca = kotlin.math.abs(Contrast.apca(fg, bg))
+    val pass = if (apcaOnly) apca >= 60 else wcag >= 4.5
+    val value = if (apcaOnly) "Lc ${apca.toInt()}" else "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(wcag * 10) / 10)
+    val said = stringResource(R.string.aa_said, stringResource(words[mode]), value, stringResource(if (pass) R.string.aa_pass else R.string.aa_fail))
+    androidx.compose.animation.AnimatedContent(
+        mode,
+        transitionSpec = {
+            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(160)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160))) togetherWith
+                (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+        },
+        label = "aa",
+        modifier = Modifier.coachTarget("pick-aa").clip(SquircleShape(8.dp))
+            .clickable(onClickLabel = stringResource(R.string.aa_next)) { mode = (mode + 1) % pairs.size; haptics.tick() }
+            .clearAndSetSemantics { contentDescription = said },
+    ) { m ->
+        val (f, b) = pairs[m]
+        val w = Contrast.wcag(f, b)
+        val a = kotlin.math.abs(Contrast.apca(f, b))
+        val ok = if (apcaOnly) a >= 60 else w >= 4.5
+        val v = if (apcaOnly) "Lc ${a.toInt()}" else "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(w * 10) / 10)
+        val bf = b.shown()
         Row(
-            Modifier.clip(SquircleShape(8.dp)).background(bg.shown())
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(8.dp))
-                .padding(horizontal = 7.dp, vertical = 2.dp)
-                .clearAndSetSemantics { contentDescription = said },
+            Modifier.background(bf, SquircleShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Aa", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = c.shown())
-            Spacer(Modifier.width(5.dp))
+            Text("Aa", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = f.shown())
+            Spacer(Modifier.width(6.dp))
             Text(
-                value, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", textDecoration = if (pass) null else androidx.compose.ui.text.style.TextDecoration.LineThrough),
-                color = ink,
+                v, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", textDecoration = if (ok) null else androidx.compose.ui.text.style.TextDecoration.LineThrough),
+                color = com.wasimaster.wmchroma.ui.kit.contentOn(bf),
             )
-            Spacer(Modifier.width(4.dp))
-            Canvas(Modifier.size(6.dp)) { drawCircle(if (pass) cc.pass else cc.fail) }
         }
     }
 }
@@ -396,9 +438,9 @@ private fun ContrastStrip(c: Colour) {
  * The ways to pick, in the order the chips show them: the familiar ones first, the specialist
  * planes last. Each brings the sliders of its own model; the grid brings none.
  */
-private enum class Picker(val id: String, @androidx.annotation.StringRes val label: Int, val plane: Plane?, val space: Space?) {
-    SQUARE("hsv", R.string.p_square, Plane.HSV, Space.HSV),
+internal enum class Picker(val id: String, @androidx.annotation.StringRes val label: Int, val plane: Plane?, val space: Space?) {
     WHEEL("wheel", R.string.p_wheel, null, Space.HSV),
+    SQUARE("hsv", R.string.p_square, Plane.HSV, Space.HSV),
     SPECTRUM("spectrum", R.string.p_spectrum, Plane.SPECTRUM, Space.HSL),
     GRID("grid", R.string.p_grid, null, null),
     RGB("rgb", R.string.p_rgb, null, Space.SRGB),
@@ -408,47 +450,65 @@ private enum class Picker(val id: String, @androidx.annotation.StringRes val lab
     ;
 
     companion object {
-        fun of(id: String) = entries.firstOrNull { it.id == id } ?: SQUARE
+        fun of(id: String) = entries.firstOrNull { it.id == id } ?: WHEEL
     }
 }
 
 @Composable
 private fun Editor() {
+    val session = LocalHost.current.session
+    PickerPanel(session.colour, session.committed, session.hue, onHue = { session.hue = it }, onPreview = { session.preview(it) }, onCommit = { session.commit(it) }, tour = true)
+}
+
+/**
+ * Pick's picker on its own: the chips for the way to pick, its area and its sliders, working on
+ * [colour] (with [committed] as the colour before a drag, for the hue detents). Used by Pick and
+ * by the Lab's colour chooser, so both pick the same way. [aspect] sets the area's shape.
+ */
+@Composable
+fun PickerPanel(
+    colour: Colour,
+    committed: Colour,
+    hue: Double,
+    onHue: (Double) -> Unit,
+    onPreview: (Colour) -> Unit,
+    onCommit: (Colour) -> Unit,
+    aspect: Float = 1.2f,
+    tour: Boolean = false,
+) {
     val host = LocalHost.current
     val p = host.prefs
-    val session = host.session
     val haptics = rememberHaptics()
-    val colour = session.colour
     val picker = Picker.of(p[S.model])
     val describe: (Colour) -> String = { Describe.plain(it) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    com.wasimaster.wmchroma.ui.common.ChipRow(Modifier.padding(vertical = 4.dp).then(if (tour) Modifier.coachTarget("picker-chips") else Modifier), padding = 12.dp) {
         for (pk in Picker.entries) {
             FilterChip(selected = pk == picker, onClick = { if (pk != picker) { p[S.model] = pk.id; haptics.tick() } }, label = { Text(stringResource(pk.label)) })
         }
     }
     // Every picker's area has the same shape, so switching between them moves nothing below.
-    val area = Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.2f)
+    val area = Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(aspect).then(if (tour) Modifier.coachTarget("pick-area") else Modifier)
     val plane = picker.plane
     when {
         plane != null -> PlaneView(
-            plane = plane, hue = plane.fixedOf(colour, session.hue), colour = colour,
+            plane = plane, hue = plane.fixedOf(colour, hue), colour = colour,
             words = PlaneWords(
                 stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
                 stringResource(R.string.plane_more), stringResource(R.string.plane_less),
             ),
             describe = describe, modifier = area,
             showFence = p[S.fence], useP3 = p[S.fenceP3],
-            onChange = { session.preview(it) },
-            onCommit = { session.commit(it) },
+            onChange = onPreview,
+            onCommit = onCommit,
         )
         picker == Picker.WHEEL -> WheelView(
-            colour = colour, fallbackHue = session.hue,
+            colour = colour, fallbackHue = hue,
             words = WheelWords(stringResource(R.string.wheel_name), stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.wheel_hue_up), stringResource(R.string.wheel_hue_down)),
             describe = describe, modifier = area,
-            onChange = { session.preview(it) },
-            onCommit = { session.commit(it) },
+            onChange = onPreview,
+            onCommit = onCommit,
         )
-        picker == Picker.GRID -> GridPicker(colour, describe, area) { session.commit(it) }
+        picker == Picker.GRID -> GridPicker(colour, describe, area) { onCommit(it) }
     }
     if (picker != Picker.RGB) Spacer(Modifier.height(8.dp))
     val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
@@ -456,8 +516,8 @@ private fun Editor() {
         // One set of sliders, for the model of the picker above, in that model's own order:
         // H S V under the square, L C H under OKLCH. Other models' sets are opt-in, in settings.
         picker.space?.let { space ->
-            val inSpace = colour.to(space).let { s -> if (space.hueIndex >= 0 && s[space.hueIndex].isNaN()) s.with(space.hueIndex, session.hue) else s }
-            val anchorHue = if (space.hueIndex >= 0) session.committed.to(space)[space.hueIndex].takeIf { !it.isNaN() } ?: session.hue else 0.0
+            val inSpace = colour.to(space).let { s -> if (space.hueIndex >= 0 && s[space.hueIndex].isNaN()) s.with(space.hueIndex, hue) else s }
+            val anchorHue = if (space.hueIndex >= 0) committed.to(space)[space.hueIndex].takeIf { !it.isNaN() } ?: hue else 0.0
             val detents = remember(p[S.detents], p[S.detentStep], space, anchorHue, tray) {
                 if (!p[S.detents] || space.hueIndex < 0) emptyList() else hueDetents(space, p[S.detentStep], anchorHue, tray.map { it.colour })
             }
@@ -467,8 +527,8 @@ private fun Editor() {
                     inSpace, i, space.channels[i].id.take(1).uppercase(), channelText(space, i, inSpace[i], p[S.precision]),
                     detents = if (isHue) detents else emptyList(), detentPull = if (isHue) 3.0 else 0.0,
                     trackColour = if (isHue) hueTrack(space, inSpace) else inSpace,
-                    onChange = { c -> if (isHue) session.hue = c[i]; session.preview(c) },
-                    onCommit = { c -> if (isHue) session.hue = c[i]; session.commit(c) },
+                    onChange = { c -> if (isHue) onHue(c[i]); onPreview(c) },
+                    onCommit = { c -> if (isHue) onHue(c[i]); onCommit(c) },
                 )
             }
         }
@@ -476,7 +536,7 @@ private fun Editor() {
         if (p[S.showAlpha] || colour.alpha < 0.999) {
             ChannelSlider(
                 colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
-                onChange = { session.preview(it) }, onCommit = { session.commit(it) },
+                onChange = onPreview, onCommit = onCommit,
             )
         }
     }

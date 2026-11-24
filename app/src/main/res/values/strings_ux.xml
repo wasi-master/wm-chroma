@@ -48,7 +48,7 @@
     <string name="lab_set_add">Add a colour</string>
     <string name="lab_set_load">Load a set of colours</string>
     <string name="lab_set_loaded">Colours loaded</string>
-    <string name="lab_load_tray">From the tray</string>
+    <string name="lab_load_tray">The tray</string>
     <string name="lab_load_palette">From a palette</string>
     <string name="lab_load_wallpaper">From the wallpaper</string>
     <string name="lab_load_captured">Recent captures</string>
@@ -79,7 +79,7 @@
     <string name="lab_group_check">Check colours</string>
     <string name="lab_group_blend">Blend colours</string>
     <string name="lab_group_try">Try them out</string>
-    <string name="lab_colours_note">The Lab works on its own colours, kept apart from Pick. Tap one to change it, or + to add one from anywhere.</string>
+    <string name="lab_colours_note">The Lab works on your colour in Pick, shown at the top, and the colours in the tray. Tap the name to use a palette instead.</string>
 
     <!-- Lab tools, shared words -->
     <string name="try_in">Try in</string>
@@ -98,7 +98,7 @@
     <string name="compare_second">Second colour</string>
     <string name="playground_auto">Auto</string>
     <string name="playground_roles">Who plays what</string>
-    <string name="playground_guessed">A first guess: the lightest colour behind, the darkest for text, the most vivid for buttons. Tap a part to change it.</string>
+    <string name="playground_guessed">Arranged for you: text that reads on its background, a quiet background, the most colourful colour that stands out for buttons. Tap a part to change it.</string>
     <string name="playground_give">Colour for %1$s</string>
 
     <!-- Gradients -->
@@ -180,4 +180,46 @@
     <string name="game_name_off">Colour names are off. Turn them on in settings to play.</string>
     <string name="game_hex_sum">Four hex values, one colour. Which one is it?</string>
     <string name="add_to_tray_short">Add to tray</string>
+
+    <!-- Pick: the Aa chip -->
+    <string name="aa_on_white">The colour as text on white</string>
+    <string name="aa_on_black">The colour as text on black</string>
+    <string name="aa_white_on">White text on the colour</string>
+    <string name="aa_black_on">Black text on the colour</string>
+    <string name="aa_said">%1$s: %2$s, %3$s</string>
+    <string name="aa_pass">readable as body text</string>
+    <string name="aa_fail">too low for body text</string>
+    <string name="aa_next">Show the next pairing</string>
+    <string name="lab_source_loose">Colours sent here</string>
+    <string name="lab_source_made">Made from your colour</string>
+    <string name="lab_changed">Colour changed</string>
+    <string name="from_generator">From the generator</string>
+    <string name="from_harmony">From the harmony</string>
+    <string name="from_gradient">Gradient stops</string>
+    <string name="theme_from_set">Your colours</string>
+
+    <!-- Generator rules -->
+    <string name="gen_rule">Rule</string>
+    <string name="rule_any_sum">No pattern: any colours that sit well together</string>
+    <string name="rule_complementary_sum">Colours from opposite sides of the wheel, for strong contrast</string>
+    <string name="rule_analogous_sum">Neighbours on the wheel, calm and close</string>
+    <string name="rule_triadic_sum">Three hues spaced evenly round the wheel, lively but balanced</string>
+    <string name="rule_split_sum">One hue and the two beside its opposite, contrast without the clash</string>
+    <string name="rule_tetradic_sum">Two pairs of opposites, rich and varied</string>
+    <string name="rule_square_sum">Four hues a quarter turn apart, bold and even</string>
+    <string name="rule_mono_sum">One hue in lighter and darker steps</string>
+    <string name="tray_at_end">At the end</string>
+    <string name="tray_at_start">At the start</string>
+    <string name="tray_replace">Instead of what is there</string>
+    <string name="tray_replaced">Tray replaced</string>
+    <string name="game_rgb_off">Yours %1$d, answer %2$d (%3$s)</string>
+    <string name="game_lighter">Which is lighter</string>
+    <string name="game_lighter_sum">Tap the lighter of two colours. It gets harder as you go</string>
+    <string name="game_lighter_help">Tap the lighter colour. Hue and vividness get in the way, so trust your eye, not the name.</string>
+    <string name="game_complement">Opposites</string>
+    <string name="game_complement_sum">Find the colour that sits opposite on the colour wheel</string>
+    <string name="game_complement_help">Which of the four below sits opposite this colour on the wheel?</string>
+    <string name="game_mixguess">Guess the mix</string>
+    <string name="game_mixguess_sum">Two paints, mixed half and half: which colour do they make?</string>
+    <string name="game_mixguess_help">Mixed half and half as paint, these two make which colour below?</string>
 </resources>

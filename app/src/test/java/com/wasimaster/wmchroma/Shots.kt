@@ -27,15 +27,22 @@ import org.robolectric.annotation.GraphicsMode
 class Shots {
     @get:Rule val rule = createComposeRule()
 
-    private fun shot(name: String, dark: Boolean = false, before: () -> Unit = {}, content: @Composable () -> Unit) {
+    private fun shot(name: String, dark: Boolean = false, before: () -> Unit = {}, settle: Long = 0, content: @Composable () -> Unit) {
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         // Wiring is a singleton, so settings outlive a test; start each still from the default picker.
-        picker("hsv")
+        picker("wheel")
         // No first-run tour or tool guides over the stills, except where a still is of them.
         Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.guides] = false
         before()
         rule.setContent { content() }
         rule.waitForIdle()
+        if (settle > 0) {
+            // Let delayed effects (the tour waits for the screen to lay out) run, then the animations end.
+            rule.mainClock.advanceTimeBy(settle)
+            Thread.sleep(300)
+            rule.mainClock.advanceTimeBy(1000)
+            rule.waitForIdle()
+        }
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
@@ -159,9 +166,9 @@ class Shots {
 
     private fun guidesOn() { Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.guides] = true }
 
-    @Test fun intro() = shot("intro", before = { guidesOn() }) { AppRoot() }
+    @Test fun intro() = shot("intro", before = { guidesOn() }, settle = 1500) { AppRoot() }
 
-    @Test fun harmonyGuide() = shot("lab-harmony-guide", before = { guidesOn(); Wiring.store(RuntimeEnvironment.getApplication()).sessionPut("intro_seen", "1"); go("lab/harmony") }) { AppRoot() }
+    @Test fun harmonyGuide() = shot("lab-harmony-guide", before = { guidesOn(); Wiring.store(RuntimeEnvironment.getApplication()).sessionPut("coach_seen", "1"); go("lab/harmony") }) { AppRoot() }
 
     /** The colour chooser, opened from the base colour chip of a Lab tool. */
     @Test fun chooser() {

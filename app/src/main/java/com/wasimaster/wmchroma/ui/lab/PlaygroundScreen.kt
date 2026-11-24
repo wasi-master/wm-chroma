@@ -52,6 +52,7 @@ import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.measure.Contrast
+import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ToolScaffold
 import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
@@ -68,23 +69,50 @@ enum class Part(@StringRes val label: Int) {
 }
 
 /**
- * A first guess at who plays what: lightest behind, darkest for text, the surface that keeps
- * text most readable, and the most colourful of the rest for actions.
+ * The best arrangement of [choices] on the sample screen, found by trying every background,
+ * text and primary colour together and scoring each arrangement:
+ * - text must read on the background (WCAG 4.5 at least, more is better);
+ * - the background is light in light mode and dark in dark mode, and quiet (low chroma);
+ * - the primary is the most colourful colour that still stands out from the background;
+ * - text on the primary is whichever colour reads best on it;
+ * - the surface sits close to the background while keeping the text readable;
+ * - the accent is colourful and a different hue from the primary.
+ * The palette's own colours win ties over the white and black added at the end ([own] of them
+ * are the palette's).
  */
-fun guessParts(colours: List<Colour>, dark: Boolean = false): Map<Part, Int> {
-    if (colours.isEmpty()) return emptyMap()
-    val byL = colours.indices.sortedBy { colours[it].oklch.c1 }
-    // Light: lightest behind, darkest for text. Dark turns that round.
-    val bg = if (dark) byL.first() else byL.last()
-    val text = if (dark) byL.last() else byL.first()
-    val rest = colours.indices.filter { it != bg && it != text }
-    val surface = rest.maxByOrNull { Contrast.wcag(colours[text], colours[it]) }
-        ?.takeIf { Contrast.wcag(colours[text], colours[it]) >= 4.5 } ?: bg
-    val lively = rest.filter { it != surface }.sortedByDescending { colours[it].oklch.c2 }
-    val primary = lively.firstOrNull() ?: rest.firstOrNull() ?: text
-    val accent = lively.getOrNull(1) ?: primary
-    val onPrimary = listOf(bg, text).maxBy { Contrast.wcag(colours[it], colours[primary]) }
-    return mapOf(Part.BACKGROUND to bg, Part.SURFACE to surface, Part.TEXT to text, Part.PRIMARY to primary, Part.ON_PRIMARY to onPrimary, Part.ACCENT to accent)
+fun guessParts(choices: List<Colour>, own: Int = choices.size, dark: Boolean = false): Map<Part, Int> {
+    val n = choices.size
+    if (n == 0) return emptyMap()
+    if (n == 1) return Part.entries.associateWith { 0 }
+    val lch = choices.map { it.oklch }
+    val l = lch.map { it.c1 }; val ch = lch.map { it.c2 }
+    val hue = lch.map { if (it.c3.isNaN()) 0.0 else it.c3 }
+    val cr = Array(n) { a -> DoubleArray(n) { b -> Contrast.wcag(choices[a], choices[b]) } }
+    fun mine(i: Int) = if (i < own) 0.6 else 0.0
+    fun hueGap(a: Int, b: Int) = kotlin.math.abs(((hue[a] - hue[b] + 540) % 360) - 180)
+    var best = Double.NEGATIVE_INFINITY
+    var pick = Triple(0, 1, 0)
+    for (bg in 0 until n) {
+        val bgScore = (if (dark) (0.5 - l[bg]) else (l[bg] - 0.5)) * 4 - ch[bg] * 8 + mine(bg)
+        for (text in 0 until n) {
+            if (text == bg) continue
+            val c = cr[text][bg]
+            val textScore = (if (c < 4.5) -10.0 else 0.0) + kotlin.math.min(c, 12.0) / 3 + mine(text) * 0.5
+            for (pr in 0 until n) {
+                if (pr == bg || pr == text) continue
+                val prScore = ch[pr] * 12 + (if (cr[pr][bg] >= 3) 2.0 else -3.0) + mine(pr)
+                val total = bgScore + textScore + prScore
+                if (total > best) { best = total; pick = Triple(bg, text, pr) }
+            }
+        }
+    }
+    val (bg, text, pr) = pick
+    val onPr = (0 until n).filter { it != pr }.maxBy { cr[it][pr] + (if (it == bg || it == text) 0.3 else 0.0) }
+    val surface = (0 until n).filter { it != text && it != pr }
+        .maxByOrNull { sf -> (if (cr[text][sf] < 4.5) -10.0 else 0.0) - Difference.deOk(choices[sf], choices[bg]) / 10 + (if (sf != bg && sf < own) 0.4 else 0.0) } ?: bg
+    val accent = (0 until n).filter { it != bg && it != text }
+        .maxByOrNull { a -> ch[a] * 10 + (if (a != pr) hueGap(a, pr) / 90 else -2.0) + mine(a) } ?: pr
+    return mapOf(Part.BACKGROUND to bg, Part.SURFACE to surface, Part.TEXT to text, Part.PRIMARY to pr, Part.ON_PRIMARY to onPr, Part.ACCENT to accent)
 }
 
 /**
@@ -103,7 +131,7 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     var assigned by rememberSaveable(colours.map { Formats.Hex.write(it) }.joinToString(), dark) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selected by rememberSaveable { mutableStateOf(Part.PRIMARY.name) }
     var screen by rememberSaveable { mutableStateOf(0) }
-    val guess = remember(colours, dark) { guessParts(colours, dark) }
+    val guess = remember(choices, dark) { guessParts(choices, colours.size, dark) }
     fun of(p: Part): Colour = choices[(assigned[p.name] ?: guess[p] ?: 0).coerceIn(0, choices.lastIndex)]
     val parts = Part.entries.associateWith { of(it) }
     val select: (Part) -> Unit = { haptics.tick(); selected = it.name }

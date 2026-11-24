@@ -164,8 +164,9 @@ fun RgbGuessGame() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(label), Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(v.toFloat(), { x -> val n = x.roundToInt(); if (n != v) { if (n % 16 == 0) haptics.tick(); when (i) { 0 -> rr = n; 1 -> gg = n; else -> bb = n } } }, Modifier.weight(1f), enabled = !shown, valueRange = 0f..255f)
-                Text(if (shown) "$v → ${truth[i]}" else "$v", Modifier.width(84.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                Text("$v", Modifier.width(48.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
             }
+            if (shown) ChannelAnswer(i, v, truth[i], Modifier.padding(start = 56.dp, end = 48.dp, bottom = 8.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -279,6 +280,153 @@ fun NameItGame() {
             ) { Text(name, maxLines = 1) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+        }
+    }
+}
+
+
+/**
+ * After the reveal, one channel as a bar from 0 to 255 in its own colour, with a ring where the
+ * guess was and a filled dot where the answer is, and both numbers by them.
+ */
+@Composable
+private fun ChannelAnswer(channel: Int, yours: Int, truth: Int, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val end = when (channel) { 0 -> Color.Red; 1 -> Color.Green; else -> Color.Blue }
+    val off = yours - truth
+    Column(modifier.fillMaxWidth()) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(22.dp).semantics { contentDescription = "Yours $yours, answer $truth" }) {
+            val y = size.height / 2
+            val r = 7.dp.toPx()
+            val w = size.width - 2 * r
+            drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Black, end), r, size.width - r), androidx.compose.ui.geometry.Offset(r, y - 3.dp.toPx()), androidx.compose.ui.geometry.Size(w, 6.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+            val xa = r + truth / 255f * w; val xy = r + yours / 255f * w
+            if (kotlin.math.abs(xa - xy) > 1f) drawLine(ink.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(xy, y), androidx.compose.ui.geometry.Offset(xa, y), 2.dp.toPx())
+            drawCircle(Color.White, r, androidx.compose.ui.geometry.Offset(xa, y)); drawCircle(Color.Black, r - 2.dp.toPx(), androidx.compose.ui.geometry.Offset(xa, y))
+            drawCircle(ink, r, androidx.compose.ui.geometry.Offset(xy, y), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        }
+        Text(
+            stringResource(R.string.game_rgb_off, yours, truth, if (off > 0) "+$off" else "$off"),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Which of two colours is lighter? Pairs that differ in hue and chroma as well as lightness are the hard ones. */
+@Composable
+fun LighterGame() {
+    val haptics = rememberHaptics()
+    val cc = LocalChromaColors.current
+    var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
+    var streak by rememberSaveable { mutableIntStateOf(0) }
+    var chosen by remember(seed) { mutableStateOf<Int?>(null) }
+    val (best, keep) = rememberBest("best_lighter")
+    val pair = remember(seed) {
+        val r = Random(seed)
+        // The gap in lightness narrows as the streak grows.
+        val gap = (0.12 * 0.85.pow(streak)).coerceAtLeast(0.015)
+        val l = 0.35 + r.nextDouble(0.4)
+        val a = Colour(Space.OKLCH, l, 0.04 + r.nextDouble(0.14), r.nextDouble(360.0)).mapped()
+        val b = Colour(Space.OKLCH, l + gap * (if (r.nextBoolean()) 1 else -1), 0.04 + r.nextDouble(0.14), r.nextDouble(360.0)).mapped()
+        listOf(a, b)
+    }
+    val right = if (pair[0].oklch.c1 >= pair[1].oklch.c1) 0 else 1
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text(stringResource(R.string.game_lighter_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (i in 0..1) Box(
+                Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(pair[i].shown())
+                    .then(if (chosen != null && i == right) Modifier.border(4.dp, cc.pass, SquircleShape(24.dp)) else if (chosen == i) Modifier.border(4.dp, cc.fail, SquircleShape(24.dp)) else Modifier)
+                    .clickable(enabled = chosen == null) { chosen = i; if (i == right) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 } }
+                    .semantics { contentDescription = if (i == 0) "Left colour" else "Right colour" },
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+        }
+    }
+}
+
+/** Which of four colours sits opposite this one on the colour wheel? */
+@Composable
+fun ComplementGame() {
+    val haptics = rememberHaptics()
+    val cc = LocalChromaColors.current
+    var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
+    var streak by rememberSaveable { mutableIntStateOf(0) }
+    var chosen by remember(seed) { mutableStateOf<Int?>(null) }
+    val (best, keep) = rememberBest("best_complement")
+    val round = remember(seed) {
+        val r = Random(seed)
+        val l = 0.55 + r.nextDouble(0.2); val c = 0.12 + r.nextDouble(0.04); val h = r.nextDouble(360.0)
+        val target = Colour(Space.OKLCH, l, c, h).mapped()
+        val offsets = listOf(180.0, 120.0, 240.0, 60.0 + r.nextDouble(-15.0, 15.0)).shuffled(r)
+        Triple(target, offsets.map { Colour(Space.OKLCH, l, c, h + it).mapped() }, offsets.indexOf(180.0))
+    }
+    val (target, options, right) = round
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text(stringResource(R.string.game_complement_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp).clip(SquircleShape(24.dp)).background(target.shown()))
+        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEachIndexed { i, o ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(18.dp)).background(o.shown())
+                        .then(if (chosen != null && i == right) Modifier.border(4.dp, cc.pass, SquircleShape(18.dp)) else if (chosen == i) Modifier.border(4.dp, cc.fail, SquircleShape(18.dp)) else Modifier)
+                        .clickable(enabled = chosen == null) { chosen = i; if (i == right) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 } }
+                        .semantics { contentDescription = "Option ${i + 1}" },
+                )
+            }
+        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+        }
+    }
+}
+
+/** Two paints, mixed half and half: which of four colours do they make? */
+@Composable
+fun MixGuessGame() {
+    val haptics = rememberHaptics()
+    val cc = LocalChromaColors.current
+    var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
+    var streak by rememberSaveable { mutableIntStateOf(0) }
+    var chosen by remember(seed) { mutableStateOf<Int?>(null) }
+    val (best, keep) = rememberBest("best_mixguess")
+    val round = remember(seed) {
+        val r = Random(seed)
+        fun paint() = Colour(Space.OKLCH, 0.45 + r.nextDouble(0.4), 0.08 + r.nextDouble(0.1), r.nextDouble(360.0)).mapped()
+        val a = paint(); val b = paint()
+        val mix = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 1.0, b to 1.0))
+        // Wrong answers: the same two mixed as light, and two mixes leaning to one side.
+        val light = com.wasimaster.wmchroma.engine.mix.Mix.lerp(a, b, 0.5, Space.SRGB)
+        val leanA = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 3.0, b to 1.0))
+        val leanB = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 1.0, b to 3.0))
+        val opts = listOf(mix, light, leanA, leanB).shuffled(r)
+        Triple(a to b, opts, opts.indexOf(mix))
+    }
+    val (paints, options, right) = round
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text(stringResource(R.string.game_mixguess_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(paints.first.shown()))
+            Text("+", style = MaterialTheme.typography.headlineMedium)
+            Box(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp)).background(paints.second.shown()))
+        }
+        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEachIndexed { i, o ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(18.dp)).background(o.shown())
+                        .then(if (chosen != null && i == right) Modifier.border(4.dp, cc.pass, SquircleShape(18.dp)) else if (chosen == i) Modifier.border(4.dp, cc.fail, SquircleShape(18.dp)) else Modifier)
+                        .clickable(enabled = chosen == null) { chosen = i; if (i == right) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 } }
+                        .semantics { contentDescription = "Option ${i + 1}" },
+                )
+            }
+        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
         }

@@ -5,86 +5,125 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.wasimaster.wmchroma.data.ColourText
+import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.Colour
-import com.wasimaster.wmchroma.engine.make.Generator
 import com.wasimaster.wmchroma.ui.AppHost
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 /** The most colours a Lab set holds. */
 const val LAB_MAX = 12
 
+/** Where the Lab's colour set comes from. */
+sealed interface LabSource {
+    /** The tray, or another palette: changes to the set are changes to it. */
+    data class Stored(val paletteId: Long, val name: String?) : LabSource
+
+    /** A set handed over for a look (from the generator, a harmony, the wallpaper), kept only here. */
+    data class Loose(val label: String) : LabSource
+}
+
 /**
- * The colours the Lab works on, apart from Pick: one base colour for the tools that grow
- * things from a single colour (harmonies, scales, themes), and a set for the tools that look at
- * several at once (contrast, colour vision, mesh, the playground). Both start from what is at
- * hand the first time (the colour in Pick, the tray or today's palette) and from then on change
- * only when the person changes them. Kept in the store's session table between visits.
+ * The colours the Lab works on, which are the app's own: the base is the colour in Pick, and
+ * the set is the tray, or a palette chosen instead. A tool can also hand the Lab a loose set to
+ * look at (the generator's palette, say) without touching the tray. When the tray holds fewer
+ * than two colours, the set is the base colour's harmony, so no tool starts empty.
  */
 @Stable
 class LabColours(private val host: AppHost) {
-    var base by mutableStateOf(host.session.committed)
-        private set
-    val set = mutableStateListOf<Colour>()
-    var loaded by mutableStateOf(false)
-        private set
-    private var loading = false
+    /** The colour in Pick. */
+    val base: Colour get() = host.session.committed
 
-    /** Reads the saved colours once; until then the tools see Pick's colour and an empty set. */
+    val set = mutableStateListOf<Colour>()
+    var source by mutableStateOf<LabSource>(LabSource.Stored(host.store.trayId, null))
+        private set
+
+    /** True while the set is made from the base, because the tray has too few colours. */
+    var madeUp by mutableStateOf(false)
+        private set
+
+    private val ids = mutableListOf<Long>()
+    private var watching: Job? = null
+
+    fun changeBase(c: Colour) {
+        host.session.commit(c)
+        host.remember(c, Source.TOOL)
+    }
+
+    /** Starts following the store, so the set stays the tray's (or palette's) current colours. */
     fun load() {
-        if (loaded || loading) return
-        loading = true
-        host.scope.launch {
-            val store = host.store
-            val (savedBase, savedSet, tray) = withContext(Dispatchers.IO) {
-                Triple(
-                    store.sessionGet(KEY_BASE)?.let { ColourText.decode(it) },
-                    store.sessionGet(KEY_SET)?.split('|')?.mapNotNull { ColourText.decode(it) },
-                    runCatching { store.swatches(store.trayId).map { it.colour } }.getOrDefault(emptyList()),
-                )
-            }
-            if (savedBase != null) base = savedBase
-            set.clear()
-            set.addAll(
-                savedSet?.takeIf { it.isNotEmpty() }
-                    ?: tray.takeIf { it.size >= 2 }?.take(LAB_MAX)
-                    ?: Generator.daily(LocalDate.now().toEpochDay()),
-            )
-            loaded = true
-            save()
+        if (watching != null) return
+        watching = host.scope.launch { host.store.changes.collect { reload() } }
+    }
+
+    private suspend fun reload() {
+        val s = source as? LabSource.Stored ?: return
+        val swatches = withContext(Dispatchers.IO) { runCatching { host.store.swatches(s.paletteId) }.getOrDefault(emptyList()) }
+        ids.clear()
+        set.clear()
+        if (swatches.size < 2 && s.paletteId == host.store.trayId) {
+            madeUp = true
+            set.addAll(fallbackColours(base))
+        } else {
+            madeUp = false
+            ids.addAll(swatches.take(LAB_MAX).map { it.id })
+            set.addAll(swatches.take(LAB_MAX).map { it.colour })
         }
     }
 
-    fun changeBase(c: Colour) { base = c; save() }
+    /** Works on the tray again. */
+    fun useTray() = use(LabSource.Stored(host.store.trayId, null))
 
-    fun replaceAll(cs: List<Colour>) {
-        if (cs.isEmpty()) return
-        set.clear(); set.addAll(cs.take(LAB_MAX)); save()
+    fun usePalette(id: Long, name: String) = use(LabSource.Stored(id, name))
+
+    private fun use(s: LabSource.Stored) {
+        source = s
+        host.scope.launch { reload() }
     }
 
-    fun add(c: Colour) { if (set.size < LAB_MAX) { set.add(c); save() } }
+    /** Looks at [cs] for now, leaving the tray as it is. */
+    fun replaceAll(cs: List<Colour>, label: String = host.context.getString(com.wasimaster.wmchroma.R.string.lab_source_loose)) {
+        if (cs.isEmpty()) return
+        source = LabSource.Loose(label)
+        madeUp = false
+        ids.clear(); set.clear(); set.addAll(cs.take(LAB_MAX))
+    }
 
-    fun replace(i: Int, c: Colour) { if (i in set.indices) { set[i] = c; save() } }
+    private val stored get() = (source as? LabSource.Stored)?.takeIf { !madeUp }
 
-    fun remove(i: Int) { if (i in set.indices && set.size > 1) { set.removeAt(i); save() } }
+    fun add(c: Colour) {
+        val s = stored
+        when {
+            s != null -> host.write { host.store.addSwatch(s.paletteId, c) }
+            madeUp -> host.addToTray(c)
+            set.size < LAB_MAX -> set.add(c)
+        }
+    }
+
+    fun replace(i: Int, c: Colour) {
+        if (i !in set.indices) return
+        val s = stored
+        if (s != null && i in ids.indices) host.change(host.context.getString(com.wasimaster.wmchroma.R.string.lab_changed)) { host.store.updateSwatch(ids[i], c) }
+        else set[i] = c
+    }
+
+    fun remove(i: Int) {
+        if (i !in set.indices || set.size <= 1) return
+        val s = stored
+        if (s != null && i in ids.indices) host.change(host.context.getString(com.wasimaster.wmchroma.R.string.removed)) { host.store.deleteSwatch(ids[i]) }
+        else set.removeAt(i)
+    }
 
     fun move(from: Int, to: Int) {
         if (from !in set.indices || to !in set.indices || from == to) return
-        val c = set.removeAt(from); set.add(to, c); save()
-    }
-
-    private fun save() {
-        val store = host.store
-        val b = ColourText.encode(base)
-        val s = set.joinToString("|") { ColourText.encode(it) }
-        host.write { store.sessionPut(KEY_BASE, b); store.sessionPut(KEY_SET, s) }
-    }
-
-    private companion object {
-        const val KEY_BASE = "lab_base"
-        const val KEY_SET = "lab_set"
+        val s = stored
+        if (s != null && ids.size == set.size) {
+            val order = ids.toMutableList().also { val x = it.removeAt(from); it.add(to, x) }
+            host.change(host.context.getString(com.wasimaster.wmchroma.R.string.tray_moved)) { host.store.reorderSwatches(s.paletteId, order) }
+        } else {
+            val c = set.removeAt(from); set.add(to, c)
+        }
     }
 }

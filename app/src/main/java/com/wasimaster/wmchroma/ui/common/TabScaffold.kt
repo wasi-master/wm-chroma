@@ -26,6 +26,26 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.ArrowB
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Menu
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Settings
 
+/** The animation scope of the screen's place in the navigation graph, for shared elements. */
+val LocalNavScope = staticCompositionLocalOf<androidx.compose.animation.AnimatedVisibilityScope?> { null }
+
+/** The route of the screen, without its arguments: "lab/harmony", say. */
+val LocalRoute = staticCompositionLocalOf<String?> { null }
+
+/**
+ * Shares this element's bounds, under [key], between the screens a navigation moves between:
+ * a Lab card's title flies up into the tool's bar. Does nothing outside the graph.
+ */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedTitle(key: String): Modifier {
+    val shared = com.wasimaster.wmsuite.settings.LocalSharedTransition.current ?: return this
+    val scope = LocalNavScope.current ?: return this
+    return with(shared) {
+        this@sharedTitle.sharedBounds(rememberSharedContentState("title-$key"), scope, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds())
+    }
+}
+
 /** Opens a route inside the app, keeping the current screen underneath; a no-op outside the graph. */
 val LocalOpen = staticCompositionLocalOf<(String) -> Unit> { {} }
 
@@ -48,7 +68,7 @@ fun TabScaffold(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = { if (menu != null) IconButton(onClick = menu) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) } },
+            navigationIcon = { if (menu != null) IconButton(onClick = menu, modifier = Modifier.coachTarget("nav-lab")) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) } },
             expandedHeight = TAB_BAR_HEIGHT,
             actions = {
                 actions()
@@ -71,7 +91,10 @@ fun ToolScaffold(
 ) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            title = {
+                val route = LocalRoute.current
+                Text(title, if (route != null) Modifier.sharedTitle(route) else Modifier, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } },
             actions = actions,
             expandedHeight = TAB_BAR_HEIGHT,

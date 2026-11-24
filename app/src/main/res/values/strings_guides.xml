@@ -69,7 +69,7 @@
     <!-- Playground -->
     <string name="guide_playground_what">Tries your colours on a sample app screen, so you can judge them in use rather than as squares.</string>
     <string name="guide_playground_1">The colours come from the Lab\'s set at the top. Each part of the screen, such as the background or the buttons, takes one of them.</string>
-    <string name="guide_playground_2">The app makes a first guess: the lightest colour behind, the darkest for text, the most vivid for buttons. The list under the screen shows who plays what.</string>
+    <string name="guide_playground_2">The app arranges them for you: text that reads well on its background, a quiet background, and the most colourful colour that stands out for buttons. The list under the screen shows who plays what.</string>
     <string name="guide_playground_3">Tap a part on the screen or in the list, then a colour, to change it. A red badge marks text that is hard to read.</string>
 
     <!-- Games -->
@@ -78,13 +78,21 @@
     <!-- First-run tour -->
     <string name="intro_skip">Skip</string>
     <string name="intro_next">Next</string>
-    <string name="intro_start">Start</string>
-    <string name="intro_pick_title">Pick a colour</string>
-    <string name="intro_pick_body">Choose a way to pick at the top of Pick: a square, a wheel, a grid of ready colours or sliders. The big swatch shows your colour; tap it to copy.</string>
-    <string name="intro_capture_title">Take colours from the world</string>
-    <string name="intro_capture_body">Capture reads colours from the camera, a photo, anything on your screen or your wallpaper.</string>
-    <string name="intro_tray_title">Keep them in the tray</string>
-    <string name="intro_tray_body">The strip above the bottom bar holds the colours you are working with. Tap + to add one. Hold a colour to move it or take it out, or drag it into any tool.</string>
-    <string name="intro_lab_title">Play in the Lab</string>
-    <string name="intro_lab_body">Lab tools make harmonies, scales, themes and gradients, and check contrast and colour blindness. They have their own colours; tap the colour chip at the top to change them. The ? in each tool explains it.</string>
+
+    <!-- Guided tour -->
+    <string name="coach_done">Done</string>
+    <string name="coach_chips_title">Ways to pick</string>
+    <string name="coach_chips_body">A wheel, a square, a spectrum, a grid of ready colours or plain sliders. Scroll the row for more.</string>
+    <string name="coach_area_title">Pick here</string>
+    <string name="coach_area_body">Drag to choose. The sliders under it fine-tune; move your finger up or down off a slider to slow it for small steps.</string>
+    <string name="coach_swatch_title">Your colour</string>
+    <string name="coach_swatch_body">Tap to copy it, hold for every detail. The strip on its left is the colour before; tap it to go back.</string>
+    <string name="coach_aa_title">Readable as text?</string>
+    <string name="coach_aa_body">How text reads in and on your colour. Tap to switch between white and black backgrounds and text.</string>
+    <string name="coach_tray_title">The tray</string>
+    <string name="coach_tray_body">Tap + to keep the colour here. Tap a kept colour to edit it, hold it to move or remove it, or drag it into a tool.</string>
+    <string name="coach_capture_title">Capture</string>
+    <string name="coach_capture_body">Colours from the camera, a photo, anything on your screen, or your wallpaper.</string>
+    <string name="coach_lab_title">The Lab</string>
+    <string name="coach_lab_body">Harmonies, scales, themes, gradients, contrast and colour-blindness checks, and games. Each tool explains itself with its ? button.</string>
 </resources>
