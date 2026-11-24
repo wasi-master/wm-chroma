@@ -33,10 +33,18 @@ import kotlinx.coroutines.launch
  * - From the tile below that, it takes one MediaProjection snapshot of the screen underneath.
  * - From inside the app ([EXTRA_DELAY]), the snapshot waits: the person goes to what they want
  *   to pick from and takes the picture from the notification.
+ * - For the live loupe ([EXTRA_LIVE]), it first makes sure WM Chroma may draw over other apps,
+ *   then asks for the whole screen and starts the loupe.
  */
 class ScreenPickActivity : ComponentActivity() {
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode != Activity.RESULT_OK || r.data == null) { finish(); return@registerForActivityResult }
+        if (intent.getBooleanExtra(EXTRA_LIVE, false)) {
+            com.wasimaster.wmchroma.loupe.LiveLoupeService.start(this, r.resultCode, r.data!!)
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+            return@registerForActivityResult
+        }
         val wait = intent.getBooleanExtra(EXTRA_DELAY, false)
         ScreenSnapService.grabIntent = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ScreenSnapService.start(this, r.resultCode, r.data!!, wait)
@@ -62,10 +70,21 @@ class ScreenPickActivity : ComponentActivity() {
 
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askConsent() }
 
+    /** Back from the system page that lets apps draw over others: go on only if it was allowed. */
+    private val overlay = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (android.provider.Settings.canDrawOverlays(this)) askConsent()
+        else { Toast.makeText(this, R.string.loupe_need_overlay, Toast.LENGTH_LONG).show(); finish() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
         when {
+            intent.getBooleanExtra(EXTRA_LIVE, false) && !android.provider.Settings.canDrawOverlays(this) -> {
+                Toast.makeText(this, R.string.loupe_need_overlay, Toast.LENGTH_LONG).show()
+                runCatching { overlay.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }.onFailure { finish() }
+            }
+            intent.getBooleanExtra(EXTRA_LIVE, false) -> askConsent()
             intent.action == ACTION_TAKE -> {
                 ScreenSnapService.grab(this)
                 awaitSnapshot()
@@ -83,7 +102,12 @@ class ScreenPickActivity : ComponentActivity() {
 
     private fun askConsent() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
-        runCatching { consent.launch(mpm.createScreenCaptureIntent()) }.onFailure { finish() }
+        // The loupe maps screen positions to the mirrored picture, so it needs the whole screen,
+        // not the single app Android 14 also offers.
+        val ask = if (intent.getBooleanExtra(EXTRA_LIVE, false) && Build.VERSION.SDK_INT >= 34) {
+            mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else mpm.createScreenCaptureIntent()
+        runCatching { consent.launch(ask) }.onFailure { finish() }
     }
 
     private fun awaitSnapshot() {
@@ -122,6 +146,7 @@ class ScreenPickActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DELAY = "com.wasimaster.wmchroma.DELAY"
+        const val EXTRA_LIVE = "com.wasimaster.wmchroma.LIVE"
         const val ACTION_TAKE = "com.wasimaster.wmchroma.TAKE"
         // Android 17's system eyedropper, named by value so the app builds against any SDK.
         private const val ACTION_EYE_DROPPER = "android.intent.action.OPEN_EYE_DROPPER"

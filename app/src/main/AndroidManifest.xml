@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- So the screen picker's "Take picture" notification can show. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The live loupe floats over other apps. Granted by the person in system settings, and
+         asked for only when they start the loupe. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -158,6 +161,12 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- The live loupe: reads the screen as it moves, drawn over other apps. -->
+        <service
+            android:name=".loupe.LiveLoupeService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name=".tiles.CameraTileService"

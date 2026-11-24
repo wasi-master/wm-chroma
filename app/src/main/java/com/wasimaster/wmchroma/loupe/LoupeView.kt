@@ -1,0 +1,202 @@
+package com.wasimaster.wmchroma.loupe
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import kotlin.math.hypot
+
+/**
+ * The live loupe as it floats over other apps: a round magnifier of the pixels around the target,
+ * the colour's hex under it, a Keep and a Close button, and the target itself, a crosshair whose
+ * open centre leaves the sampled pixels untouched. Drag anywhere to move it; hold still for a
+ * moment before dragging to move a quarter as fast.
+ *
+ * Near the top of the screen the layout turns upside down, target above and magnifier below, so
+ * the target can reach every row.
+ */
+@SuppressLint("ViewConstructor")
+class LoupeView(context: Context, private val listener: Listener) : View(context) {
+    interface Listener {
+        fun onMove(dx: Float, dy: Float)
+        fun onKeep()
+        fun onClose()
+    }
+
+    private val d = resources.displayMetrics.density
+    val widthPx = (176 * d).toInt()
+    val heightPx = (256 * d).toInt()
+
+    /** The pixels around the target, [GRID] by [GRID], row by row, as ARGB. */
+    private var pixels = IntArray(GRID * GRID)
+    private var hex = ""
+    private var name: String? = null
+    private var kept = false
+
+    var flipped = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private val cell = Paint()
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3 * d; color = Color.WHITE }
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5 * d; color = 0x66000000 }
+    private val centre = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d }
+    private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15 * d; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.5f * d; textAlign = Paint.Align.CENTER }
+    private val button = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE61E1F22.toInt() }
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * d; color = Color.WHITE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val cross = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * d; strokeCap = Paint.Cap.ROUND }
+
+    private val clip = Path()
+
+    // Layout, in pixels, for the upright arrangement; [y] mirrors it when flipped.
+    private val cx = widthPx / 2f
+    private val bubbleY = 84 * d
+    private val bubbleR = 74 * d
+    private val pillTop = 166 * d
+    private val pillBottom = 206 * d
+    private val rowY = 234 * d
+    private val keepX = 30 * d
+    private val closeX = widthPx - 30 * d
+    private val buttonR = 18 * d
+
+    private fun y(v: Float) = if (flipped) heightPx - v else v
+
+    /** Where the target sits inside the view. */
+    fun anchor(): PointF = PointF(cx, y(rowY))
+
+    fun show(px: IntArray, hexText: String, colourName: String?) {
+        pixels = px; hex = hexText; name = colourName; kept = false
+        invalidate()
+    }
+
+    fun flashKept() { kept = true; invalidate(); performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(widthPx, heightPx)
+
+    override fun onDraw(canvas: Canvas) {
+        // The magnifier: each sampled pixel as a square, clipped to a circle.
+        val by = y(bubbleY)
+        clip.reset(); clip.addCircle(cx, by, bubbleR, Path.Direction.CW)
+        canvas.save(); canvas.clipPath(clip)
+        val size = bubbleR * 2 / GRID
+        val left = cx - bubbleR; val top = by - bubbleR
+        for (r in 0 until GRID) for (c in 0 until GRID) {
+            cell.color = pixels[r * GRID + c] or (0xFF shl 24)
+            canvas.drawRect(left + c * size, top + r * size, left + (c + 1) * size + 0.5f, top + (r + 1) * size + 0.5f, cell)
+        }
+        canvas.restore()
+        canvas.drawCircle(cx, by, bubbleR, shade)
+        canvas.drawCircle(cx, by, bubbleR, ring)
+        val mid = pixels[GRID * GRID / 2]
+        val ink = inkOn(mid)
+        centre.color = ink
+        val half = size / 2
+        canvas.drawRect(cx - half, by - half, cx + half, by + half, centre)
+
+        // The colour and its hex.
+        val pt = if (flipped) heightPx - pillBottom else pillTop
+        val pb = if (flipped) heightPx - pillTop else pillBottom
+        pill.color = mid or (0xFF shl 24)
+        canvas.drawRoundRect(RectF(20 * d, pt, widthPx - 20 * d, pb), 20 * d, 20 * d, pill)
+        canvas.drawRoundRect(RectF(20 * d, pt, widthPx - 20 * d, pb), 20 * d, 20 * d, shade.apply { strokeWidth = 1 * d })
+        shade.strokeWidth = 5 * d
+        text.color = ink; small.color = ink
+        val label = if (kept) "✓ $hex" else hex
+        if (name.isNullOrBlank()) canvas.drawText(label, cx, (pt + pb) / 2 + 5 * d, text)
+        else {
+            canvas.drawText(label, cx, pt + 18 * d, text)
+            canvas.drawText(name!!.take(22), cx, pt + 33 * d, small)
+        }
+
+        // Keep and Close.
+        val ry = y(rowY)
+        canvas.drawCircle(keepX, ry, buttonR, button)
+        canvas.drawLines(floatArrayOf(keepX - 7 * d, ry, keepX - 2 * d, ry + 5 * d, keepX - 2 * d, ry + 5 * d, keepX + 8 * d, ry - 6 * d), glyph)
+        canvas.drawCircle(closeX, ry, buttonR, button)
+        canvas.drawLines(floatArrayOf(closeX - 6 * d, ry - 6 * d, closeX + 6 * d, ry + 6 * d, closeX + 6 * d, ry - 6 * d, closeX - 6 * d, ry + 6 * d), glyph)
+
+        // The target: four strokes round an open centre, dark under light so it shows on anything.
+        val gap = 5 * d; val len = 11 * d
+        for ((paintColour, w) in listOf(0xAA000000.toInt() to 4 * d, Color.WHITE to 2 * d)) {
+            cross.color = paintColour; cross.strokeWidth = w
+            canvas.drawLine(cx - gap - len, ry, cx - gap, ry, cross)
+            canvas.drawLine(cx + gap, ry, cx + gap + len, ry, cross)
+            canvas.drawLine(cx, ry - gap - len, cx, ry - gap, cross)
+            canvas.drawLine(cx, ry + gap, cx, ry + gap + len, cross)
+        }
+    }
+
+    // ---- touch ----
+
+    private var lastX = 0f
+    private var lastY = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var moved = false
+    private var fine = false
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val goFine = Runnable { if (!moved) { fine = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lastX = e.rawX; lastY = e.rawY; downX = e.rawX; downY = e.rawY
+                moved = false; fine = false
+                // Holding still first, away from the buttons, switches to fine movement.
+                if (hit(e.x, e.y) == null) postDelayed(goFine, FINE_AFTER_MS)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!moved && hypot(e.rawX - downX, e.rawY - downY) < slop) return true
+                moved = true
+                removeCallbacks(goFine)
+                val k = if (fine) 0.25f else 1f
+                listener.onMove((e.rawX - lastX) * k, (e.rawY - lastY) * k)
+                lastX = e.rawX; lastY = e.rawY
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(goFine)
+                if (!moved) when (hit(e.x, e.y)) {
+                    Hit.KEEP -> listener.onKeep()
+                    Hit.CLOSE -> { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); listener.onClose() }
+                    null -> {}
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> removeCallbacks(goFine)
+        }
+        return true
+    }
+
+    private enum class Hit { KEEP, CLOSE }
+
+    private fun hit(x: Float, yv: Float): Hit? {
+        val ry = y(rowY); val reach = buttonR + 8 * d
+        return when {
+            hypot(x - keepX, yv - ry) < reach -> Hit.KEEP
+            hypot(x - closeX, yv - ry) < reach -> Hit.CLOSE
+            else -> null
+        }
+    }
+
+    private fun inkOn(argb: Int): Int {
+        val r = Color.red(argb) / 255f; val g = Color.green(argb) / 255f; val b = Color.blue(argb) / 255f
+        val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
+        return if (lum > 0.45f) 0xFF111316.toInt() else Color.WHITE
+    }
+
+    companion object {
+        /** Pixels across the magnifier; odd, so one sits in the middle. */
+        const val GRID = 11
+        private const val FINE_AFTER_MS = 350L
+    }
+}

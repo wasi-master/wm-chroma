@@ -48,6 +48,7 @@ import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Wallpaper
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ZoomIn
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoLibrary
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Screenshot
 
@@ -66,6 +67,12 @@ fun CaptureScreen(open: (String) -> Unit) {
                 Way(Icons.Outlined.Colorize, R.string.capture_screen, if (Build.VERSION.SDK_INT >= 37) R.string.capture_screen_sum_17 else R.string.capture_screen_sum) {
                     haptics.click()
                     context.startActivity(Intent(context, ScreenPickActivity::class.java).putExtra(ScreenPickActivity.EXTRA_DELAY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            item {
+                Way(Icons.Outlined.ZoomIn, R.string.capture_loupe, R.string.capture_loupe_sum) {
+                    haptics.click()
+                    context.startActivity(Intent(context, ScreenPickActivity::class.java).putExtra(ScreenPickActivity.EXTRA_LIVE, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
             if (Build.VERSION.SDK_INT >= 27) item {
