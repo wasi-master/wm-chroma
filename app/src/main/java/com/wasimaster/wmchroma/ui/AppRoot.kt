@@ -18,6 +18,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import kotlin.math.sign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -218,7 +221,8 @@ private fun Shell() {
       Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                Graph(nav, start)
+                // Tabs in a drawer run down the side, so changing tab moves up and down.
+                Graph(nav, start, tabs, vertical = menuMode)
             }
             VisionBanner()
             AnimatedVisibility(onTab && p[S.tray], enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
@@ -327,43 +331,83 @@ private fun androidx.navigation.NavGraphBuilder.dest(
 }
 
 @Composable
-private fun Graph(nav: NavHostController, start: String) {
+private fun Graph(nav: NavHostController, start: String, tabs: List<Tab>, vertical: Boolean) {
     val motion = LocalMotion.current
     val ms = if (motion.still) 0 else (320 / motion.speed).toInt()
+    val order = tabs.map { it.route }
     val tabRoutes = Tab.entries.map { it.route }.toSet()
+    // A bar laid out right to left puts the later tabs on the left, so the slide turns round too.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    // How far a tab travels: a fifth of the screen, never more than this, so a wide screen
+    // turned on its side does not throw it a long way.
+    val reach = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.roundToPx() }
     val open: (String) -> Unit = { nav.navigate(it) }
     val back: () -> Unit = { nav.popBackStack() }
+
+    // Between two tabs: +1 when the tab opening sits after the one leaving it (right in a bar,
+    // below in a rail), -1 before, null when either is not a tab, so the screen is a deeper one.
+    fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.tabStep(): Int? {
+        val from = initialState.destination.route
+        val to = targetState.destination.route
+        if (from !in tabRoutes || to !in tabRoutes) return null
+        val i = order.indexOf(from)
+        val j = order.indexOf(to)
+        return if (i < 0 || j < 0) 0 else (j - i).sign
+    }
+    // Tabs are places side by side: the new one slides in from its side of the bar or rail, the
+    // old one slides the other way and fades out first, so the two never show through each other.
+    // Back from a tab to the first one plays this too, never the deeper screens' slide, and a back
+    // gesture runs it linearly under the finger. With motion reduced, only the fade.
+    fun tabIn(step: Int, easing: androidx.compose.animation.core.Easing): androidx.compose.animation.EnterTransition {
+        val fade = fadeIn(tween(ms * 7 / 10, delayMillis = ms * 3 / 10, easing = if (easing == LinearEasing) LinearEasing else LinearOutSlowInEasing))
+        if (motion.reduced || step == 0) return fade
+        val spec = tween<androidx.compose.ui.unit.IntOffset>(ms, easing = easing)
+        return fade + if (vertical) slideInVertically(spec) { step * minOf(it / 5, reach) }
+        else slideInHorizontally(spec) { (if (rtl) -step else step) * minOf(it / 5, reach) }
+    }
+    fun tabOut(step: Int, easing: androidx.compose.animation.core.Easing): androidx.compose.animation.ExitTransition {
+        val fade = fadeOut(tween(ms * 3 / 10, easing = if (easing == LinearEasing) LinearEasing else FastOutLinearInEasing))
+        if (motion.reduced || step == 0) return fade
+        val spec = tween<androidx.compose.ui.unit.IntOffset>(ms, easing = easing)
+        return fade + if (vertical) slideOutVertically(spec) { -step * minOf(it / 5, reach) }
+        else slideOutHorizontally(spec) { (if (rtl) step else -step) * minOf(it / 5, reach) }
+    }
     ProvideSettingsKit(nav) {
       CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalOpen provides open) {
         NavHost(
             nav, startDestination = start,
-            // Between tabs, a cross-fade: they are places side by side, not deeper and shallower.
             // Deeper screens come in from the right and go back out to the right, the screen
             // under them easing the other way; a back gesture plays the same motion in reverse,
             // so it follows the finger instead of shrinking the screen away.
             enterTransition = {
-                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeIn(tween(ms))
-                else slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(ms * 2 / 3, easing = LinearOutSlowInEasing))
+                tabStep()?.let { tabIn(it, FastOutSlowInEasing) }
+                    ?: (slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(ms * 2 / 3, easing = LinearOutSlowInEasing)))
             },
             exitTransition = {
-                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeOut(tween(ms / 2))
-                else slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 12 } + fadeOut(tween(ms, easing = FastOutLinearInEasing), targetAlpha = 0.6f)
+                tabStep()?.let { tabOut(it, FastOutSlowInEasing) }
+                    ?: (slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 12 } + fadeOut(tween(ms, easing = FastOutLinearInEasing), targetAlpha = 0.6f))
             },
             popEnterTransition = {
-                slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 12 } + fadeIn(tween(ms, easing = LinearOutSlowInEasing), initialAlpha = 0.6f)
+                tabStep()?.let { tabIn(it, FastOutSlowInEasing) }
+                    ?: (slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 12 } + fadeIn(tween(ms, easing = LinearOutSlowInEasing), initialAlpha = 0.6f))
             },
             popExitTransition = {
-                slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(ms * 2 / 3, delayMillis = ms / 3, easing = FastOutLinearInEasing))
+                tabStep()?.let { tabOut(it, FastOutSlowInEasing) }
+                    ?: (slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(ms * 2 / 3, delayMillis = ms / 3, easing = FastOutLinearInEasing)))
             },
             // A back gesture plays the same slide, following the finger: Navigation's own default
             // for it shrinks the screen to 70% instead. From the right edge it leaves to the left.
             predictivePopEnterTransition = { edge ->
-                val dir = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) 1 else -1
-                slideInHorizontally(tween(ms, easing = LinearEasing)) { dir * it / 12 } + fadeIn(tween(ms, easing = LinearEasing), initialAlpha = 0.6f)
+                tabStep()?.let { tabIn(it, LinearEasing) } ?: run {
+                    val dir = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) 1 else -1
+                    slideInHorizontally(tween(ms, easing = LinearEasing)) { dir * it / 12 } + fadeIn(tween(ms, easing = LinearEasing), initialAlpha = 0.6f)
+                }
             },
             predictivePopExitTransition = { edge ->
-                val dir = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1 else 1
-                slideOutHorizontally(tween(ms, easing = LinearEasing)) { dir * it / 3 } + fadeOut(tween(ms / 2, delayMillis = ms / 2, easing = LinearEasing))
+                tabStep()?.let { tabOut(it, LinearEasing) } ?: run {
+                    val dir = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1 else 1
+                    slideOutHorizontally(tween(ms, easing = LinearEasing)) { dir * it / 3 } + fadeOut(tween(ms / 2, delayMillis = ms / 2, easing = LinearEasing))
+                }
             },
         ) {
             dest(Tab.PICK.route) { PickScreen(open) }
