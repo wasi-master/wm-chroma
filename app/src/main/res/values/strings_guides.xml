@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Generator -->
+    <string name="guide_generate_what">Makes whole palettes for you. Each press, or a shake of the phone, swaps every colour you have not locked.</string>
+    <string name="guide_generate_1">Press Generate, or shake the phone. The phone buzzes when it feels the shake.</string>
+    <string name="guide_generate_2">Tap the lock on a colour you like. It stays put while the rest change.</string>
+    <string name="guide_generate_3">Pick a rule, such as Triadic, to keep the hues in that pattern. Choosing one rolls a new palette straight away; Undo brings back the last one.</string>
+    <string name="guide_generate_4">Try shows the palette on a sample app screen. The menu also opens it in the Material theme, contrast and colour-vision tools.</string>
+
+    <!-- Harmonies -->
+    <string name="guide_harmony_what">Finds colours that go with your base colour by turning its hue a set amount: halfway round the wheel for complementary, a third of the way for triadic, and so on.</string>
+    <string name="guide_harmony_1">The base colour is the chip at the top. Tap it to choose another, from a square, your saved colours, the camera or the screen.</string>
+    <string name="guide_harmony_2">Pick a rule from the tabs. The wheel shows the pattern; the rows under it give each colour.</string>
+    <string name="guide_harmony_3">Tap a row for its details. Its menu makes it the new base, sends it to Pick or keeps it in the tray.</string>
+    <string name="legend_ring">The ring: every hue, spaced so that equal steps look equally far apart</string>
+    <string name="legend_centre">The middle: grey, with no colour at all</string>
+    <string name="legend_dot">A dot: one colour of the harmony. Its angle is its hue; the further out, the more vivid it is</string>
+    <string name="legend_base">The ringed dot: your base colour, where the harmony starts</string>
+    <string name="legend_spoke">A line from the middle: joins each colour to the centre, so the rule\'s shape shows</string>
+
+    <!-- Scales -->
+    <string name="guide_scale_what">Lays out lighter and darker steps of the base colour, ready for a design system.</string>
+    <string name="guide_scale_1">Choose the kind of scale from the tabs: a 50 to 950 set like Tailwind\'s, tints toward white, shades toward black, tones toward grey, or steps that each meet a contrast ratio.</string>
+    <string name="guide_scale_2">Change the base colour with the chip at the top; the steps follow it.</string>
+    <string name="guide_scale_3">Save the scale as a palette, or add it to the tray, from the buttons under it.</string>
+
+    <!-- Theme -->
+    <string name="guide_theme_what">Builds a whole Material 3 colour scheme, the one Android apps use, from a single seed colour.</string>
+    <string name="guide_theme_1">Choose the seed: the base colour, the first Lab colour or your wallpaper. Each choice shows its colour.</string>
+    <string name="guide_theme_2">Pick a style. Tonal spot is Android\'s own; the others are calmer or bolder. Each style\'s chip shows its main colours.</string>
+    <string name="guide_theme_3">Check the sample screen in light and dark, then copy the code for your app.</string>
+
+    <!-- Contrast -->
+    <string name="guide_contrast_what">Shows how readable each pair of your colours is as text on background, so you can see at a glance which pairs work.</string>
+    <string name="guide_contrast_1">Rows are the text colour and columns the background. Each square shows the text colour on that background, with its score.</string>
+    <string name="guide_contrast_2">A red outline means the pair misses the target you chose, such as 4.5:1 for body text.</string>
+    <string name="guide_contrast_3">Tap a square to see the pair as real text and to fix it. A fix changes only lightness, so the hue stays yours.</string>
+
+    <!-- Vision -->
+    <string name="guide_vision_what">Shows your colours as people with each common kind of colour blindness see them, and warns about pairs that become hard to tell apart.</string>
+    <string name="guide_vision_1">The top row is your colours as they are; the row under it is how they look with the kind chosen above.</string>
+    <string name="guide_vision_2">Severity covers milder forms. Most people with colour blindness are partly, not fully, affected.</string>
+    <string name="guide_vision_3">Turn on the preview everywhere to see the whole app that way. A bar at the bottom of the screen says while it is on, with a button to turn it off.</string>
+
+    <!-- Compare -->
+    <string name="guide_compare_what">Puts two colours side by side and tells you how different they look, in plain words and in ΔE, the number printers use.</string>
+    <string name="guide_compare_1">Tap either half to choose its colour from anywhere, or drag one in from the tray.</string>
+    <string name="guide_compare_2">Under 1 is too close to see; around 2 needs a close look; over 10 they are different colours. The bars show whether the gap is in lightness, vividness or hue.</string>
+
+    <!-- Gradient -->
+    <string name="guide_gradient_what">Builds CSS gradients with any number of colours, and gives you the code.</string>
+    <string name="guide_gradient_1">Tap the bar to add a colour stop; drag a stop to move it; tap a stop to change its colour.</string>
+    <string name="guide_gradient_2">Pick the shape: linear, radial or conic, with repeating versions. The settings under it match CSS\'s own.</string>
+    <string name="guide_gradient_3">Blending sets how the colours mix between stops. sRGB is what browsers use for plain colours; OKLab keeps the middle bright and even.</string>
+    <string name="guide_gradient_4">The samples show the gradient on a button, a card and text before you copy the code.</string>
+
+    <!-- Mesh -->
+    <string name="guide_mesh_what">A mesh gradient: a grid of points, each with its own colour, blending smoothly into each other.</string>
+    <string name="guide_mesh_1">Drag a point to bend the colours around it.</string>
+    <string name="guide_mesh_2">Tap a point to choose it, then tap a colour below. Hold a point to pick any colour for it.</string>
+    <string name="guide_mesh_3">Shuffle moves every colour to a new point. Export the result as a picture.</string>
+
+    <!-- Mix -->
+    <string name="guide_mix_what">Mixes colours like paint: blue and yellow make green, not grey.</string>
+    <string name="guide_mix_1">Add the paints you want, and set how many parts of each with + and −.</string>
+    <string name="guide_mix_2">The big swatch shows the mix. Light shows what the same amounts make as coloured light, for comparison.</string>
+    <string name="guide_mix_3">Match finds how many parts of your paints come closest to a colour you choose.</string>
+
+    <!-- Playground -->
+    <string name="guide_playground_what">Tries your colours on a sample app screen, so you can judge them in use rather than as squares.</string>
+    <string name="guide_playground_1">The colours come from the Lab\'s set at the top. Each part of the screen, such as the background or the buttons, takes one of them.</string>
+    <string name="guide_playground_2">The app makes a first guess: the lightest colour behind, the darkest for text, the most vivid for buttons. The list under the screen shows who plays what.</string>
+    <string name="guide_playground_3">Tap a part on the screen or in the list, then a colour, to change it. A red badge marks text that is hard to read.</string>
+
+    <!-- Games -->
+    <string name="guide_game_what">Small games that train your eye for colour. Each keeps your best score.</string>
+
+    <!-- First-run tour -->
+    <string name="intro_skip">Skip</string>
+    <string name="intro_next">Next</string>
+    <string name="intro_start">Start</string>
+    <string name="intro_pick_title">Pick a colour</string>
+    <string name="intro_pick_body">Choose a way to pick at the top of Pick: a square, a wheel, a grid of ready colours or sliders. The big swatch shows your colour; tap it to copy.</string>
+    <string name="intro_capture_title">Take colours from the world</string>
+    <string name="intro_capture_body">Capture reads colours from the camera, a photo, anything on your screen or your wallpaper.</string>
+    <string name="intro_tray_title">Keep them in the tray</string>
+    <string name="intro_tray_body">The strip above the bottom bar holds the colours you are working with. Tap + to add one. Hold a colour to move it or take it out, or drag it into any tool.</string>
+    <string name="intro_lab_title">Play in the Lab</string>
+    <string name="intro_lab_body">Lab tools make harmonies, scales, themes and gradients, and check contrast and colour blindness. They have their own colours; tap the colour chip at the top to change them. The ? in each tool explains it.</string>
+</resources>

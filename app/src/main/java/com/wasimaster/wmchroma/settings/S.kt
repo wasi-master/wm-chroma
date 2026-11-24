@@ -152,6 +152,10 @@ object S : SettingsRegistry() {
         "contrast_bg", "both", listOf("both" to R.string.c_bg_both, "white" to R.string.c_bg_white, "black" to R.string.c_bg_black, "surface" to R.string.c_bg_surface),
         Page.PICKER, R.string.g_readout, R.string.s_contrast_bg, level = SettingLevel.STANDARD,
     )
+    val pickContrast = choice(
+        "pick_contrast", "compact", listOf("compact" to R.string.c_contrast_compact, "cards" to R.string.c_contrast_cards, "off" to R.string.c_off),
+        Page.PICKER, R.string.g_readout, R.string.s_pick_contrast, R.string.s_pick_contrast_sum,
+    )
     val contrastMethod = choice("contrast_method", "wcag", listOf("wcag" to R.string.c_wcag, "apca" to R.string.c_apca, "both" to R.string.c_both), Page.PICKER, R.string.g_readout, R.string.s_contrast_method, R.string.s_contrast_method_sum)
 
     // ---- Capture ----
@@ -182,8 +186,10 @@ object S : SettingsRegistry() {
         Page.NAVIGATION.route, R.string.g_bar, R.string.s_tabs, R.string.s_tabs_sum, control = Control.Multi(Tab.entries.map { it.id to it.label }),
     ))
     val startTab = choice("start_tab", "pick", Tab.entries.map { it.id to it.label }, Page.NAVIGATION, R.string.g_bar, R.string.s_start_tab)
+    val navStyle = choice("nav_style", "bar", listOf("bar" to R.string.c_nav_bar, "menu" to R.string.c_nav_menu), Page.NAVIGATION, R.string.g_bar, R.string.s_nav_style, R.string.s_nav_style_sum)
     val barLabels = choice("bar_labels", "always", listOf("always" to R.string.c_labels_always, "selected" to R.string.c_labels_selected, "never" to R.string.c_labels_never), Page.NAVIGATION, R.string.g_bar, R.string.s_bar_labels, level = SettingLevel.STANDARD)
     val tray = toggle("tray", true, Page.NAVIGATION, R.string.g_tray, R.string.s_tray, R.string.s_tray_sum)
+    val guides = toggle("guides", true, Page.NAVIGATION, R.string.g_help, R.string.s_guides, R.string.s_guides_sum)
     val shake = toggle("shake", true, Page.NAVIGATION, R.string.g_gestures, R.string.s_shake, R.string.s_shake_sum, level = SettingLevel.STANDARD)
 
     // ---- Motion ----

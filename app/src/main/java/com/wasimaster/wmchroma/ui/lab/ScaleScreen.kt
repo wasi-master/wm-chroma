@@ -33,6 +33,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.engine.Colour
@@ -56,7 +60,7 @@ import com.wasimaster.wmchroma.ui.kit.shown
 fun ScaleScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
-    val base = host.session.committed
+    val base = host.lab.base
     var kind by rememberSaveable { mutableStateOf("tailwind") }
     var steps by rememberSaveable { mutableFloatStateOf(6f) }
     var onDark by rememberSaveable { mutableStateOf(false) }
@@ -71,14 +75,15 @@ fun ScaleScreen(onBack: () -> Unit) {
         }
     }
     val saved = stringResource(R.string.scale_saved)
+    val added = stringResource(R.string.added_to_tray)
     val title = stringResource(R.string.scale_title, Formats.Hex.write(base))
-    ToolScaffold(stringResource(R.string.tool_scale), onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((id, label) in listOf("tailwind" to R.string.scale_tailwind, "tints" to R.string.scale_tints, "shades" to R.string.scale_shades, "tones" to R.string.scale_tones, "contrast" to R.string.scale_contrast)) {
-                    FilterChip(kind == id, { haptics.tick(); kind = id }, label = { Text(stringResource(label)) })
-                }
+    val kinds = listOf("tailwind" to R.string.scale_tailwind, "tints" to R.string.scale_tints, "shades" to R.string.scale_shades, "tones" to R.string.scale_tones, "contrast" to R.string.scale_contrast)
+    LabScaffold(stringResource(R.string.tool_scale), onBack, guide = SCALE_GUIDE, base = true) {
+        Column(Modifier.fillMaxSize()) {
+            SecondaryScrollableTabRow(kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0), edgePadding = 12.dp) {
+                for ((id, label) in kinds) Tab(kind == id, { haptics.tick(); kind = id }, text = { Text(stringResource(label)) })
             }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             when (kind) {
                 "tailwind" -> ToolNote(stringResource(R.string.scale_note_tailwind))
                 "contrast" -> {
@@ -93,7 +98,8 @@ fun ScaleScreen(onBack: () -> Unit) {
                     Slider(steps, { if (it.toInt() != n) haptics.detent(); steps = it }, Modifier.padding(horizontal = 16.dp), valueRange = 3f..12f, steps = 8)
                 }
             }
-            Column(Modifier.padding(16.dp).clip(SquircleShape(18.dp))) {
+            // The rows keep their places as the kind changes, so each step's colour glides to its new value.
+            Column(Modifier.padding(16.dp).clip(SquircleShape(18.dp)).animateContentSize(LocalMotion.current.glide())) {
                 for (s in scale) StepRow(s, if (kind == "contrast") (if (onDark) Colour.Black else Colour.White) else null)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,8 +108,9 @@ fun ScaleScreen(onBack: () -> Unit) {
                     host.write { host.store.createPalette(title, scale.map { it.colour }, names = scale.map { it.name }, kind = Kind.SCALE) }
                     host.say(saved)
                 }) { Text(stringResource(R.string.save_as_palette)) }
-                OutlinedButton(onClick = { host.write { host.store.addSwatches(host.store.trayId, scale.map { it.colour }) } }) { Text(stringResource(R.string.add_all_to_tray)) }
+                OutlinedButton(onClick = { host.write { host.store.addSwatches(host.store.trayId, scale.map { it.colour }) }; host.say(added) }) { Text(stringResource(R.string.add_all_to_tray)) }
             }
+        }
         }
     }
 }

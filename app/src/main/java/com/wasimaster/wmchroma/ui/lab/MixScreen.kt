@@ -4,201 +4,271 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.data.ColourText
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.engine.mix.Mix
+import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.ui.LocalHost
-import com.wasimaster.wmchroma.ui.common.ToolScaffold
 import com.wasimaster.wmchroma.ui.common.nameOf
-import com.wasimaster.wmchroma.ui.kit.LocalDrag
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.contentOn
-import com.wasimaster.wmchroma.ui.kit.dropTarget
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Remove
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private class Paint(colour: Colour, amount: Float) {
-    var colour by androidx.compose.runtime.mutableStateOf(colour)
-    var amount by androidx.compose.runtime.mutableFloatStateOf(amount)
+/** One paint in the mix and how many parts of it go in. */
+private data class Paint(val colour: Colour, val parts: Int)
+
+private const val MAX_PAINTS = 6
+private const val MAX_PARTS = 10
+
+private fun encode(ps: List<Paint>) = ps.joinToString("|") { ColourText.encode(it.colour) + "@" + it.parts }
+
+private fun decode(s: String): List<Paint> = s.split('|').mapNotNull { e ->
+    val at = e.lastIndexOf('@'); if (at < 0) return@mapNotNull null
+    val c = ColourText.decode(e.substring(0, at)) ?: return@mapNotNull null
+    Paint(c, e.substring(at + 1).toIntOrNull()?.coerceIn(0, MAX_PARTS) ?: 1)
 }
 
+/** The same amounts blended as light: a weighted average in OKLab. */
+private fun lightMix(ps: List<Paint>): Colour? {
+    val live = ps.filter { it.parts > 0 }
+    if (live.isEmpty()) return null
+    var acc = live.first().colour; var w = live.first().parts.toDouble()
+    for (p in live.drop(1)) { val nw = w + p.parts; acc = Mix.lerp(acc, p.colour, p.parts / nw, Space.OKLAB); w = nw }
+    return acc
+}
+
+private fun paintMix(ps: List<Paint>): Colour? = ps.filter { it.parts > 0 }.takeIf { it.isNotEmpty() }?.let { live -> Mix.paint(live.map { it.colour to it.parts.toDouble() }) }
+
 /**
- * Mix colours like paint, beside the same amounts blended like light. Blue and yellow make a
- * green as paint, a grey as light. The paint model works on three bands of the spectrum, so it
- * is paint-like, not a prediction for real pigments.
+ * Mixing, made plain: a few paints, how many parts of each, and the colour they make, shown
+ * large. Match works the other way round: choose a colour, and it finds the parts of the same
+ * paints that come closest.
  */
 @Composable
 fun MixScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
-    val (swatches, _, picker) = rememberSource()
-    val parts = remember {
-        mutableStateListOf(Paint(Colour.srgb(0.12, 0.23, 0.56), 1f), Paint(Colour.srgb(0.96, 0.83, 0.0), 1f))
-    }
-    val live = parts.filter { it.amount > 0.001f }
-    val paint = if (live.isEmpty()) null else Mix.paint(live.map { it.colour to it.amount.toDouble() })
-    val light = if (live.isEmpty()) null else {
-        // A weighted average in OKLab, built up pair by pair.
-        var acc = live.first().colour; var w = live.first().amount.toDouble()
-        for (p in live.drop(1)) { val nw = w + p.amount; acc = Mix.lerp(acc, p.colour, p.amount / nw, Space.OKLAB); w = nw }
-        acc
-    }
-    ToolScaffold(stringResource(R.string.tool_mix), onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp).height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Result(paint, stringResource(R.string.mix_paint), Modifier.weight(1f))
-                Result(light, stringResource(R.string.mix_light), Modifier.weight(1f))
+    var saved by rememberSaveable { mutableStateOf(encode(listOf(Paint(Colour.srgb(0.12, 0.23, 0.56), 1), Paint(Colour.srgb(0.96, 0.83, 0.0), 1)))) }
+    val paints = remember(saved) { decode(saved) }
+    val latest by rememberUpdatedState(paints)
+    fun set(ps: List<Paint>) { saved = encode(ps) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var asLight by rememberSaveable { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf<Int?>(null) }
+    var targetText by rememberSaveable { mutableStateOf("") }
+    val target = ColourText.decode(targetText) ?: host.lab.base
+    LabScaffold(stringResource(R.string.tool_mix), onBack, guide = MIX_GUIDE) {
+        Column(Modifier.fillMaxSize()) {
+            SecondaryTabRow(tab) {
+                Tab(tab == 0, { tab = 0; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_mix)) })
+                Tab(tab == 1, { tab = 1; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_match)) })
             }
-            ToolNote(stringResource(R.string.mix_note))
-            parts.forEachIndexed { i, p ->
-                PartRow(p, canRemove = parts.size > 2, onRemove = { parts.removeAt(i); haptics.confirm() }, id = "mix-$i")
-            }
-            if (parts.size < 6) {
-                OutlinedButton(onClick = { parts += Paint(host.session.committed, 1f); haptics.click() }, Modifier.padding(horizontal = 16.dp)) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.mix_add), Modifier.padding(start = 8.dp))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                if (tab == 0) {
+                    val result = if (asLight) lightMix(paints) else paintMix(paints)
+                    BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        SegmentedButton(!asLight, { asLight = false; haptics.tick() }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.mix_paint)) }
+                        SegmentedButton(asLight, { asLight = true; haptics.tick() }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.mix_light)) }
+                    }
+                    ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
+                    ToolHeading(R.string.mix_paints)
+                    paints.forEachIndexed { i, p ->
+                        PaintRow(
+                            p, canRemove = paints.size > 1,
+                            onChoose = { choosing = i },
+                            onParts = { n -> set(latest.mapIndexed { j, q -> if (j == i) q.copy(parts = n.coerceIn(0, MAX_PARTS)) else q }); haptics.tick() },
+                            onRemove = { set(latest.filterIndexed { j, _ -> j != i }); haptics.confirm() },
+                        )
+                    }
+                    if (paints.size < MAX_PAINTS) OutlinedButton(onClick = { choosing = -1 }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.mix_add), Modifier.padding(start = 8.dp))
+                    }
+                    if (result != null) UseRow(result)
+                } else {
+                    Match(paints, target, onTarget = { choosing = -2 }, onUse = { parts ->
+                        set(latest.mapIndexed { j, q -> q.copy(parts = parts.getOrElse(j) { q.parts }) }); tab = 0; haptics.confirm()
+                    })
                 }
-            }
-            Recipe(parts)
-            ToolHeading(R.string.mix_from)
-            picker()
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (s in swatches) {
-                    Box(
-                        Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(s.colour.shown())
-                            .clickable { if (parts.size < 6) { parts += Paint(s.colour, 1f); haptics.click() } }
-                            .semantics { contentDescription = Formats.Hex.write(s.colour) },
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(enabled = paint != null, onClick = {
-                    val c = paint ?: return@FilledTonalButton
-                    haptics.confirm(); host.session.commit(c); host.remember(c, Source.TOOL); host.addToTray(c)
-                    host.say(host.context.getString(R.string.mix_used))
-                }) { Text(stringResource(R.string.mix_use_paint)) }
-                OutlinedButton(enabled = light != null, onClick = {
-                    val c = light ?: return@OutlinedButton
-                    haptics.confirm(); host.session.commit(c); host.addToTray(c)
-                    host.say(host.context.getString(R.string.mix_used))
-                }) { Text(stringResource(R.string.mix_use_light)) }
             }
         }
     }
+    val which = choosing
+    if (which != null) {
+        val title = stringResource(when (which) { -1 -> R.string.mix_add; -2 -> R.string.mix_target; else -> R.string.mix_paint_colour })
+        val start = when (which) { -1 -> host.lab.base; -2 -> target; else -> paints.getOrNull(which)?.colour ?: host.lab.base }
+        ColourChooser(title, start, "mix-$which", { choosing = null }) { c -> take(which, c, latest, ::set) { targetText = ColourText.encode(it) } }
+    }
+    CollectedEffect("mix-") { key, c -> take(key.removePrefix("mix-").toIntOrNull() ?: return@CollectedEffect, c, latest, ::set) { targetText = ColourText.encode(it) } }
 }
 
-/**
- * The reverse of mixing: the amounts of the paints above that come closest to the colour in the
- * editor. The search runs off the main thread and sets the sliders to what it finds.
- */
-@Composable
-private fun Recipe(parts: MutableList<Paint>) {
-    val host = LocalHost.current
-    val haptics = rememberHaptics()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var busy by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var found by remember { androidx.compose.runtime.mutableStateOf<Mix.Recipe?>(null) }
-    val target = host.session.committed
-    ToolHeading(R.string.mix_recipe_title)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(target.shown()).semantics { contentDescription = Formats.Hex.write(target) })
-        Text(stringResource(R.string.mix_recipe_sum), Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(enabled = !busy, onClick = {
-            busy = true
-            val paints = parts.map { it.colour }
-            scope.launch {
-                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Mix.recipe(target, paints) }
-                busy = false; found = r
-                if (r != null) {
-                    // The sliders stop at 4; mixing goes by ratio, so scaling every part keeps the result.
-                    val scale = if (r.parts.max() > 4) 4f / r.parts.max() else 1f
-                    r.parts.forEachIndexed { i, n -> parts.getOrNull(i)?.amount = n * scale }
-                    haptics.confirm()
-                }
-            }
-        }) { Text(stringResource(R.string.mix_recipe_go)) }
-        found?.let { r ->
-            Text(
-                stringResource(R.string.mix_recipe_result, r.parts.joinToString(" : "), "%.1f".format(java.util.Locale.ROOT, r.de2000), readingText(com.wasimaster.wmchroma.engine.measure.Difference.reading(r.de2000))),
-                Modifier.weight(1f).padding(start = 12.dp),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+/** Puts a chosen colour where it was asked for: a new paint (-1), the match target (-2) or paint [which]. */
+private fun take(which: Int, c: Colour, paints: List<Paint>, set: (List<Paint>) -> Unit, target: (Colour) -> Unit) {
+    when {
+        which == -1 -> if (paints.size < MAX_PAINTS) set(paints + Paint(c, 1))
+        which == -2 -> target(c)
+        which in paints.indices -> set(paints.mapIndexed { j, q -> if (j == which) q.copy(colour = c) else q })
     }
 }
 
 @Composable
-private fun Result(c: Colour?, label: String, modifier: Modifier) {
+private fun BigResult(c: Colour?, modifier: Modifier) {
     val host = LocalHost.current
-    val fill by animateColorAsState(c?.shown() ?: MaterialTheme.colorScheme.surfaceVariant, LocalMotion.current.glide(), label = label)
+    val fill by animateColorAsState(c?.shown() ?: MaterialTheme.colorScheme.surfaceVariant, LocalMotion.current.glide(), label = "mix")
     val ink = contentOn(fill)
     Column(
-        modifier.fillMaxHeight().clip(SquircleShape(22.dp)).background(fill).clickable(enabled = c != null) { c?.let { host.openDetail(it) } }.padding(14.dp),
+        modifier.clip(SquircleShape(24.dp)).background(fill).clickable(enabled = c != null) { c?.let { host.openDetail(it) } }.padding(16.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
-        if (c != null) {
-            Text(Formats.Hex.write(c), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
-            nameOf(c)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.85f)) }
+        if (c == null) Text(stringResource(R.string.mix_nothing), color = ink, style = MaterialTheme.typography.bodyLarge)
+        else {
+            Text(Formats.Hex.write(c), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+            Text(nameOf(c) ?: Describe.plain(c), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
         }
     }
 }
 
+/** One paint: its colour (tap to change), its name, and − parts + beside it. */
 @Composable
-private fun PartRow(p: Paint, canRemove: Boolean, onRemove: () -> Unit, id: String) {
-    val haptics = rememberHaptics()
-    val drag = LocalDrag.current
-    val hovering = drag.hovering == id
+private fun PaintRow(p: Paint, canRemove: Boolean, onChoose: () -> Unit, onParts: (Int) -> Unit, onRemove: () -> Unit) {
+    val hex = Formats.Hex.write(p.colour)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(p.colour.shown())
-                .border(if (hovering) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, SquircleShape(12.dp))
-                .dropTarget(id) { o, _ -> p.colour = o.colour; haptics.click() }
-                .semantics { contentDescription = Formats.Hex.write(p.colour) },
+            Modifier.size(48.dp).clip(CircleShape).background(p.colour.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)
+                .clickable(onClickLabel = stringResource(R.string.mix_paint_colour), onClick = onChoose)
+                .semantics { contentDescription = "${Describe.plain(p.colour)}, $hex" },
         )
-        Slider(p.amount, { p.amount = it }, Modifier.weight(1f).padding(horizontal = 12.dp), valueRange = 0f..4f)
-        Text("%.1f".format(java.util.Locale.ROOT, p.amount), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-        if (canRemove) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_colour)) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(nameOf(p.colour) ?: Describe.plain(p.colour), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(hex, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FilledTonalIconButton(onClick = { onParts(p.parts - 1) }, enabled = p.parts > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, stringResource(R.string.mix_less)) }
+        Text(pluralStringResource(R.plurals.mix_parts, p.parts, p.parts), Modifier.width(64.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+        FilledTonalIconButton(onClick = { onParts(p.parts + 1) }, enabled = p.parts < MAX_PARTS, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, stringResource(R.string.mix_more)) }
+        if (canRemove) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_colour)) } else Spacer(Modifier.width(48.dp))
+    }
+}
+
+/** What to do with the mixed colour. */
+@Composable
+private fun UseRow(c: Colour) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val added = stringResource(R.string.added_to_tray)
+    val sent = stringResource(R.string.sent_to_pick)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { haptics.confirm(); host.addToTray(c); host.say(added) }) { Text(stringResource(R.string.add_to_tray_short)) }
+        OutlinedButton(onClick = { haptics.confirm(); host.session.commit(c); host.remember(c, Source.TOOL); host.say(sent) }) { Text(stringResource(R.string.tray_use)) }
+    }
+}
+
+/** The other way round: a colour to aim at, and the parts of the paints that come closest. */
+@Composable
+private fun Match(paints: List<Paint>, target: Colour, onTarget: () -> Unit, onUse: (List<Int>) -> Unit) {
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var found by remember(target, paints.map { it.colour }) { mutableStateOf<Mix.Recipe?>(null) }
+    ToolNote(stringResource(R.string.mix_match_note))
+    Row(Modifier.fillMaxWidth().padding(16.dp).height(140.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(22.dp)).background(target.shown()).clickable(onClickLabel = stringResource(R.string.mix_target), onClick = onTarget).padding(14.dp), verticalArrangement = Arrangement.Bottom) {
+            val ink = contentOn(target.shown())
+            Text(stringResource(R.string.mix_target), style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
+            Text(Formats.Hex.write(target), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
+        }
+        val r = found
+        Column(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(22.dp)).background(r?.colour?.shown() ?: MaterialTheme.colorScheme.surfaceVariant).padding(14.dp), verticalArrangement = Arrangement.Bottom) {
+            val ink = contentOn(r?.colour?.shown() ?: MaterialTheme.colorScheme.surfaceVariant)
+            Text(stringResource(R.string.mix_closest), style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
+            Text(r?.colour?.let { Formats.Hex.write(it) } ?: "—", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
+        }
+    }
+    ToolHeading(R.string.mix_paints)
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        paints.forEachIndexed { i, p ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(p.colour.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape))
+                val n = found?.parts?.getOrNull(i)
+                Text(if (n != null) pluralStringResource(R.plurals.mix_parts, n, n) else " ", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+    val r = found
+    if (r != null) Text(
+        stringResource(R.string.mix_match_result, "%.1f".format(java.util.Locale.ROOT, r.de2000), readingText(Difference.reading(r.de2000))),
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
+    )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = !busy && paints.isNotEmpty(), onClick = {
+            busy = true
+            val ps = paints.map { it.colour }
+            scope.launch {
+                val res = withContext(Dispatchers.Default) { Mix.recipe(target, ps) }
+                busy = false; found = res
+                if (res != null) haptics.confirm() else haptics.reject()
+            }
+        }) { Text(stringResource(if (busy) R.string.mix_finding else R.string.mix_find)) }
+        if (r != null) OutlinedButton(onClick = { onUse(r.parts) }) { Text(stringResource(R.string.mix_use_parts)) }
     }
 }

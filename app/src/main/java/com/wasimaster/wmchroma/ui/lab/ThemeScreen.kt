@@ -42,6 +42,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.ui.common.ChipRow
+import com.wasimaster.wmchroma.ui.kit.shown
+import com.wasimaster.wmchroma.ui.common.CodeBlock
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.engine.Colour
@@ -71,36 +77,50 @@ fun ThemeScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val context = LocalContext.current
-    val (swatches, _, _) = rememberSource()
+    val lab = host.lab
     val wallpaper = remember { wallpaperSeed(context) }
-    var from by rememberSaveable { mutableStateOf("editor") }
+    var from by rememberSaveable { mutableStateOf("base") }
     var variantName by rememberSaveable { mutableStateOf(Variant.TONAL_SPOT.name) }
     var dark by rememberSaveable { mutableStateOf(false) }
     var contrast by rememberSaveable { mutableFloatStateOf(0f) }
     var format by rememberSaveable { mutableStateOf(ThemeFormat.COMPOSE_THEME.id) }
-    val seedColour: Colour = when (from) {
-        "tray" -> swatches.firstOrNull()?.colour ?: host.session.committed
-        "wallpaper" -> wallpaper?.let { Colour.fromArgb(it) } ?: host.session.committed
-        else -> host.session.committed
-    }
+    val seeds = listOfNotNull(
+        Triple("base", R.string.theme_from_base, lab.base),
+        lab.set.firstOrNull()?.let { Triple("lab", R.string.theme_from_lab, it) },
+        wallpaper?.let { Triple("wallpaper", R.string.theme_from_wallpaper, Colour.fromArgb(it)) },
+    )
+    val seedColour: Colour = seeds.firstOrNull { it.first == from }?.third ?: lab.base
     val seed = seedColour.toArgb()
     val variant = Variant.valueOf(variantName)
     val light = remember(seed, variant, contrast) { M3.scheme(seed, variant, false, contrast.toDouble()) }
     val darkS = remember(seed, variant, contrast) { M3.scheme(seed, variant, true, contrast.toDouble()) }
+    // Each style's three key colours for this seed, so its chip shows what it does.
+    val previews = remember(seed, dark) { Variant.entries.associateWith { v -> M3.scheme(seed, v, dark, 0.0).let { sc -> listOf(sc[Role.PRIMARY], sc[Role.SECONDARY], sc[Role.TERTIARY]) } } }
     val shown = if (dark) darkS else light
     val name = Formats.Hex.write(seedColour).removePrefix("#")
     val saved = stringResource(R.string.theme_saved)
-    val copied = stringResource(R.string.copied)
     val title = stringResource(R.string.theme_palette_name, Formats.Hex.write(seedColour))
-    ToolScaffold(stringResource(R.string.tool_theme), onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(from == "editor", { from = "editor" }, label = { Text(stringResource(R.string.theme_from_editor)) })
-                FilterChip(from == "tray", { from = "tray" }, enabled = swatches.isNotEmpty(), label = { Text(stringResource(R.string.theme_from_tray)) })
-                if (wallpaper != null) FilterChip(from == "wallpaper", { from = "wallpaper" }, label = { Text(stringResource(R.string.theme_from_wallpaper)) })
+    LabScaffold(stringResource(R.string.tool_theme), onBack, guide = THEME_GUIDE, base = true) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp, top = 8.dp)) {
+            Text(stringResource(R.string.theme_seed), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ChipRow(Modifier.padding(vertical = 4.dp)) {
+                for ((id, label, c) in seeds) FilterChip(
+                    from == id, { from = id; haptics.tick() },
+                    label = { Text(stringResource(label)) },
+                    leadingIcon = { Box(Modifier.size(18.dp).clip(CircleShape).background(c.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)) },
+                )
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (v in Variant.entries) FilterChip(variant == v, { haptics.tick(); variantName = v.name }, label = { Text(v.label) })
+            Text(stringResource(R.string.theme_style), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ChipRow(Modifier.padding(vertical = 4.dp)) {
+                for (v in Variant.entries) FilterChip(
+                    variant == v, { haptics.tick(); variantName = v.name },
+                    label = { Text(v.label) },
+                    leadingIcon = {
+                        Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
+                            for (argb in previews.getValue(v)) Box(Modifier.size(14.dp).clip(CircleShape).background(Color(argb)).border(1.dp, MaterialTheme.colorScheme.surface, CircleShape))
+                        }
+                    },
+                )
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.theme_dark), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -115,18 +135,13 @@ fun ThemeScreen(onBack: () -> Unit) {
             ToolHeading(R.string.theme_roles)
             Roles(shown)
             ToolHeading(R.string.theme_code)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipRow {
                 for (f in ThemeFormat.entries) FilterChip(format == f.id, { format = f.id }, label = { Text(f.label) })
             }
             val f = ThemeFormat.entries.first { it.id == format }
             val code = remember(f, light, darkS) { ThemeCode.write(f, light, darkS, name) }
-            Text(
-                code.lines().take(14).joinToString("\n") + if (code.lines().size > 14) "\n…" else "",
-                Modifier.padding(16.dp).fillMaxWidth().clip(SquircleShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState()).padding(12.dp),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-            )
+            CodeBlock(code, Modifier.padding(16.dp), maxHeight = 320.dp, onCopy = { haptics.confirm(); host.copy(code, f.fileName) })
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { haptics.confirm(); host.copy(code, f.fileName); host.say(copied) }) { Text(stringResource(R.string.copy)) }
                 FilledTonalButton(onClick = { shareFile(context, OutFile(f.fileName, "text/plain", code.toByteArray()), f.label) }) { Text(stringResource(R.string.share)) }
                 OutlinedButton(onClick = {
                     val roles = listOf(Role.PRIMARY, Role.SECONDARY, Role.TERTIARY, Role.ERROR, Role.SURFACE, Role.ON_SURFACE, Role.OUTLINE)

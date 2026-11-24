@@ -49,6 +49,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.ui.common.ChipRow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -97,16 +102,16 @@ fun MeshScreen(onBack: () -> Unit) {
     val haptics = rememberHaptics()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (swatches, _, picker) = rememberSource()
-    val palette = swatches.map { it.colour }.ifEmpty { fallbackColours(host.session.committed) }
+    val palette = host.lab.set.toList().ifEmpty { fallbackColours(host.lab.base) }
     var mesh by remember { mutableStateOf<Mesh?>(null) }
     var selected by remember { mutableIntStateOf(4) }
+    var choosing by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) {
         val saved = withContext(Dispatchers.IO) { host.store.sessionGet(SESSION_KEY) }?.let { Mesh.parse(it) }
         mesh = saved ?: Mesh.grid(3, 3, palette)
     }
     val m = mesh
-    if (m == null) { ToolScaffold(stringResource(R.string.tool_mesh), onBack) {}; return }
+    if (m == null) { LabScaffold(stringResource(R.string.tool_mesh), onBack) {}; return }
     fun keep(next: Mesh) { mesh = next; val text = next.text(); host.write { host.store.sessionPut(SESSION_KEY, text) } }
     val tess = remember(m) { m.tessellate(12) }
     val latest by rememberUpdatedState(m)
@@ -114,7 +119,7 @@ fun MeshScreen(onBack: () -> Unit) {
     val touch = with(LocalDensity.current) { 28.dp.toPx() }
     val inset = with(LocalDensity.current) { 18.dp.toPx() }
 
-    ToolScaffold(name, onBack) {
+    LabScaffold(name, onBack, guide = MESH_GUIDE, set = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (n in 3..4) FilterChip(m.cols == n, {
@@ -126,7 +131,10 @@ fun MeshScreen(onBack: () -> Unit) {
                 Modifier.padding(16.dp).fillMaxWidth().aspectRatio(1f).clip(SquircleShape(24.dp)).background(ring)
                     .semantics { contentDescription = name }
                     .pointerInput(Unit) {
-                        detectTapGestures { p -> nearestPoint(latest, p, size.width.toFloat(), size.height.toFloat(), inset, touch)?.let { selected = it; haptics.tick() } }
+                        detectTapGestures(
+                            // A hold on a point picks any colour for it.
+                            onLongPress = { p -> nearestPoint(latest, p, size.width.toFloat(), size.height.toFloat(), inset, touch)?.let { selected = it; choosing = it; haptics.lift() } },
+                        ) { p -> nearestPoint(latest, p, size.width.toFloat(), size.height.toFloat(), inset, touch)?.let { selected = it; haptics.tick() } }
                     }
                     .pointerInput(Unit) {
                         var dragging: Int? = null
@@ -164,9 +172,13 @@ fun MeshScreen(onBack: () -> Unit) {
                 }
             }
             ToolNote(stringResource(R.string.mesh_help))
-            picker()
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (c in listOf(host.session.committed) + palette) {
+            ChipRow(Modifier.padding(vertical = 8.dp)) {
+                Box(
+                    Modifier.size(44.dp).clip(SquircleShape(12.dp)).border(1.5.dp, MaterialTheme.colorScheme.outline, SquircleShape(12.dp))
+                        .clickable(onClickLabel = stringResource(R.string.mesh_any_colour)) { choosing = selected; haptics.click() },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.Colorize, stringResource(R.string.mesh_any_colour), Modifier.size(20.dp)) }
+                for (c in (listOf(host.lab.base) + palette).distinctBy { Formats.Hex.write(it) }) {
                     Swatch44(c, isCurrent = c == m.colours.getOrNull(selected)) { keep(m.recoloured(selected, c)); haptics.click() }
                 }
             }
@@ -177,10 +189,19 @@ fun MeshScreen(onBack: () -> Unit) {
                         shareFile(context, OutFile("mesh-gradient.png", "image/png", png), name)
                     }
                 }) { Text(stringResource(R.string.gradient_png)) }
-                OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, palette.shuffled())); haptics.click() }) { Text(stringResource(R.string.mesh_shuffle)) }
+                OutlinedButton(onClick = { keep(m.shuffled()); haptics.click() }) { Text(stringResource(R.string.mesh_shuffle)) }
                 OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, m.colours)); haptics.click() }) { Text(stringResource(R.string.mesh_straighten)) }
+                OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, palette)); haptics.click() }) { Text(stringResource(R.string.mesh_from_lab)) }
             }
         }
+    }
+    val which = choosing
+    if (which != null) ColourChooser(stringResource(R.string.mesh_point_colour), m.colours.getOrNull(which) ?: host.lab.base, "mesh-point-$which", { choosing = null }) { c ->
+        mesh?.let { keep(it.recoloured(which, c)) }
+    }
+    CollectedEffect("mesh-point-") { key, c ->
+        val i = key.removePrefix("mesh-point-").toIntOrNull() ?: return@CollectedEffect
+        mesh?.let { if (i < it.size) keep(it.recoloured(i, c)) }
     }
 }
 

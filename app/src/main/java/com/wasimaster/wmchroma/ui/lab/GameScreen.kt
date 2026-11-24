@@ -43,7 +43,14 @@ import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.mix.Mix
 import com.wasimaster.wmchroma.ui.LocalHost
-import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.GridView
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LinearScale
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Psychology
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tag
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
+import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Label
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
@@ -110,13 +117,76 @@ fun makeGuess(seed: Long, gap: Double): Guess {
     return Guess(answer, shuffled, shuffled.indexOf(answer))
 }
 
+/** The games, as the hub lists them. */
+enum class Game(val id: String, @androidx.annotation.StringRes val title: Int, @androidx.annotation.StringRes val summary: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    ORDER("order", R.string.game_mode_order, R.string.game_order_sum, Icons.Outlined.LinearScale),
+    ODD("odd", R.string.game_odd, R.string.game_odd_sum, Icons.Outlined.GridView),
+    RGB("rgb", R.string.game_rgb, R.string.game_rgb_sum, Icons.Outlined.Tune),
+    MEMORY("memory", R.string.game_memory, R.string.game_memory_sum, Icons.Outlined.Psychology),
+    NAME("name", R.string.game_name, R.string.game_name_sum, Icons.AutoMirrored.Outlined.Label),
+    HEX("hex", R.string.game_mode_guess, R.string.game_hex_sum, Icons.Outlined.Tag),
+}
+
+/** The games: a hub of cards, each opening its own game, with its best score kept. */
+@Composable
+fun GameScreen(onBack: () -> Unit) {
+    var id by rememberSaveable { mutableStateOf<String?>(null) }
+    val game = Game.entries.firstOrNull { it.id == id }
+    androidx.activity.compose.BackHandler(game != null) { id = null }
+    LabScaffold(stringResource(game?.title ?: R.string.tool_game), onBack = { if (game != null) id = null else onBack() }, guide = GAME_GUIDE) {
+        when (game) {
+            null -> Hub { id = it.id }
+            Game.ORDER -> Column(Modifier.fillMaxSize()) { HueOrderGame() }
+            Game.HEX -> Column(Modifier.fillMaxSize()) { var level by rememberSaveable { mutableIntStateOf(0) }; Levels(level) { level = it }; GuessGame(level) }
+            Game.ODD -> OddOneOutGame()
+            Game.RGB -> RgbGuessGame()
+            Game.MEMORY -> MemoryGame()
+            Game.NAME -> NameItGame()
+        }
+    }
+}
+
+@Composable
+private fun Hub(open: (Game) -> Unit) {
+    val lab = LocalHost.current.lab
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        androidx.compose.foundation.lazy.grid.GridCells.Adaptive(160.dp), Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(Game.entries.size) { i ->
+            val g = Game.entries[i]
+            val tint = lab.set.getOrNull(i % maxOf(1, lab.set.size)) ?: lab.base
+            androidx.compose.material3.Surface(onClick = { open(g) }, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(Modifier.padding(14.dp).fillMaxWidth()) {
+                    Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(tint.shown()), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(g.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(tint.shown()))
+                    }
+                    Text(stringResource(g.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(g.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                }
+            }
+        }
+    }
+}
+
+/** Easy, medium, hard. */
+@Composable
+fun Levels(level: Int, onLevel: (Int) -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((i, label) in listOf(R.string.game_easy, R.string.game_medium, R.string.game_hard).withIndex()) {
+            FilterChip(level == i, { onLevel(i) }, label = { Text(stringResource(label)) })
+        }
+    }
+}
+
 /**
  * Hue order: the ends are fixed, the colours between are shuffled. Tap two to swap them until
  * the row runs smoothly from one end to the other, then check. Harder levels mean more,
  * closer colours.
  */
 @Composable
-fun GameScreen(onBack: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.HueOrderGame() {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     var level by rememberSaveable { mutableIntStateOf(0) }
@@ -128,22 +198,10 @@ fun GameScreen(onBack: () -> Unit) {
     var picked by remember(round) { mutableStateOf<Int?>(null) }
     var result by remember(round) { mutableStateOf<Int?>(null) }
     var best by remember { mutableIntStateOf(0) }
-    var mode by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(level) {
         best = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { host.store.sessionGet("game_best_$level")?.toIntOrNull() ?: 0 }
     }
-    ToolScaffold(stringResource(R.string.tool_game), onBack) {
-        Column(Modifier.fillMaxSize().padding(bottom = 16.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(mode == 0, { mode = 0 }, label = { Text(stringResource(R.string.game_mode_order)) })
-                FilterChip(mode == 1, { mode = 1 }, label = { Text(stringResource(R.string.game_mode_guess)) })
-            }
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((i, label) in listOf(R.string.game_easy, R.string.game_medium, R.string.game_hard).withIndex()) {
-                    FilterChip(level == i, { level = i; seed = System.currentTimeMillis() }, label = { Text(stringResource(label)) })
-                }
-            }
-            if (mode == 1) { GuessGame(level); return@Column }
+    Levels(level) { level = it; seed = System.currentTimeMillis() }
             Text(stringResource(R.string.game_help), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(20.dp))) {
                 order.forEachIndexed { pos, idx ->
@@ -190,8 +248,6 @@ fun GameScreen(onBack: () -> Unit) {
                     OutlinedButton(onClick = { seed = System.currentTimeMillis(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
                 }
             }
-        }
-    }
 }
 
 /** Which of four hex values is the colour shown? Right answers build a streak; the best is kept per level. */

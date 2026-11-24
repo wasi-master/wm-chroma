@@ -60,7 +60,8 @@ class ScreenPickActivity : ComponentActivity() {
     private val eyedropper = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val c = if (r.resultCode == Activity.RESULT_OK) colourFrom(r.data) else null
         if (c != null) {
-            Wiring.session(this).commit(c)
+            // When a Lab tool asked for this colour it goes there (via the edit link below), not to Pick.
+            if (com.wasimaster.wmchroma.ui.lastHost?.collecting == null) Wiring.session(this).commit(c)
             Wiring.store(this).let { store -> Wiring.io.launch { runCatching { store.addHistory(c, Source.SCREEN, "", 0L, Wiring.prefs(this@ScreenPickActivity)[S.historyLimit]) } } }
             open(MainActivity.EXTRA_EDIT, Formats.Oklch.write(c))
         } else {

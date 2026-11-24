@@ -60,6 +60,22 @@ import com.wasimaster.wmchroma.ui.kit.Swatch
 import com.wasimaster.wmchroma.ui.kit.dragSource
 import com.wasimaster.wmchroma.ui.kit.dropTarget
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.common.MenuEntry
+import com.wasimaster.wmchroma.ui.common.NestedMenu
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Code
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ColorLens
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Delete
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.DragIndicator
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.DriveFileRenameOutline
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Inventory2
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Layers
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LightMode
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Opacity
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PushPin
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Sell
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Share
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Sort
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SortByAlpha
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.MoreVert
 import com.wasimaster.wmsuite.settings.ReorderableColumn
@@ -108,33 +124,38 @@ fun PaletteScreen(id: Long, open: (String) -> Unit, onBack: () -> Unit) {
         IconButton(onClick = { host.write { host.store.addSwatch(id, host.session.committed) }; haptics.click() }) { Icon(Icons.Outlined.Add, stringResource(R.string.palette_add_current)) }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; renaming = true })
-                DropdownMenuItem(text = { Text(stringResource(R.string.tags)) }, onClick = { menu = false; tagging = true })
-                DropdownMenuItem(text = { Text(stringResource(if (pal?.pinned == true) R.string.unpin else R.string.pin)) }, onClick = { menu = false; host.write { host.store.setPinned(id, pal?.pinned != true) } })
-                DropdownMenuItem(text = { Text(stringResource(R.string.reorder)) }, onClick = { menu = false; reordering = true })
-                for ((o, label) in listOf(Order.HUE to R.string.sort_hue, Order.LIGHTNESS to R.string.sort_lightness, Order.CHROMA to R.string.sort_chroma, Order.NAME to R.string.sort_name)) {
-                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                        menu = false
-                        val list = pal?.swatches ?: return@DropdownMenuItem
-                        val order = sorted(list, o).map { it.id }
-                        host.change(sorted) { host.store.reorderSwatches(id, order) }
-                    })
+            val sortWords = listOf(
+                Triple(Order.HUE, R.string.sort_hue, Icons.Outlined.ColorLens), Triple(Order.LIGHTNESS, R.string.sort_lightness, Icons.Outlined.LightMode),
+                Triple(Order.CHROMA, R.string.sort_chroma, Icons.Outlined.Opacity), Triple(Order.NAME, R.string.sort_name, Icons.Outlined.SortByAlpha),
+            ).map { (o, label, icon) ->
+                MenuEntry.Item(stringResource(label), icon) {
+                    val list = pal?.swatches ?: return@Item
+                    val order = sorted(list, o).map { it.id }
+                    host.change(sorted) { host.store.reorderSwatches(id, order) }
                 }
-                DropdownMenuItem(text = { Text(stringResource(R.string.load_tray)) }, onClick = {
-                    menu = false
+            }
+            NestedMenu(menu, { menu = false }, listOf(
+                MenuEntry.Item(stringResource(R.string.rename), Icons.Outlined.DriveFileRenameOutline) { renaming = true },
+                MenuEntry.Item(stringResource(R.string.tags), Icons.Outlined.Sell) { tagging = true },
+                MenuEntry.Item(stringResource(if (pal?.pinned == true) R.string.unpin else R.string.pin), Icons.Outlined.PushPin) { host.write { host.store.setPinned(id, pal?.pinned != true) } },
+                MenuEntry.Sub(stringResource(R.string.arrange), Icons.Outlined.Sort, children = listOf<MenuEntry>(
+                    MenuEntry.Item(stringResource(R.string.reorder), Icons.Outlined.DragIndicator) { reordering = true },
+                    MenuEntry.Divider,
+                ) + sortWords),
+                MenuEntry.Divider,
+                MenuEntry.Item(stringResource(R.string.load_tray), Icons.Outlined.Inventory2) {
                     host.write { host.store.addSwatches(host.store.trayId, pal?.swatches?.map { it.colour }.orEmpty()) }
                     host.say(loaded)
-                })
-                DropdownMenuItem(text = { Text(stringResource(R.string.export_code)) }, onClick = { menu = false; open("export?palette=$id") })
-                DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; open("share?palette=$id") })
-                DropdownMenuItem(text = { Text(stringResource(R.string.duplicate)) }, onClick = { menu = false; host.write { host.store.duplicatePalette(id) } })
-                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = {
-                    menu = false
+                },
+                MenuEntry.Item(stringResource(R.string.export_code), Icons.Outlined.Code) { open("export?palette=$id") },
+                MenuEntry.Item(stringResource(R.string.share), Icons.Outlined.Share) { open("share?palette=$id") },
+                MenuEntry.Item(stringResource(R.string.duplicate), Icons.Outlined.Layers) { host.write { host.store.duplicatePalette(id) } },
+                MenuEntry.Divider,
+                MenuEntry.Item(stringResource(R.string.delete), Icons.Outlined.Delete, danger = true) {
                     onBack()
                     host.change(deleted) { host.store.deletePalette(id) }
-                })
-            }
+                },
+            ))
         }
     }) {
         if (pal == null) return@ToolScaffold

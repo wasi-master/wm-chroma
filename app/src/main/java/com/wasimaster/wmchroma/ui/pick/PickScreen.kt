@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -237,18 +238,70 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
-                IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.entry_title), Modifier.size(20.dp)) }
+                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Edit, stringResource(R.string.entry_title), Modifier.size(20.dp)) }
+                IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
             }
             Text(name ?: Describe.plain(colour), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // One line that never wraps, so the header keeps its height whatever the tag says.
+            Row(
+                Modifier.height(30.dp).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 GamutTag(colour)
-                IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
+                if (p[S.pickContrast] == "compact") ContrastPills(colour)
             }
-
         }
     }
-    ContrastStrip(colour)
+    if (p[S.pickContrast] == "cards") ContrastStrip(colour)
+}
+
+/** The backgrounds the contrast readout measures against, as chosen in settings. */
+@Composable
+private fun contrastBackgrounds(): List<Colour> {
+    val p = LocalHost.current.prefs
+    val surface = MaterialTheme.colorScheme.surface
+    return when (p[S.contrastBg]) {
+        "white" -> listOf(Colour.White)
+        "black" -> listOf(Colour.Black)
+        "surface" -> listOf(Colour.fromArgb(surface.toArgb()))
+        else -> listOf(Colour.White, Colour.Black)
+    }
+}
+
+/**
+ * The contrast readout made small enough to sit beside the gamut tag: "Aa" in the colour on each
+ * background, the ratio (or Lc) beside it, struck through when it fails body text.
+ */
+@Composable
+private fun ContrastPills(c: Colour) {
+    val p = LocalHost.current.prefs
+    val cc = LocalChromaColors.current
+    val apcaOnly = p[S.contrastMethod] == "apca"
+    for (bg in contrastBackgrounds()) {
+        val wcag = Contrast.wcag(c, bg)
+        val apca = kotlin.math.abs(Contrast.apca(c, bg))
+        val pass = if (apcaOnly) apca >= 60 else wcag >= 4.5
+        val value = if (apcaOnly) "Lc ${apca.toInt()}" else "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(wcag * 10) / 10)
+        val ink = if (bg.oklch.c1 > 0.5) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFEEEEEE)
+        val said = stringResource(if (pass) R.string.contrast_pill_pass else R.string.contrast_pill_fail, com.wasimaster.wmchroma.engine.format.Formats.Hex.write(bg), value)
+        Row(
+            Modifier.clip(SquircleShape(8.dp)).background(bg.shown())
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(8.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp)
+                .clearAndSetSemantics { contentDescription = said },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Aa", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = c.shown())
+            Spacer(Modifier.width(5.dp))
+            Text(
+                value, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", textDecoration = if (pass) null else androidx.compose.ui.text.style.TextDecoration.LineThrough),
+                color = ink,
+            )
+            Spacer(Modifier.width(4.dp))
+            Canvas(Modifier.size(6.dp)) { drawCircle(if (pass) cc.pass else cc.fail) }
+        }
+    }
 }
 
 /**
@@ -307,13 +360,7 @@ private fun GamutTag(c: Colour) {
 @Composable
 private fun ContrastStrip(c: Colour) {
     val p = LocalHost.current.prefs
-    val surface = MaterialTheme.colorScheme.surface
-    val bgs = when (p[S.contrastBg]) {
-        "white" -> listOf(Colour.White)
-        "black" -> listOf(Colour.Black)
-        "surface" -> listOf(Colour.fromArgb(surface.toArgb()))
-        else -> listOf(Colour.White, Colour.Black)
-    }
+    val bgs = contrastBackgrounds()
     val method = p[S.contrastMethod]
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (bg in bgs) {

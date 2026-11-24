@@ -121,7 +121,7 @@ fun PhotoScreen(onBack: () -> Unit) {
     }) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            b != null -> ProbeBody(b, Source.PHOTO, autoFind = true)
+            b != null -> ProbeBody(b, Source.PHOTO, autoFind = true, onDelivered = onBack)
             else -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(stringResource(if (failed) R.string.photo_failed else R.string.photo_none), Modifier.padding(32.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { choose() }) { Text(stringResource(R.string.choose_photo)) }
@@ -135,12 +135,12 @@ fun PhotoScreen(onBack: () -> Unit) {
 fun SnapshotScreen(onBack: () -> Unit) {
     val b = remember { Snapshots.last }
     ToolScaffold(stringResource(R.string.capture_screen), onBack) {
-        if (b == null) EmptyNote(stringResource(R.string.snap_none)) else ProbeBody(b, Source.SCREEN, autoFind = false)
+        if (b == null) EmptyNote(stringResource(R.string.snap_none)) else ProbeBody(b, Source.SCREEN, autoFind = false, onDelivered = onBack)
     }
 }
 
 @Composable
-fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, extra: @Composable () -> Unit = {}) {
+fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: () -> Unit = {}, extra: @Composable () -> Unit = {}) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val context = LocalContext.current
@@ -160,8 +160,13 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, extra: @Composa
             Probe(state, Modifier.fillMaxSize())
             if (finding) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
-        Text(stringResource(R.string.probe_help), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        PinStrip(state)
+        val collect = host.collecting
+        Text(
+            if (collect != null) stringResource(R.string.collect_tap_pin, collect.label) else stringResource(R.string.probe_help),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
+            color = if (collect != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PinStrip(state, onUse = if (collect == null) null else { c -> haptics.confirm(); host.remember(c, source); if (host.deliver(c)) onDelivered() })
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.probe_count, count), Modifier.width(96.dp), style = MaterialTheme.typography.labelLarge)
             Slider(

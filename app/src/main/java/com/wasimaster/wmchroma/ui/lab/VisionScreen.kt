@@ -69,25 +69,26 @@ fun visionName(k: Kind): String = stringResource(
 fun VisionScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
-    val (swatches, _, picker) = rememberSource()
     var kind by rememberSaveable { mutableStateOf(Kind.DEUTAN.id) }
     var severity by rememberSaveable { mutableFloatStateOf(1f) }
     val k = Kind.of(kind)
-    val colours = swatches.map { it.colour }.ifEmpty { fallbackColours(host.session.committed) }
+    val colours = host.lab.set.toList()
     val clashes = remember(colours, k) { if (k == Kind.NONE) emptyList() else Vision.confusable(colours, k) }
     val cc = LocalChromaColors.current
-    ToolScaffold(stringResource(R.string.tool_vision), onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            picker()
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (v in Kind.entries) if (v != Kind.NONE) FilterChip(kind == v.id, { haptics.tick(); kind = v.id }, label = { Text(visionName(v)) })
+    LabScaffold(stringResource(R.string.tool_vision), onBack, guide = VISION_GUIDE, set = true) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+            // All four kinds at once, two by two, so none hides off the edge.
+            val kinds = Kind.entries.filter { it != Kind.NONE }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (row in kinds.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (v in row) FilterChip(kind == v.id, { haptics.tick(); kind = v.id }, label = { Text(visionName(v), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
+                }
             }
             ToolNote(stringResource(R.string.vision_note))
             if (k != Kind.ACHROMA) {
                 Text(stringResource(R.string.severity_n, (severity * 100).toInt()), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp), valueRange = 0.1f..1f)
             }
-            if (swatches.isEmpty()) ToolNote(stringResource(R.string.vision_using_editor))
             ToolHeading(R.string.vision_typical)
             Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() })
             ToolHeading(R.string.vision_as_seen)

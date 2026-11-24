@@ -22,6 +22,22 @@ class Mesh(val cols: Int, val rows: Int, val xs: DoubleArray, val ys: DoubleArra
 
     fun recoloured(i: Int, c: Colour): Mesh = Mesh(cols, rows, xs, ys, colours.toMutableList().also { it[i] = c })
 
+    /**
+     * The same points with their colours moved round so that no point keeps the colour it had,
+     * where the colours allow it (when one colour fills most points, as few keep it as can).
+     */
+    fun shuffled(random: kotlin.random.Random = kotlin.random.Random.Default): Mesh {
+        fun key(c: Colour) = com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c)
+        var best = colours; var bestSame = Int.MAX_VALUE
+        repeat(200) {
+            val next = colours.shuffled(random)
+            val same = next.indices.count { key(next[it]) == key(colours[it]) }
+            if (same < bestSame) { best = next; bestSame = same }
+            if (same == 0) return Mesh(cols, rows, xs, ys, next)
+        }
+        return Mesh(cols, rows, xs, ys, best)
+    }
+
     /** One line of text that [parse] reads back: the grid size, then each point's place and colour. */
     fun text(): String = "${cols}x$rows|" + (0 until size).joinToString("|") { "${num(xs[it])},${num(ys[it])},${Formats.Oklch.write(colours[it])}" }
 

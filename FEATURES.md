@@ -43,6 +43,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Library: palettes, tags, search, pin, sort, reorder, duplicate | built | |
 | History by day and source | built | Swipe right to add to the tray, left to remove |
 | Tray on every screen; drag swatches between tray, editor, palettes and tools | built | Long-press then move; drop targets in compare, mixer, gradient stops |
+| Tray: hold a colour for a menu (edit in Pick, details, copy, move left or right, remove); carry it along the tray to reorder it, or onto the Remove zone that covers the bottom bar while it is carried | built | Not tried on a phone. Reorders and removals can be undone |
 | Colour detail sheet: every format, names, reference matches, contrast, scale, harmonies, similar | built | Slides in; the shared-element flight from the swatch is deferred |
 | Folders | deferred | Tags cover grouping for now |
 | Full-text search table | deferred | Search uses SQL LIKE over names, notes and hex, fast enough at 10,000 swatches |
@@ -61,6 +62,12 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Pick: fine slider drag; moving the finger up or down away from the track slows the thumb to a half, a quarter and a tenth, with a tick at each step | built | Not tried on a phone |
 | Pick: lighter-and-darker and more-and-less-vivid strips around the colour, and a row of recent colours | verified | On the OPPO, the strips under the OKLCH sliders. Steps that clamp to the same colour show once |
 | Pick: opacity slider hidden unless turned on in settings or the colour is already see-through | built | |
+| Pick: contrast on white and black shrunk to two small pills beside the gamut tag (or the old cards, or off, in settings) | built | |
+| Shorter bars: tabs' top bars at 52dp, the bottom bar as Material's short bar at 64dp, the tray at 48dp; or a menu button and drawer instead of the bottom bar, in settings | built | Not tried on a phone |
+| Chip rows fade at an edge while there is more to scroll that way | built | |
+| Code in the Lab and export highlighted, each colour value shown on its own colour, in a box that scrolls instead of cutting off | built | |
+| Every menu item has an icon; long menus open their groups in place (the palette menu's Arrange, the Lab's Try in) | built | |
+| A bar at the bottom of every tab while the colour-vision preview covers the app, with Turn off | built | |
 | Pick: in wide colour, plane and slider tracks drawn as half-float images; diagnostics shows an 8-bit and a half-float ramp side by side | built | Meant for 10-bit and deeper panels such as the Redmi's. Not yet compared on it |
 | Capture tab | built | |
 | Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | A slider sets how many colours to find, 3 to 8, and finds them again on release |
@@ -69,14 +76,19 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | verified | Reading, name, steadiness ring, exposure hold (reports Held) and freeze with Find palette seen on the phone. White card and torch not tried |
 | Live loupe: a magnifier over any app that reads the screen as it moves, Keep and Close on it, fine movement after holding still | verified | On the Redmi, over the home screen: follows a drag at 120 Hz with 1.5% janky frames and no missed vsyncs; its reading matched the real pixel under the crosshair exactly; turns over near the top; Close removes the window and ends the screen share. Keep and fine movement not tried |
 | Screen picker: Android 17 eyedropper from the tile; MediaProjection snapshot below 17; wait-and-notify mode from inside the app | built | Needs the phone: consent flow and protected-content check |
-| Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | Harmonies seen on the phone |
-| Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
-| Lab: mixer (paint beside light) | built | |
-| Lab: mixer recipe, the amounts of the chosen paints that come closest to the editor's colour | verified | Every whole-part combination is tried, up to 10 parts each for four paints |
-| Lab: mesh gradient, 3 by 3 or 4 by 4 points to drag and recolour, PNG out | verified | Catmull-Rom through the points, colours in OKLab, drawn as a fine triangle mesh. Dragging on the Redmi at 120 Hz: 5.8% janky frames, one missed vsync. PNG export not yet tried |
-| Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON) | built | |
-| Lab: playground (two sample screens, failing text marked in place, light and dark) | built | |
-| Lab: games, hue order and guess the hex, three levels each, best score kept | verified | Wrong answers in guess the hex sit about 20, 10 or 5 ΔE 2000 from the right one |
+| Lab: its own colours, a base and a set of up to 12, apart from Pick's. The base sits as a chip in the Lab's bar and in every tool grown from one colour; the set sits under the bar of every tool that uses several | built | First filled from Pick's colour and the tray, or today's palette when the tray has fewer than two. Kept in the session table. Not tried on a phone |
+| Lab: one colour chooser everywhere, with a square and hue slider, saved colours (Pick, the Lab, the tray, history, palettes) and captures (wallpaper, recent captures, or the camera, a photo or the screen, which send their colour back to the tool) | built | Not tried on a phone, so the send-back from the camera, photo and screen picker is untested on a device |
+| Lab tab: the Lab's colours, today's palette, and the tools as cards in four groups | built | |
+| Lab: a guide for each tool (what it is for, how to read its picture, the steps), shown once on first open and again from the ? in its bar; a four-page tour of the app on first launch | built | Both can be turned off in settings under Help |
+| Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | Harmonies seen on the phone before this rework. A shake now buzzes; rule chips roll at once; Try opens the palette in the playground, theme, contrast, vision or mesh tools. Harmony and scale modes are tabs; the harmony wheel rings the base and is explained under it |
+| Lab: CSS gradients: linear, radial (shape and size keywords, centre) and conic (start angle, centre), repeating versions, stops with positions and midpoint hints, mixed in sRGB by default as browsers do, or in OKLab, OKLCH and six other CSS spaces with hue paths; preview drawn by CSS's own geometry; samples on a button, a card and text; CSS, Tailwind, Compose, SVG and PNG | built | Geometry, hints, repeating and the CSS text are unit-tested. Older saved gradients open as they were |
+| Lab: mixer, simplified: paints in whole parts with − and +, one large result as paint or as light, and Match, which finds the parts for a chosen colour | built | |
+| Lab: mixer recipe, the amounts of the chosen paints that come closest to a colour | verified | Every whole-part combination is tried, up to 10 parts each for four paints |
+| Lab: mesh gradient, 3 by 3 or 4 by 4 points to drag and recolour, PNG out; hold a point to pick any colour for it; Shuffle never leaves a colour on its own point | verified | Catmull-Rom through the points, colours in OKLab, drawn as a fine triangle mesh. Dragging on the Redmi at 120 Hz: 5.8% janky frames, one missed vsync. PNG export not yet tried |
+| Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON); seed and style chips show their colours | built | |
+| Lab: playground (two sample screens, failing text marked in place, light and dark), on the Lab's colours, with a list of which colour plays which part | built | |
+| Lab: games, hue order and guess the hex, three levels each, best score kept | verified |
+| Lab: four more games: odd one out, guess the RGB, from memory and name it | built | Not tried on a phone | Wrong answers in guess the hex sit about 20, 10 or 5 ΔE 2000 from the right one |
 | Import: ASE, ACO, GPL, Procreate, design tokens, CSS and text, share codes; as palettes or as a reference library | built | Readers fuzzed with truncated and corrupted files |
 | Export: CSS, CSS OKLCH, SCSS, Tailwind 3 and 4, Compose, Android XML, SwiftUI, Flutter, tokens, SVG, hex list; ASE, ACO, GPL, Procreate; PNG and PDF sheets | built | Colour values are picked out in the code preview. Wide-gamut colours keep their gamut where the target can say it |
 | Share: `wmchroma:` code and QR; QR scanner | built | Scanner needs the phone |

@@ -221,7 +221,7 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
 
 /** The pins' colours in a row under the picture: tap one for its detail. */
 @Composable
-fun PinStrip(state: ProbeState) {
+fun PinStrip(state: ProbeState, onUse: ((Colour) -> Unit)? = null) {
     val host = LocalHost.current
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         state.colours.forEachIndexed { i, c ->
@@ -229,7 +229,7 @@ fun PinStrip(state: ProbeState) {
             val hex = Formats.Hex.write(c)
             Column(
                 Modifier.clip(SquircleShape(14.dp)).background(fill)
-                    .combinedClickable(onClick = { host.openDetail(c) }, onLongClick = { state.pins.removeAt(i) })
+                    .combinedClickable(onClick = { if (onUse != null) onUse(c) else host.openDetail(c) }, onLongClick = { state.pins.removeAt(i) })
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .semantics { contentDescription = hex },
                 horizontalAlignment = Alignment.Start,

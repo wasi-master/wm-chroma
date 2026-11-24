@@ -21,8 +21,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import com.wasimaster.wmchroma.ui.common.LocalNavMenu
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Settings
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
+import kotlinx.coroutines.launch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -124,8 +140,9 @@ fun AppRoot() {
                         }
                         DetailSheet()
                         DragOverlay()
+                        com.wasimaster.wmchroma.ui.common.IntroTour()
                         // One place for every message and its Undo, above whichever screen is open.
-                        SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 88.dp))
+                        SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (p[S.navStyle] == "menu") 56.dp else 112.dp))
                     }
                 }
             }
@@ -166,6 +183,8 @@ private fun Shell() {
                 // one there would miss it whenever this ran first or Pick was not on screen yet.
                 is Pending.Edit -> {
                     val c = com.wasimaster.wmchroma.engine.parse.Parse.colour(pending.text)
+                    // A colour picked from the screen for a Lab tool goes back to that tool.
+                    if (c != null && host.deliver(c)) return@collect
                     if (c != null) host.session.commit(c)
                     else host.say(host.context.getString(com.wasimaster.wmchroma.R.string.no_colour_in, pending.text.take(40)))
                     nav.goTab(Tab.PICK.route)
@@ -175,26 +194,87 @@ private fun Shell() {
     }
     LaunchedEffect(route) { if (onTab && route != null) p[S.lastTab] = route }
     val start = remember { Tab.of(p[S.startTab])?.takeIf { it in tabs }?.route ?: tabs.first().route }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
-            Graph(nav, start)
+    val menuMode = p[S.navStyle] == "menu"
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val body: @Composable () -> Unit = {
+      Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                Graph(nav, start)
+            }
+            VisionBanner()
+            AnimatedVisibility(onTab && p[S.tray], enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
+                Tray()
+            }
+            AnimatedVisibility(onTab && !menuMode, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
+                val labels = p[S.barLabels]
+                // The short bar: 64dp against the standard bar's 80, the icon above a small label.
+                ShortNavigationBar {
+                    for (t in tabs) {
+                        val selected = route == t.route
+                        ShortNavigationBarItem(
+                            selected = selected,
+                            onClick = { if (!selected) nav.goTab(t.route) },
+                            icon = { Icon(t.icon(), contentDescription = if (labels == "never" || (labels == "selected" && !selected)) stringResource(t.label) else null) },
+                            label = if (labels == "never" || (labels == "selected" && !selected)) null else ({ Text(stringResource(t.label)) }),
+                        )
+                    }
+                }
+            }
+            // The menu takes no room, but the gesture bar still needs its inset.
+            if (menuMode && onTab) Spacer(Modifier.navigationBarsPadding())
         }
-        AnimatedVisibility(onTab && p[S.tray], enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
-            Tray()
-        }
-        AnimatedVisibility(onTab, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
-            val labels = p[S.barLabels]
-            NavigationBar {
-                for (t in tabs) {
-                    val selected = route == t.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { if (!selected) nav.goTab(t.route) },
-                        icon = { Icon(t.icon(), contentDescription = if (labels == "never") stringResource(t.label) else null) },
-                        label = if (labels == "never") null else ({ Text(stringResource(t.label)) }),
-                        alwaysShowLabel = labels == "always",
+        com.wasimaster.wmchroma.ui.tray.TrayRemoveZone(Modifier.align(Alignment.BottomCenter))
+      }
+    }
+    if (!menuMode) { body(); return }
+    CompositionLocalProvider(LocalNavMenu provides { scope.launch { drawer.open() } }) {
+        ModalNavigationDrawer(
+            drawerState = drawer,
+            gesturesEnabled = drawer.isOpen,
+            drawerContent = {
+                ModalDrawerSheet(Modifier.width(300.dp)) {
+                    Text(stringResource(com.wasimaster.wmchroma.R.string.app_name), Modifier.padding(horizontal = 28.dp, vertical = 20.dp), style = MaterialTheme.typography.titleLarge)
+                    for (t in tabs) NavigationDrawerItem(
+                        label = { Text(stringResource(t.label)) },
+                        icon = { Icon(t.icon(), null) },
+                        selected = route == t.route,
+                        onClick = { scope.launch { drawer.close() }; if (route != t.route) nav.goTab(t.route) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 12.dp))
+                    NavigationDrawerItem(
+                        label = { Text(stringResource(com.wasimaster.wmchroma.R.string.settings)) },
+                        icon = { Icon(Icons.Outlined.Settings, null) },
+                        selected = false,
+                        onClick = { scope.launch { drawer.close() }; nav.navigate("settings") },
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
+            },
+        ) { body() }
+    }
+}
+
+/**
+ * While the colour-vision preview covers the whole app, a line says so and turns it off, so the
+ * changed colours are never mistaken for the real ones.
+ */
+@Composable
+private fun VisionBanner() {
+    val host = LocalHost.current
+    val kind = Kind.of(host.prefs[S.vision])
+    AnimatedVisibility(kind != Kind.NONE) {
+        Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(
+                    stringResource(com.wasimaster.wmchroma.R.string.vision_banner, com.wasimaster.wmchroma.ui.lab.visionName(kind)),
+                    Modifier.weight(1f).padding(horizontal = 10.dp),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 2,
+                )
+                TextButton(onClick = { host.prefs[S.vision] = "none" }) { Text(stringResource(com.wasimaster.wmchroma.R.string.vision_banner_off)) }
             }
         }
     }
@@ -208,6 +288,7 @@ private fun Graph(nav: NavHostController, start: String) {
     val open: (String) -> Unit = { nav.navigate(it) }
     val back: () -> Unit = { nav.popBackStack() }
     ProvideSettingsKit(nav) {
+      CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalOpen provides open) {
         NavHost(
             nav, startDestination = start,
             // Between tabs, a cross-fade: they are places side by side, not deeper and shallower.
@@ -251,5 +332,6 @@ private fun Graph(nav: NavHostController, start: String) {
             composable("lab/vision") { com.wasimaster.wmchroma.ui.lab.VisionScreen(back) }
             composable("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
         }
+      }
     }
 }

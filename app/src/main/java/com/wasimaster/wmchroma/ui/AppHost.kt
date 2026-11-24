@@ -37,6 +37,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * the swatch it flew from, so it can fly back.
  */
 @Immutable
+/** A tool slot waiting for a captured colour: [key] names the slot, [label] says where it goes. */
+data class Collect(val key: String, val label: String)
+
 data class DetailTarget(val colour: Colour, val swatchId: Long? = null, val key: String? = null)
 
 /**
@@ -105,6 +108,26 @@ class AppHost(val context: Context, val prefs: PrefStore, val store: ChromaStore
 
     /** Adds [c] to the end of the tray, or at [index]. */
     fun addToTray(c: Colour, index: Int? = null) = write { store.addSwatch(store.trayId, c, at = index) }
+
+    /** The Lab's own colours: a base and a set, shared by every tool and kept between visits. */
+    val lab by lazy { com.wasimaster.wmchroma.ui.lab.LabColours(this) }
+
+    /**
+     * A tool waiting for a colour from the camera, a photo or the screen. The capture screen
+     * offers to send its colour back instead of to Pick; [deliver] hands it over.
+     */
+    var collecting by mutableStateOf<Collect?>(null)
+
+    /** The colour a capture screen sent back, and which tool slot asked for it, until taken. */
+    var collected by mutableStateOf<Pair<String, Colour>?>(null)
+
+    /** Sends [c] to the tool that asked for a colour; false when none is waiting. */
+    fun deliver(c: Colour): Boolean {
+        val k = collecting ?: return false
+        collected = k.key to c
+        collecting = null
+        return true
+    }
 
     /** Records a pick in history, as the person's settings allow. */
     fun remember(c: Colour, source: Source, ref: String = "") {

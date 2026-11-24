@@ -12,7 +12,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onSizeChanged
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.ui.kit.DragOrigin
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronLeft
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronRight
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentCopy
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Delete
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.DeleteSweep
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Info
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LibraryAdd
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.DropdownMenu
@@ -41,7 +55,6 @@ import com.wasimaster.wmchroma.data.Swatch
 import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.rememberQuery
-import com.wasimaster.wmchroma.ui.kit.DragOrigin
 import com.wasimaster.wmchroma.ui.kit.LocalDrag
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
@@ -53,9 +66,9 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.MoreVert
 
 /**
- * The colours being worked with, on every screen above the bar. A tap puts one in the editor;
- * a hold opens its detail; a hold and a move carries it to any tool. Anything dropped here is
- * copied in.
+ * The colours being worked with, on every screen above the bar. A tap puts one in the editor; a
+ * hold opens a menu to move or remove it; a hold and a move carries it to any tool, along the
+ * tray to put it somewhere else, or onto the Remove zone. Anything dropped here is copied in.
  */
 @Composable
 fun Tray() {
@@ -73,13 +86,20 @@ fun Tray() {
         if (lastSize >= 0 && swatches.size > lastSize) list.animateScrollToItem(swatches.size)
         lastSize = swatches.size
     }
-    val edit = stringResource(R.string.edit)
-    val remove = stringResource(R.string.tray_remove)
-    val removed = stringResource(R.string.tray_removed)
+    val moved = stringResource(R.string.tray_moved)
+    fun reorder(id: Long, to: Int) {
+        val ids = swatches.map { it.id }.toMutableList()
+        val from = ids.indexOf(id)
+        if (from < 0) return
+        ids.removeAt(from)
+        ids.add(to.coerceIn(0, ids.size), id)
+        if (ids == swatches.map { it.id }) return
+        host.change(moved) { host.store.reorderSwatches(host.store.trayId, ids) }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(48.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(2.dp, border)
             .dropTarget("tray", accept = { it.paletteId != host.store.trayId }) { o, _ ->
@@ -94,31 +114,123 @@ fun Tray() {
             Text(stringResource(R.string.tray_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         } else {
             LazyRow(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(swatches, key = { it.id }) { s ->
+                itemsIndexed(swatches, key = { _, s -> s.id }) { i, s ->
                     Box(Modifier.animateItem(fadeInSpec = motion.fadeIn(), placementSpec = motion.glide(), fadeOutSpec = motion.fadeOut())) {
-                        Swatch(
-                            s.colour,
-                            Modifier
-                                .size(38.dp)
-                                .semantics {
-                                    customActions = listOf(
-                                        CustomAccessibilityAction(edit) { host.session.commit(s.colour); true },
-                                        CustomAccessibilityAction(remove) { host.change(removed) { host.store.deleteSwatch(s.id) }; true },
-                                    )
-                                }
-                                .dragSource(
-                                    origin = { DragOrigin(s.colour, s.id, s.paletteId) },
-                                    onTap = { host.session.commit(s.colour); haptics.click() },
-                                    onHold = { host.openDetail(s.colour, s.id) },
-                                ),
-                            SquircleShape(10.dp),
-                            label = s.name.ifEmpty { Describe.plain(s.colour) },
-                        )
+                        TraySwatch(s, i, swatches.size, onMove = { to -> reorder(s.id, to) }, onDropHere = { o, before -> reorder(o.swatchId ?: return@TraySwatch, if (before) i else i + 1) })
                     }
                 }
             }
         }
         TrayMenu(swatches)
+    }
+}
+
+/**
+ * One colour in the tray. While another tray colour is carried over it, a bar shows on the side
+ * it will land.
+ */
+@Composable
+private fun TraySwatch(s: Swatch, index: Int, count: Int, onMove: (Int) -> Unit, onDropHere: (DragOrigin, Boolean) -> Unit) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val drag = LocalDrag.current
+    var menu by remember { mutableStateOf(false) }
+    val edit = stringResource(R.string.edit)
+    val remove = stringResource(R.string.tray_remove)
+    val removed = stringResource(R.string.tray_removed)
+    val left = stringResource(R.string.move_left)
+    val right = stringResource(R.string.move_right)
+    val target = "tray-${s.id}"
+    val over = drag.hovering == target
+    var width by remember { mutableStateOf(0f) }
+    val before = over && (drag.pointer.x - leftEdge(target, drag)) < width / 2
+    val bar = MaterialTheme.colorScheme.primary
+    Box {
+        Swatch(
+            s.colour,
+            Modifier
+                .size(34.dp)
+                .onSizeChanged { width = it.width.toFloat() }
+                .drawWithContent {
+                    drawContent()
+                    if (over) {
+                        val x = if (before) 0f else size.width - 3.dp.toPx()
+                        drawRect(bar, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                    }
+                }
+                .semantics {
+                    customActions = listOfNotNull(
+                        CustomAccessibilityAction(edit) { host.session.commit(s.colour); true },
+                        if (index > 0) CustomAccessibilityAction(left) { onMove(index - 1); true } else null,
+                        if (index < count - 1) CustomAccessibilityAction(right) { onMove(index + 1); true } else null,
+                        CustomAccessibilityAction(remove) { host.change(removed) { host.store.deleteSwatch(s.id) }; true },
+                    )
+                }
+                .dropTarget(target, accept = { it.paletteId == host.store.trayId && it.swatchId != s.id }) { o, at ->
+                    onDropHere(o, at.x < width / 2)
+                }
+                .dragSource(
+                    origin = { DragOrigin(s.colour, s.id, s.paletteId) },
+                    onTap = { host.session.commit(s.colour); haptics.click() },
+                    onHold = { menu = true },
+                ),
+            SquircleShape(10.dp),
+            label = s.name.ifEmpty { Describe.plain(s.colour) },
+        )
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.tray_use)) }, leadingIcon = { Icon(Icons.Outlined.Colorize, null) }, onClick = {
+                menu = false; host.session.commit(s.colour); haptics.click()
+            })
+            DropdownMenuItem(text = { Text(stringResource(R.string.detail_title)) }, leadingIcon = { Icon(Icons.Outlined.Info, null) }, onClick = {
+                menu = false; host.openDetail(s.colour, s.id)
+            })
+            DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = {
+                menu = false; host.copy(Formats.Hex.write(s.colour)); host.say(host.context.getString(R.string.copied))
+            })
+            if (index > 0) DropdownMenuItem(text = { Text(left) }, leadingIcon = { Icon(Icons.Outlined.ChevronLeft, null) }, onClick = { menu = false; onMove(index - 1) })
+            if (index < count - 1) DropdownMenuItem(text = { Text(right) }, leadingIcon = { Icon(Icons.Outlined.ChevronRight, null) }, onClick = { menu = false; onMove(index + 1) })
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text(remove) }, leadingIcon = { Icon(Icons.Outlined.Delete, null) }, onClick = {
+                menu = false; haptics.confirm(); host.change(removed) { host.store.deleteSwatch(s.id) }
+            })
+        }
+    }
+}
+
+/** The left edge, in the root, of the drop target [id], or 0 before it has been placed. */
+private fun leftEdge(id: String, drag: com.wasimaster.wmchroma.ui.kit.DragState): Float = drag.boundsOf(id)?.left ?: 0f
+
+/**
+ * While a tray colour is carried, a zone over the bottom bar takes it out of the tray. Place it
+ * last in the shell, over everything it covers.
+ */
+@Composable
+fun TrayRemoveZone(modifier: Modifier = Modifier) {
+    val host = LocalHost.current
+    val drag = LocalDrag.current
+    val motion = LocalMotion.current
+    val removed = stringResource(R.string.tray_removed)
+    val carrying = drag.dragging?.let { it.paletteId == host.store.trayId && it.swatchId != null } == true
+    androidx.compose.animation.AnimatedVisibility(
+        carrying, modifier,
+        enter = androidx.compose.animation.fadeIn(motion.fadeIn()) + androidx.compose.animation.slideInVertically(motion.glide()) { it },
+        exit = androidx.compose.animation.fadeOut(motion.fadeOut()) + androidx.compose.animation.slideOutVertically(motion.glide()) { it },
+    ) {
+        val over = drag.hovering == "tray-remove"
+        val bg by animateColorAsState(if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.errorContainer, motion.snap(), label = "remove")
+        val ink = if (over) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer
+        Row(
+            Modifier.fillMaxWidth().height(72.dp).background(bg).navigationBarsPadding()
+                .dropTarget("tray-remove", accept = { it.paletteId == host.store.trayId && it.swatchId != null }) { o, _ ->
+                    val id = o.swatchId ?: return@dropTarget
+                    host.change(removed) { host.store.deleteSwatch(id) }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(Icons.Outlined.Delete, null, tint = ink)
+            Text(stringResource(R.string.tray_drop_remove), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, color = ink)
+        }
     }
 }
 
@@ -132,12 +244,12 @@ private fun TrayMenu(swatches: List<Swatch>) {
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.tray_save)) }, enabled = swatches.isNotEmpty(), onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.tray_save)) }, leadingIcon = { Icon(Icons.Outlined.LibraryAdd, null) }, enabled = swatches.isNotEmpty(), onClick = {
                 open = false
                 host.write { host.store.createPalette(name, swatches.map { it.colour }, Kind.PALETTE, names = swatches.map { it.name }) }
                 host.say(saved)
             })
-            DropdownMenuItem(text = { Text(stringResource(R.string.tray_clear)) }, enabled = swatches.isNotEmpty(), onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.tray_clear)) }, leadingIcon = { Icon(Icons.Outlined.DeleteSweep, null) }, enabled = swatches.isNotEmpty(), onClick = {
                 open = false
                 host.change(cleared) { host.store.clearPalette(host.store.trayId) }
             })

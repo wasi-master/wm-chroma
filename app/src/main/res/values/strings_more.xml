@@ -45,7 +45,7 @@
     <string name="guess_streak">Streak %1$d · best %2$d</string>
     <string name="tool_mesh">Mesh gradient</string>
     <string name="tool_mesh_sum">A grid of colours you can bend by dragging its points</string>
-    <string name="mesh_help">Drag a point to bend the colours round it. Tap a point, then a colour, to change it.</string>
+    <string name="mesh_help">Drag a point to bend the colours round it. Tap a point, then a colour, to change it; hold a point to pick any colour.</string>
     <string name="mesh_shuffle">Shuffle colours</string>
     <string name="mesh_straighten">Straighten</string>
     <string name="playground_dark">Dark</string>

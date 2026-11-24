@@ -1,0 +1,236 @@
+package com.wasimaster.wmchroma.ui.lab
+
+import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ScreenPickActivity
+import com.wasimaster.wmchroma.data.HistoryItem
+import com.wasimaster.wmchroma.data.Palette
+import com.wasimaster.wmchroma.data.Source
+import com.wasimaster.wmchroma.data.Swatch
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.image.Plane
+import com.wasimaster.wmchroma.engine.names.Describe
+import com.wasimaster.wmchroma.engine.parse.Parse
+import com.wasimaster.wmchroma.ui.Collect
+import com.wasimaster.wmchroma.ui.LocalHost
+import com.wasimaster.wmchroma.ui.common.ChipRow
+import com.wasimaster.wmchroma.ui.common.LocalOpen
+import com.wasimaster.wmchroma.ui.common.rememberQuery
+import com.wasimaster.wmchroma.ui.common.wallpaperColours
+import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.Swatch
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.shown
+import com.wasimaster.wmchroma.ui.pickers.ChannelSlider
+import com.wasimaster.wmchroma.ui.pickers.PlaneView
+import com.wasimaster.wmchroma.ui.pickers.PlaneWords
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoLibrary
+
+/**
+ * A sheet for choosing one colour, anywhere in the Lab. Three ways in: pick it on a square,
+ * take one already kept (in Pick, the Lab, the tray, history or a palette), or capture one (the
+ * wallpaper, recent captures, or the camera, a photo or the screen, which send it back here).
+ * A tap shows a colour in the preview; Use hands it to the tool.
+ *
+ * [key] names the slot the colour is for, so a capture screen knows where to send its colour.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> Unit, onPick: (Colour) -> Unit) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var current by remember { mutableStateOf(initial) }
+    var hue by remember { mutableDoubleStateOf(initial.to(Space.HSV).c1.takeUnless { it.isNaN() } ?: 0.0) }
+    var text by remember(current) { mutableStateOf(Formats.Hex.write(current)) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val use = { haptics.confirm(); onPick(current); onDismiss() }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            Text(title, Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Swatch(current, Modifier.size(56.dp), SquircleShape(16.dp), label = Describe.plain(current))
+                OutlinedTextField(
+                    text,
+                    { t -> text = t; Parse.colour(t)?.let { current = it; it.to(Space.HSV).c1.takeUnless { h -> h.isNaN() }?.let { h -> hue = h } } },
+                    Modifier.weight(1f).padding(horizontal = 12.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                    label = { Text(stringResource(R.string.chooser_value)) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { use() }),
+                )
+                Button(onClick = use) { Text(stringResource(R.string.chooser_use)) }
+            }
+            SecondaryTabRow(tab) {
+                for ((i, label) in listOf(R.string.chooser_tab_pick, R.string.chooser_tab_saved, R.string.chooser_tab_capture).withIndex()) {
+                    Tab(tab == i, { tab = i; haptics.tick() }, text = { Text(stringResource(label)) })
+                }
+            }
+            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 420.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+                val choose: (Colour) -> Unit = { c ->
+                    current = c; haptics.click()
+                    c.to(Space.HSV).c1.takeUnless { it.isNaN() }?.let { hue = it }
+                }
+                when (tab) {
+                    0 -> PickPart(current, hue, onHue = { hue = it }, onChange = { current = it })
+                    1 -> SavedPart(current, choose)
+                    else -> CapturePart(current, choose, title, key, onLeave = onDismiss)
+                }
+            }
+        }
+    }
+}
+
+/** A square and a hue slider: enough to make any colour by hand. */
+@Composable
+private fun PickPart(current: Colour, hue: Double, onHue: (Double) -> Unit, onChange: (Colour) -> Unit) {
+    val hsv = current.to(Space.HSV).let { if (it.c1.isNaN()) it.with(0, hue) else it }
+    PlaneView(
+        plane = Plane.HSV, hue = Plane.HSV.fixedOf(hsv, hue), colour = hsv,
+        words = PlaneWords(
+            stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
+            stringResource(R.string.plane_more), stringResource(R.string.plane_less),
+        ),
+        describe = { "${Formats.Hex.write(it)}, ${Describe.plain(it)}" },
+        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().aspectRatio(1.6f),
+        onChange = onChange, onCommit = onChange,
+    )
+    ChannelSlider(
+        hsv, 0, "H", "${hsv.c1.toInt()}°",
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        trackColour = hsv.with(1, 1.0).with(2, 1.0),
+        onChange = { onHue(it.c1); onChange(it) }, onCommit = { onHue(it.c1); onChange(it) },
+    )
+}
+
+/** Colours already kept somewhere in the app, each group in its own row. */
+@Composable
+private fun SavedPart(current: Colour, choose: (Colour) -> Unit) {
+    val host = LocalHost.current
+    val tray by rememberQuery(emptyList<Swatch>()) { it.swatches(it.trayId) }
+    val recent by rememberQuery(emptyList<HistoryItem>()) { it.history(40) }
+    val palettes by rememberQuery(emptyList<Palette>()) { s -> s.palettes().take(12) }
+    ChoiceRow(stringResource(R.string.chooser_in_pick), listOf(host.session.committed), current, choose)
+    ChoiceRow(stringResource(R.string.chooser_lab), listOf(host.lab.base) + host.lab.set, current, choose)
+    ChoiceRow(stringResource(R.string.chooser_tray), tray.map { it.colour }, current, choose, empty = stringResource(R.string.chooser_tray_empty))
+    ChoiceRow(stringResource(R.string.chooser_recent), recent.map { it.colour }.distinctBy { Formats.Hex.write(it) }.take(16), current, choose)
+    for (p in palettes) ChoiceRow(p.name.ifBlank { "—" }, p.swatches.map { it.colour }, current, choose)
+}
+
+/**
+ * Colours from outside the app: the wallpaper and recent captures right here, or a new capture
+ * that sends its colour back to the tool when it is done.
+ */
+@Composable
+private fun CapturePart(current: Colour, choose: (Colour) -> Unit, title: String, key: String, onLeave: () -> Unit) {
+    val host = LocalHost.current
+    val context = LocalContext.current
+    val open = LocalOpen.current
+    val wall = remember { wallpaperColours(context) }
+    val captured by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(80).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN }.take(16) }
+    if (wall.isNotEmpty()) ChoiceRow(stringResource(R.string.chooser_wallpaper), wall, current, choose)
+    ChoiceRow(stringResource(R.string.chooser_captured), captured.map { it.colour }, current, choose, empty = stringResource(R.string.chooser_captured_none))
+    Text(stringResource(R.string.chooser_capture_new), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Text(stringResource(R.string.chooser_capture_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    fun go(route: String?) {
+        host.collecting = Collect(key, title)
+        onLeave()
+        if (route != null) open(route)
+        else context.startActivity(Intent(context, ScreenPickActivity::class.java).putExtra(ScreenPickActivity.EXTRA_DELAY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    ChipRow(Modifier.padding(vertical = 8.dp), padding = 20.dp) {
+        CaptureButton(Icons.Outlined.PhotoCamera, R.string.capture_camera) { go("capture/camera") }
+        CaptureButton(Icons.Outlined.PhotoLibrary, R.string.capture_photo) { go("capture/photo") }
+        if (Build.VERSION.SDK_INT >= 26) CaptureButton(Icons.Outlined.Colorize, R.string.capture_screen) { go(null) }
+    }
+}
+
+@Composable
+private fun CaptureButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Text(stringResource(label), Modifier.padding(start = 8.dp))
+    }
+}
+
+/** A labelled row of colours to choose from; the one in the preview is ringed. */
+@Composable
+fun ChoiceRow(label: String, colours: List<Colour>, current: Colour?, choose: (Colour) -> Unit, empty: String? = null) {
+    if (colours.isEmpty() && empty == null) return
+    Text(label, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    if (colours.isEmpty()) {
+        Text(empty.orEmpty(), Modifier.padding(horizontal = 20.dp).height(40.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val curHex = current?.let { Formats.Hex.write(it) }
+    val ring = MaterialTheme.colorScheme.onSurface
+    ChipRow(padding = 20.dp) {
+        for (c in colours) {
+            val hex = Formats.Hex.write(c)
+            val on = hex == curHex
+            Box(
+                Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(c.shown())
+                    .border(if (on) 3.dp else 1.dp, if (on) ring else Color.Black.copy(alpha = 0.12f), SquircleShape(12.dp))
+                    .clickable { choose(c) }
+                    .semantics { contentDescription = "${Describe.plain(c)}, $hex"; selected = on },
+            )
+        }
+    }
+}

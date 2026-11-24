@@ -13,7 +13,7 @@
     <string name="tool_compare">Compare</string>
     <string name="tool_compare_sum">Two colours side by side, how far apart, and in which way</string>
     <string name="tool_gradient">Gradients</string>
-    <string name="tool_gradient_sum">Linear, radial and sweep, mixed in the space you choose</string>
+    <string name="tool_gradient_sum">Linear, radial and conic CSS gradients, with the code</string>
     <string name="tool_mix">Mixer</string>
     <string name="tool_mix_sum">Mix like paint, or blend like light</string>
     <string name="tool_theme">Material theme</string>
@@ -21,7 +21,7 @@
     <string name="tool_playground">Playground</string>
     <string name="tool_playground_sum">Try a palette on sample app screens</string>
     <string name="tool_game">Colour games</string>
-    <string name="tool_game_sum">Put colours in order, or name a colour by its hex. How good is your eye?</string>
+    <string name="tool_game_sum">Six small games to train your eye for colour</string>
 
     <string name="daily_title">Today\'s palette</string>
     <string name="daily_sum">A new one every day, the same on every phone</string>
@@ -83,9 +83,9 @@
     <string name="vision_pair">%1$s and %2$s</string>
     <string name="vision_clash_help">Make these differ in lightness, or never use colour as the only signal between them.</string>
     <string name="vision_everywhere">Preview everywhere</string>
-    <string name="vision_everywhere_sum">Draw every colour in the app this way until you turn it off</string>
+    <string name="vision_everywhere_sum">Draws every colour in the app this way. A bar at the bottom says so while it is on, with a button to turn it off</string>
 
-    <string name="compare_note">Tap a side to type a colour.</string>
+    <string name="compare_note">Tap a side to choose its colour: pick one, take a saved one, or capture one.</string>
     <string name="compare_drop">Or drag a swatch from the tray onto a side.</string>
     <string name="compare_where">Where they differ</string>
     <string name="swap">Swap</string>

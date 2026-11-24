@@ -101,8 +101,8 @@ fun CameraScreen(onBack: () -> Unit, openPick: () -> Unit) {
     var frozen by remember { mutableStateOf<Bitmap?>(null) }
     ToolScaffold(stringResource(if (frozen != null) R.string.camera_frozen else R.string.capture_camera), onBack = { if (frozen != null) frozen = null else onBack() }) {
         when {
-            frozen != null -> ProbeBody(frozen!!, Source.CAMERA, autoFind = false)
-            granted -> Meter(onFrozen = { frozen = it }, openPick = openPick)
+            frozen != null -> ProbeBody(frozen!!, Source.CAMERA, autoFind = false, onDelivered = onBack)
+            granted -> Meter(onFrozen = { frozen = it }, openPick = openPick, onDelivered = onBack)
             else -> Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.camera_why), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
@@ -114,7 +114,7 @@ fun CameraScreen(onBack: () -> Unit, openPick: () -> Unit) {
 }
 
 @Composable
-private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit) {
+private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val context = LocalContext.current
@@ -200,14 +200,17 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit) {
             }) { Text(stringResource(R.string.camera_white)) }
             FilledTonalButton(onClick = { haptics.click(); meter.freeze() }) { Text(stringResource(R.string.camera_freeze)) }
             Spacer(Modifier.weight(1f))
+            val collect = host.collecting
             Button(enabled = colour != null, onClick = {
                 val c = colour ?: return@Button
                 haptics.confirm()
                 host.remember(c, Source.CAMERA)
+                // Asked for by a Lab tool: the colour goes back there, not to Pick and the tray.
+                if (host.deliver(c)) { onDelivered(); return@Button }
                 host.addToTray(c)
                 host.session.commit(c)
                 openPick()
-            }) { Text(stringResource(R.string.camera_use)) }
+            }) { Text(if (collect != null) stringResource(R.string.collect_use_for, collect.label) else stringResource(R.string.camera_use)) }
         }
     }
 }

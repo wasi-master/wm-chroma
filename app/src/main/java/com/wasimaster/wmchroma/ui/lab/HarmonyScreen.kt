@@ -38,6 +38,28 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import com.wasimaster.wmchroma.ui.common.LocalOpen
+import com.wasimaster.wmchroma.ui.common.MenuEntry
+import com.wasimaster.wmchroma.ui.common.NestedMenu
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Adjust
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Contrast
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentCopy
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Inventory2
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LibraryAdd
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.MoreVert
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Palette
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Preview
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Science
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Smartphone
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.Colour
@@ -73,30 +95,53 @@ fun ruleName(r: Rule): String = stringResource(
 )
 
 /**
- * The editor's colour and the colours a rule puts beside it, on an OKLCH wheel where equal
- * angles look equally far apart. Each result can go to the editor, the tray or a palette.
+ * The Lab's base colour and the colours a rule puts beside it, on an OKLCH wheel where equal
+ * angles look equally far apart. Each result can become the base, go to Pick, the tray or a
+ * palette, or be tried in the playground and the theme builder with the rest.
  */
 @Composable
 fun HarmonyScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
-    val base = host.session.committed
+    val open = LocalOpen.current
+    val base = host.lab.base
     var rule by rememberSaveable { mutableStateOf(Rule.TRIADIC.id) }
     var saving by remember { mutableStateOf(false) }
     val colours = remember(base, rule) { Harmony.of(base, Rule.of(rule)) }
     val added = stringResource(R.string.added_to_tray)
-    ToolScaffold(stringResource(R.string.tool_harmony), onBack) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (r in Rule.entries) FilterChip(rule == r.id, { haptics.tick(); rule = r.id }, label = { Text(ruleName(r)) })
+    fun tryIn(route: String) { host.lab.replaceAll(colours); open(route) }
+    val menu = listOf(
+        MenuEntry.Sub(stringResource(R.string.try_in), Icons.Outlined.Preview, children = listOf(
+            MenuEntry.Item(stringResource(R.string.tool_playground), Icons.Outlined.Smartphone) { tryIn("lab/playground") },
+            MenuEntry.Item(stringResource(R.string.tool_theme), Icons.Outlined.Palette) { open("lab/theme") },
+            MenuEntry.Item(stringResource(R.string.tool_contrast), Icons.Outlined.Contrast) { tryIn("lab/contrast") },
+            MenuEntry.Item(stringResource(R.string.tool_vision), Icons.Outlined.Visibility) { tryIn("lab/vision") },
+        )),
+        MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(colours); host.say(host.context.getString(R.string.lab_set_loaded)) },
+        MenuEntry.Divider,
+        MenuEntry.Item(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2) { haptics.confirm(); host.write { host.store.addSwatches(host.store.trayId, colours) }; host.say(added) },
+        MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
+    )
+    val rules = Rule.entries
+    LabScaffold(stringResource(R.string.tool_harmony), onBack, guide = HARMONY_GUIDE, base = true, menu = menu) {
+        Column(Modifier.fillMaxSize()) {
+            SecondaryScrollableTabRow(rules.indexOfFirst { it.id == rule }.coerceAtLeast(0), edgePadding = 12.dp) {
+                for (r in rules) Tab(rule == r.id, { haptics.tick(); rule = r.id }, text = { Text(ruleName(r)) })
             }
-            Wheel(colours, Modifier.padding(24.dp).fillMaxWidth().aspectRatio(1f))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                colours.forEachIndexed { i, c -> HarmonyRow(c, isBase = i == 0 && Rule.of(rule) != Rule.MONOCHROMATIC) }
-            }
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { haptics.confirm(); host.write { host.store.addSwatches(host.store.trayId, colours) }; host.say(added) }) { Text(stringResource(R.string.add_all_to_tray)) }
-                OutlinedButton(onClick = { saving = true }) { Text(stringResource(R.string.save_as_palette)) }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                Wheel(colours, baseIndex = if (Rule.of(rule) != Rule.MONOCHROMATIC) 0 else -1, Modifier.padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f))
+                ToolNote(stringResource(R.string.harmony_reading))
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    colours.forEachIndexed { i, c -> HarmonyRow(c, isBase = i == 0 && Rule.of(rule) != Rule.MONOCHROMATIC) }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = { tryIn("lab/playground") }) {
+                        Icon(Icons.Outlined.Smartphone, null, Modifier.size(18.dp)); Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
+                    }
+                    OutlinedButton(onClick = { open("lab/theme") }) {
+                        Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp)); Text(stringResource(R.string.tool_theme), Modifier.padding(start = 6.dp))
+                    }
+                }
             }
         }
     }
@@ -107,28 +152,37 @@ fun HarmonyScreen(onBack: () -> Unit) {
 private fun HarmonyRow(c: Colour, isBase: Boolean) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
+    var menu by remember { mutableStateOf(false) }
     val fill by animateColorAsState(c.shown(), LocalMotion.current.glide(), label = "harmony")
     val ink = contentOn(fill)
     val hex = Formats.Hex.write(c)
+    val inPick = stringResource(R.string.sent_to_pick)
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(SquircleShape(14.dp)).background(fill)
-            .clickable { haptics.click(); host.openDetail(c) }.padding(horizontal = 16.dp)
+            .clickable { haptics.click(); host.openDetail(c) }.padding(start = 16.dp)
             .semantics { contentDescription = hex },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(hex, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
-        if (isBase) Text(stringResource(R.string.base), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
-        Text(
-            stringResource(R.string.edit),
-            Modifier.padding(start = 12.dp).clip(SquircleShape(8.dp)).clickable { haptics.click(); host.session.commit(c); host.remember(c, Source.TOOL) }.padding(8.dp),
-            style = MaterialTheme.typography.labelLarge, color = ink,
-        )
+        if (isBase) Text(stringResource(R.string.base), Modifier.padding(end = 4.dp), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more), tint = ink) }
+            NestedMenu(menu, { menu = false }, listOfNotNull(
+                if (!isBase) MenuEntry.Item(stringResource(R.string.lab_set_make_base), Icons.Outlined.Adjust) { host.lab.changeBase(c) } else null,
+                MenuEntry.Item(stringResource(R.string.tray_use), Icons.Outlined.Colorize) { host.session.commit(c); host.remember(c, Source.TOOL); host.say(inPick) },
+                MenuEntry.Item(stringResource(R.string.add_to_tray_short), Icons.Outlined.Inventory2) { host.addToTray(c) },
+                MenuEntry.Item(stringResource(R.string.copy), Icons.Outlined.ContentCopy) { host.copy(hex) },
+            ))
+        }
     }
 }
 
-/** A hue ring with a dot per colour and spokes from the centre, so the rule's shape shows. */
+/**
+ * A hue ring with a dot per colour and spokes from the centre, so the rule's shape shows. Hue
+ * is the angle, chroma the distance from the grey centre; the base colour's dot is ringed.
+ */
 @Composable
-private fun Wheel(colours: List<Colour>, modifier: Modifier) {
+private fun Wheel(colours: List<Colour>, baseIndex: Int, modifier: Modifier) {
     val ring = remember {
         (0..36).map { Colour(Space.OKLCH, 0.72, 0.13, it * 10.0).toCompose() }
     }
@@ -137,6 +191,7 @@ private fun Wheel(colours: List<Colour>, modifier: Modifier) {
     val chromas = colours.map { it.oklch.c2 }
     val outline = MaterialTheme.colorScheme.outline
     val surface = MaterialTheme.colorScheme.surface
+    val ink = MaterialTheme.colorScheme.onSurface
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
             val r = size.minDimension / 2
@@ -148,6 +203,7 @@ private fun Wheel(colours: List<Colour>, modifier: Modifier) {
                 val reach = (r - ringW * 1.6f) * (0.35f + (chromas[i] / 0.37).toFloat().coerceIn(0f, 1f) * 0.65f)
                 val p = Offset(center.x + (cos(a) * reach).toFloat(), center.y + (sin(a) * reach).toFloat())
                 drawLine(outline, center, p, strokeWidth = 2.dp.toPx())
+                if (i == baseIndex) drawCircle(ink, 19.dp.toPx(), p, style = Stroke(2.dp.toPx()))
                 drawCircle(surface, 15.dp.toPx(), p)
                 drawCircle(dots[i], 12.dp.toPx(), p)
             }

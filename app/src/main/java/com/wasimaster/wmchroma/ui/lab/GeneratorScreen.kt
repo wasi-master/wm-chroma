@@ -57,7 +57,20 @@ import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.SaveToPaletteDialog
-import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.common.ChipRow
+import com.wasimaster.wmchroma.ui.common.LocalOpen
+import com.wasimaster.wmchroma.ui.common.MenuEntry
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.style.TextAlign
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.BlurOn
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Contrast
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Inventory2
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Palette
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Preview
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Science
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Smartphone
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
 import com.wasimaster.wmchroma.ui.common.formatOptions
 import com.wasimaster.wmchroma.ui.common.rememberNames
 import com.wasimaster.wmchroma.ui.kit.DragOrigin
@@ -78,13 +91,14 @@ import kotlin.math.sqrt
 
 /**
  * Palettes at the press of a button, or a shake: unlocked colours change, locked ones stay.
- * Every roll is a step Undo can walk back.
+ * Every roll is a step Undo can walk back, so choosing a rule rolls at once.
  */
 @Composable
 fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
     val host = LocalHost.current
     val p = host.prefs
     val haptics = rememberHaptics()
+    val open = LocalOpen.current
     val seed0 = remember { if (daily) LocalDate.now().toEpochDay() * 7919 + 17 else System.nanoTime() }
     val gen = remember { Generator(seed0 + 1) }
     var rule by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,20 +122,39 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
         canUndo = true; canRedo = false
     }
 
-    fun roll() {
+    fun roll(r: String? = rule) {
         val base = slots.toList().let { if (it.size < count) it + List(count - it.size) { Slot(Colour.White) } else it.take(count) }
-        set(gen.next(base, rule?.let { Rule.of(it) }, variety.toDouble()))
-        haptics.click()
+        set(gen.next(base, r?.let { Rule.of(it) }, variety.toDouble()))
     }
 
     val shakeOn = p[S.shake]
-    val latestRoll by rememberUpdatedState(::roll)
+    val latestRoll by rememberUpdatedState({ roll(); haptics.shake() })
     ShakeListener(shakeOn) { latestRoll() }
 
-    ToolScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, actions = {
+    /** Puts these colours in the Lab's set and opens [route] on them. */
+    fun tryIn(route: String) {
+        host.lab.replaceAll(slots.map { it.colour })
+        if (route == "lab/theme") host.lab.changeBase(slots.first().colour)
+        open(route)
+    }
+    val added = stringResource(R.string.added_to_tray)
+    val menu = listOf(
+        MenuEntry.Sub(stringResource(R.string.try_in), Icons.Outlined.Preview, children = listOf(
+            MenuEntry.Item(stringResource(R.string.tool_playground), Icons.Outlined.Smartphone) { tryIn("lab/playground") },
+            MenuEntry.Item(stringResource(R.string.tool_theme), Icons.Outlined.Palette) { tryIn("lab/theme") },
+            MenuEntry.Item(stringResource(R.string.tool_contrast), Icons.Outlined.Contrast) { tryIn("lab/contrast") },
+            MenuEntry.Item(stringResource(R.string.tool_vision), Icons.Outlined.Visibility) { tryIn("lab/vision") },
+            MenuEntry.Item(stringResource(R.string.tool_mesh), Icons.Outlined.BlurOn) { tryIn("lab/mesh") },
+        )),
+        MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(slots.map { it.colour }); host.say(host.context.getString(R.string.lab_set_loaded)) },
+        MenuEntry.Divider,
+        MenuEntry.Item(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2) { host.write { host.store.addSwatches(host.store.trayId, slots.map { it.colour }) }; host.say(added) },
+        MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
+    )
+
+    LabScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, guide = GENERATOR_GUIDE, menu = menu, actions = {
         IconButton(onClick = { past.removeLastOrNull()?.let { future.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
         IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
-        IconButton(onClick = { saving = true }) { Icon(Icons.Outlined.LibraryAdd, stringResource(R.string.save_to_palette)) }
     }) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxWidth()) {
@@ -132,19 +165,32 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                     )
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(rule == null, { rule = null }, label = { Text(stringResource(R.string.rule_any)) })
-                for ((r, label) in RULE_LABELS) FilterChip(rule == r.id, { rule = r.id }, label = { Text(stringResource(label)) })
+            // A rule chip rolls straight away: every roll can be undone, so there is nothing to lose.
+            ChipRow(Modifier.padding(top = 8.dp, bottom = 4.dp), padding = 12.dp) {
+                FilterChip(rule == null, { rule = null; roll(null); haptics.click() }, label = { Text(stringResource(R.string.rule_any)) })
+                for ((r, label) in RULE_LABELS) FilterChip(rule == r.id, { rule = r.id; roll(r.id); haptics.click() }, label = { Text(stringResource(label)) })
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.gen_colours), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { if (count > 2) { count--; set(slots.take(count)); haptics.tick() } }, enabled = count > 2) { Icon(Icons.Outlined.Remove, stringResource(R.string.fewer)) }
+                Text("$count", Modifier.width(28.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                IconButton(onClick = { if (count < 8) { count++; set(gen.next(slots.toList() + Slot(Colour.White), rule?.let { Rule.of(it) }, variety.toDouble()).let { n -> slots.toList() + n.last() }); haptics.tick() } }, enabled = count < 8) { Icon(Icons.Outlined.Add, stringResource(R.string.more_colours)) }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.variety), style = MaterialTheme.typography.labelLarge)
-                Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 12.dp))
-                IconButton(onClick = { if (count > 2) { count--; set(slots.take(count)) } }) { Icon(Icons.Outlined.Remove, stringResource(R.string.fewer)) }
-                Text("$count", style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { if (count < 8) { count++; set(gen.next(slots.toList() + Slot(Colour.White), rule?.let { Rule.of(it) }, variety.toDouble()).let { n -> slots.toList() + n.last() }) } }) { Icon(Icons.Outlined.Add, stringResource(R.string.more_colours)) }
+                Text(stringResource(R.string.gen_calm), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 8.dp))
+                Text(stringResource(R.string.gen_wild), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = { roll() }, Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { roll(); haptics.click() }, Modifier.weight(1f)) {
+                    Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
+                }
+                FilledTonalButton(onClick = { tryIn("lab/playground") }) {
+                    Icon(Icons.Outlined.Smartphone, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
+                }
             }
         }
     }

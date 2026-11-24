@@ -77,17 +77,6 @@ fun rememberPaletteFile(id: Long): PaletteFile? {
     }
 }
 
-private val COMMENT = Regex("""(?<!:)//[^\n]*|/\*[\s\S]*?\*/|<!--[\s\S]*?-->|#[^\n0-9a-fA-F][^\n]*""")
-private val LITERAL = Regex("""#[0-9a-fA-F]{3,8}\b|0x[0-9a-fA-F]{8}\b|\b(?:oklch|oklab|rgb|rgba|hsl|hsla|lab|lch|color)\([^)]*\)""")
-
-/** Code with its colour values in the accent and comments quieter, so the values are easy to find. */
-private fun highlight(code: String, ink: androidx.compose.ui.graphics.Color, quiet: androidx.compose.ui.graphics.Color) =
-    androidx.compose.ui.text.buildAnnotatedString {
-        append(code)
-        for (m in COMMENT.findAll(code)) addStyle(androidx.compose.ui.text.SpanStyle(color = quiet), m.range.first, m.range.last + 1)
-        for (m in LITERAL.findAll(code)) addStyle(androidx.compose.ui.text.SpanStyle(color = ink, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), m.range.first, m.range.last + 1)
-    }
-
 private sealed interface Target {
     data class Code(val f: CodeFormat) : Target
     data class File(val f: FileFormat) : Target
@@ -143,10 +132,9 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 if (code != null) {
                     SelectionContainer {
-                        val ink = MaterialTheme.colorScheme.primary
-                        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                        val colours = com.wasimaster.wmchroma.ui.common.codeColours()
                         Text(
-                            remember(code, ink, quiet) { highlight(code, ink, quiet) },
+                            remember(code, colours) { com.wasimaster.wmchroma.ui.common.highlight(code, colours) },
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(16.dp),
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )

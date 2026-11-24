@@ -76,13 +76,13 @@ fun readingText(r: Difference.Reading): String = stringResource(
 fun CompareScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
-    val tray by rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
-    val start = host.session.committed
-    var aText by rememberSaveable { mutableStateOf(Formats.Oklch.write(start)) }
+    val lab = host.lab
+    val start = lab.base
+    var aText by rememberSaveable { mutableStateOf("") }
     var bText by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Int?>(null) }
     val a = Parse.colour(aText) ?: start
-    val b = Parse.colour(bText) ?: tray.firstOrNull { Formats.Hex.write(it.colour) != Formats.Hex.write(a) }?.colour ?: Harmony.of(a, Rule.ANALOGOUS)[2]
+    val b = Parse.colour(bText) ?: lab.set.firstOrNull { Formats.Hex.write(it) != Formats.Hex.write(a) } ?: Harmony.of(a, Rule.ANALOGOUS)[2]
     val d76 = Difference.de76(a, b)
     val d00 = Difference.de2000(a, b)
     val dOk = Difference.deOk(a, b)
@@ -93,7 +93,7 @@ fun CompareScreen(onBack: () -> Unit) {
         val raw = lb.hueOr(0.0) - la.hueOr(0.0)
         ((raw + 540) % 360) - 180
     }
-    ToolScaffold(stringResource(R.string.tool_compare), onBack) {
+    LabScaffold(stringResource(R.string.tool_compare), onBack, guide = COMPARE_GUIDE) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             ToolNote(stringResource(R.string.compare_note))
             Box(Modifier.padding(16.dp).fillMaxWidth().height(220.dp)) {
@@ -122,11 +122,11 @@ fun CompareScreen(onBack: () -> Unit) {
         }
     }
     editing?.let { which ->
-        ColourEntryDialog(Formats.Hex.write(if (which == 0) a else b), onDismiss = { editing = null }) { c ->
+        ColourChooser(stringResource(if (which == 0) R.string.compare_first else R.string.compare_second), if (which == 0) a else b, "compare-$which", { editing = null }) { c ->
             if (which == 0) aText = Formats.Oklch.write(c) else bText = Formats.Oklch.write(c)
-            editing = null
         }
     }
+    CollectedEffect("compare-") { key, c -> if (key.endsWith("0")) aText = Formats.Oklch.write(c) else bText = Formats.Oklch.write(c) }
 }
 
 @Composable

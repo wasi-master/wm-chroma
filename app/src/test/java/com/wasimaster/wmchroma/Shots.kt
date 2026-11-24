@@ -31,6 +31,8 @@ class Shots {
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         // Wiring is a singleton, so settings outlive a test; start each still from the default picker.
         picker("hsv")
+        // No first-run tour or tool guides over the stills, except where a still is of them.
+        Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.guides] = false
         before()
         rule.setContent { content() }
         rule.waitForIdle()
@@ -154,6 +156,34 @@ class Shots {
     @Test fun game() = shot("lab-game", before = { go("lab/game") }) { AppRoot() }
 
     @Test fun mesh() = shot("lab-mesh", before = { go("lab/mesh") }) { AppRoot() }
+
+    private fun guidesOn() { Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.guides] = true }
+
+    @Test fun intro() = shot("intro", before = { guidesOn() }) { AppRoot() }
+
+    @Test fun harmonyGuide() = shot("lab-harmony-guide", before = { guidesOn(); Wiring.store(RuntimeEnvironment.getApplication()).sessionPut("intro_seen", "1"); go("lab/harmony") }) { AppRoot() }
+
+    /** The colour chooser, opened from the base colour chip of a Lab tool. */
+    @Test fun chooser() {
+        Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.guides] = false
+        go("lab/scale")
+        rule.setContent { AppRoot() }
+        rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Base colour", substring = true)).performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/lab-chooser.png")
+    }
+
+    /** The games hub, then the odd-one-out game. */
+    @Test fun gameOdd() {
+        Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.guides] = false
+        go("lab/game")
+        rule.setContent { AppRoot() }
+        rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasText("Odd one out")).performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/lab-game-odd.png")
+    }
 
     /** The live loupe's overlay, drawn on its own over a soft gradient, upright and turned over. */
     @Test fun loupe() {

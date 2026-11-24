@@ -2,6 +2,15 @@ package com.wasimaster.wmchroma.ui.lab
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import com.wasimaster.wmchroma.ui.kit.shown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,44 +67,90 @@ import java.time.LocalDate
 
 private data class Tool(val route: String, @StringRes val title: Int, @StringRes val summary: Int, val icon: ImageVector)
 
-private val TOOLS = listOf(
-    Tool("lab/generate", R.string.tool_generate, R.string.tool_generate_sum, Icons.Outlined.Shuffle),
-    Tool("lab/harmony", R.string.tool_harmony, R.string.tool_harmony_sum, Icons.Outlined.Interests),
-    Tool("lab/scale", R.string.tool_scale, R.string.tool_scale_sum, Icons.Outlined.LinearScale),
-    Tool("lab/contrast", R.string.tool_contrast, R.string.tool_contrast_sum, Icons.Outlined.Contrast),
-    Tool("lab/vision", R.string.tool_vision, R.string.tool_vision_sum, Icons.Outlined.Visibility),
-    Tool("lab/compare", R.string.tool_compare, R.string.tool_compare_sum, Icons.Outlined.Difference),
-    Tool("lab/gradient", R.string.tool_gradient, R.string.tool_gradient_sum, Icons.Outlined.Gradient),
-    Tool("lab/mesh", R.string.tool_mesh, R.string.tool_mesh_sum, Icons.Outlined.BlurOn),
-    Tool("lab/mix", R.string.tool_mix, R.string.tool_mix_sum, Icons.Outlined.Brush),
-    Tool("lab/theme", R.string.tool_theme, R.string.tool_theme_sum, Icons.Outlined.PaletteIcon),
-    Tool("lab/playground", R.string.tool_playground, R.string.tool_playground_sum, Icons.Outlined.Smartphone),
-    Tool("lab/game", R.string.tool_game, R.string.tool_game_sum, Icons.Outlined.SportsEsports),
+/** The tools in four groups, by what they are for. */
+private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
+    R.string.lab_group_make to listOf(
+        Tool("lab/generate", R.string.tool_generate, R.string.tool_generate_sum, Icons.Outlined.Shuffle),
+        Tool("lab/harmony", R.string.tool_harmony, R.string.tool_harmony_sum, Icons.Outlined.Interests),
+        Tool("lab/scale", R.string.tool_scale, R.string.tool_scale_sum, Icons.Outlined.LinearScale),
+        Tool("lab/theme", R.string.tool_theme, R.string.tool_theme_sum, Icons.Outlined.PaletteIcon),
+    ),
+    R.string.lab_group_check to listOf(
+        Tool("lab/contrast", R.string.tool_contrast, R.string.tool_contrast_sum, Icons.Outlined.Contrast),
+        Tool("lab/vision", R.string.tool_vision, R.string.tool_vision_sum, Icons.Outlined.Visibility),
+        Tool("lab/compare", R.string.tool_compare, R.string.tool_compare_sum, Icons.Outlined.Difference),
+    ),
+    R.string.lab_group_blend to listOf(
+        Tool("lab/gradient", R.string.tool_gradient, R.string.tool_gradient_sum, Icons.Outlined.Gradient),
+        Tool("lab/mesh", R.string.tool_mesh, R.string.tool_mesh_sum, Icons.Outlined.BlurOn),
+        Tool("lab/mix", R.string.tool_mix, R.string.tool_mix_sum, Icons.Outlined.Brush),
+    ),
+    R.string.lab_group_try to listOf(
+        Tool("lab/playground", R.string.tool_playground, R.string.tool_playground_sum, Icons.Outlined.Smartphone),
+        Tool("lab/game", R.string.tool_game, R.string.tool_game_sum, Icons.Outlined.SportsEsports),
+    ),
 )
 
-/** The tools, one row each, with today's palette at the top. */
+/**
+ * The Lab: the colours its tools work on at the top (its own, apart from Pick's), today's
+ * palette, then the tools as cards in four groups.
+ */
 @Composable
 fun LabScreen(open: (String) -> Unit) {
+    val host = LocalHost.current
     val today = LocalDate.now().toEpochDay()
-    TabScaffold(stringResource(R.string.tab_lab), open) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item {
-                val daily = Generator.daily(today)
-                Column(Modifier.fillMaxWidth().clickable { open("lab/generate?daily=true") }.padding(16.dp)) {
-                    Text(stringResource(R.string.daily_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.daily_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ColourStrip(daily, Modifier.padding(top = 8.dp).fillMaxWidth().height(48.dp).clip(SquircleShape(14.dp)))
-                }
-            }
-            items(TOOLS) { t ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { open(t.route) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(t.icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                        Text(stringResource(t.title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(t.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LaunchedEffect(Unit) { host.lab.load() }
+    TabScaffold(stringResource(R.string.tab_lab), open, actions = { BaseChip() }) {
+        LazyVerticalGrid(
+            GridCells.Adaptive(160.dp), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Surface(shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column {
+                        Text(stringResource(R.string.lab_colours_note), Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ColourSetBar()
                     }
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                val daily = Generator.daily(today)
+                Surface(shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { open("lab/generate?daily=true") }) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.daily_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.daily_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ColourStrip(daily, Modifier.padding(top = 8.dp).fillMaxWidth().height(40.dp).clip(SquircleShape(12.dp)))
+                    }
+                }
+            }
+            var n = 0
+            for ((heading, tools) in GROUPS) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(heading), Modifier.padding(top = 10.dp, start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                for (t in tools) {
+                    val k = n++
+                    item(key = t.route) { ToolCard(t, k) { open(t.route) } }
+                }
+            }
+        }
+    }
+}
+
+/** One tool: its icon on one of the Lab's own colours, its name and what it is for. */
+@Composable
+private fun ToolCard(t: Tool, index: Int, onClick: () -> Unit) {
+    val lab = LocalHost.current.lab
+    val tint = lab.set.getOrNull(index % maxOf(1, lab.set.size)) ?: lab.base
+    val fill by androidx.compose.animation.animateColorAsState(tint.shown(), com.wasimaster.wmchroma.ui.kit.LocalMotion.current.glide(), label = "tool")
+    Surface(onClick = onClick, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(fill), contentAlignment = Alignment.Center) {
+                Icon(t.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(fill))
+            }
+            Text(stringResource(t.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(stringResource(t.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
         }
     }
 }

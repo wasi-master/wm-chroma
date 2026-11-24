@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,7 +23,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.ArrowBack
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Menu
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Settings
+
+/** Opens a route inside the app, keeping the current screen underneath; a no-op outside the graph. */
+val LocalOpen = staticCompositionLocalOf<(String) -> Unit> { {} }
+
+/** Opens the navigation menu when the tabs live in one instead of a bottom bar; null otherwise. */
+val LocalNavMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** How tall a tab's top bar is: shorter than Material's 64dp, since every tab has little in it. */
+val TAB_BAR_HEIGHT = 52.dp
 
 /** A tab's frame: its name, its own actions, and the gear to settings. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,9 +44,12 @@ fun TabScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    val menu = LocalNavMenu.current
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+            navigationIcon = { if (menu != null) IconButton(onClick = menu) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) } },
+            expandedHeight = TAB_BAR_HEIGHT,
             actions = {
                 actions()
                 IconButton(onClick = { open("settings") }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
@@ -57,9 +71,10 @@ fun ToolScaffold(
 ) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+            title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } },
             actions = actions,
+            expandedHeight = TAB_BAR_HEIGHT,
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
         )
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }

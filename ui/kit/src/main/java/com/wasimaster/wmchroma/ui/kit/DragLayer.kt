@@ -59,6 +59,9 @@ class DragState {
         private set
     internal val targets = mutableStateMapOf<String, DropTarget>()
 
+    /** Where the drop target [id] sits in the root, once it has been laid out. */
+    fun boundsOf(id: String): Rect? = targets[id]?.bounds
+
     /** Where the dragged swatch goes home to when dropped nowhere. */
     internal var home = Offset.Zero
     internal val returning = Animatable(Offset.Zero, Offset.VectorConverter)

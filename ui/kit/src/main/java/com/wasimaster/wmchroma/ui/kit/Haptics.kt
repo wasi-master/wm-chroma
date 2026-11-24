@@ -97,6 +97,18 @@ class Haptics(private val view: View, context: Context, private val spec: Haptic
         }
     }
 
+    /**
+     * A shake was felt: two firm buzzes, strong enough to notice through a shaking hand, so the
+     * person knows the shake counted. Plays whenever haptics are on, as the only sign of it.
+     */
+    fun shake() {
+        if (!spec.enabled) return
+        val v = vibrator ?: return
+        val a = (255 * (0.55f + 0.45f * spec.strength)).toInt().coerceIn(1, 255)
+        if (v.hasAmplitudeControl()) v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 45, 70, 70), intArrayOf(0, a, 0, a), -1))
+        else v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 45, 70, 70), -1))
+    }
+
     /** It did not. */
     fun reject() {
         if (!spec.enabled) return

@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pick: contrast readout -->
+    <string name="contrast_pill_pass">On %1$s: %2$s, readable as body text</string>
+    <string name="contrast_pill_fail">On %1$s: %2$s, too low for body text</string>
+    <string name="s_pick_contrast">Contrast on Pick</string>
+    <string name="s_pick_contrast_sum">How text in the colour reads on white and black</string>
+    <string name="c_contrast_compact">Small, beside the gamut tag</string>
+    <string name="c_contrast_cards">Large cards</string>
+
+    <!-- Navigation -->
+    <string name="s_nav_style">Navigation</string>
+    <string name="s_nav_style_sum">A menu button frees the space the bar takes at the bottom</string>
+    <string name="c_nav_bar">Bottom bar</string>
+    <string name="c_nav_menu">Menu button</string>
+    <string name="open_menu">Open menu</string>
+
+    <!-- Colour-vision preview across the app -->
+    <string name="vision_banner">Colour-vision preview on everywhere: %1$s</string>
+    <string name="vision_banner_off">Turn off</string>
+
+    <!-- Tray -->
+    <string name="tray_moved">Moved in the tray</string>
+    <string name="tray_use">Edit in Pick</string>
+    <string name="tray_drop_remove">Drop here to take it out of the tray</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
+    <string name="arrange">Arrange</string>
+
+    <!-- Guides -->
+    <string name="g_help">Help</string>
+    <string name="s_guides">Show guides</string>
+    <string name="s_guides_sum">Each Lab tool explains itself the first time it opens. The ? in its bar shows the guide again</string>
+    <string name="guide_open">How this works</string>
+    <string name="guide_reading">Reading the picture</string>
+    <string name="guide_how">How to use it</string>
+    <string name="guide_done">Got it</string>
+
+    <!-- Lab colours -->
+    <string name="lab_base_title">Base colour</string>
+    <string name="lab_base_said">Base colour %1$s</string>
+    <string name="lab_base_change">Change the base colour</string>
+    <string name="lab_set">Colours</string>
+    <string name="lab_set_options">Options for this colour</string>
+    <string name="lab_set_change">Change colour</string>
+    <string name="lab_set_make_base">Make it the base colour</string>
+    <string name="lab_set_remove">Remove</string>
+    <string name="lab_set_add">Add a colour</string>
+    <string name="lab_set_load">Load a set of colours</string>
+    <string name="lab_set_loaded">Colours loaded</string>
+    <string name="lab_load_tray">From the tray</string>
+    <string name="lab_load_palette">From a palette</string>
+    <string name="lab_load_wallpaper">From the wallpaper</string>
+    <string name="lab_load_captured">Recent captures</string>
+    <string name="lab_load_history">Recent colours</string>
+    <string name="lab_load_daily">Today\'s palette</string>
+
+    <!-- Colour chooser -->
+    <string name="chooser_value">Colour</string>
+    <string name="chooser_use">Use</string>
+    <string name="chooser_tab_pick">Pick</string>
+    <string name="chooser_tab_saved">Saved</string>
+    <string name="chooser_tab_capture">Capture</string>
+    <string name="chooser_in_pick">In Pick now</string>
+    <string name="chooser_lab">Lab colours</string>
+    <string name="chooser_tray">Tray</string>
+    <string name="chooser_tray_empty">The tray is empty</string>
+    <string name="chooser_recent">Recent</string>
+    <string name="chooser_wallpaper">Wallpaper</string>
+    <string name="chooser_captured">Captured lately</string>
+    <string name="chooser_captured_none">Nothing captured yet</string>
+    <string name="chooser_capture_new">Capture a new one</string>
+    <string name="chooser_capture_note">The colour comes straight back here when you use it</string>
+    <string name="collect_use_for">Use for %1$s</string>
+    <string name="collect_tap_pin">Tap a colour below to use it for %1$s</string>
+
+    <!-- Lab tab -->
+    <string name="lab_group_make">Make colours</string>
+    <string name="lab_group_check">Check colours</string>
+    <string name="lab_group_blend">Blend colours</string>
+    <string name="lab_group_try">Try them out</string>
+    <string name="lab_colours_note">The Lab works on its own colours, kept apart from Pick. Tap one to change it, or + to add one from anywhere.</string>
+
+    <!-- Lab tools, shared words -->
+    <string name="try_in">Try in</string>
+    <string name="try_short">Try</string>
+    <string name="lab_use_set">Use as the Lab\'s colours</string>
+    <string name="sent_to_pick">Sent to Pick</string>
+    <string name="gen_colours">Colours</string>
+    <string name="gen_calm">Calm</string>
+    <string name="gen_wild">Wild</string>
+    <string name="harmony_reading">Built from the base colour by turning its hue round the wheel. The angle of a dot is its hue, its distance from the middle how vivid it is, and the ringed dot is the base.</string>
+    <string name="contrast_axis_text">Text ↓</string>
+    <string name="contrast_axis_bg">Background →</string>
+    <string name="contrast_cell_pass">%1$s text on %2$s: %3$s, meets the target</string>
+    <string name="contrast_cell_fail">%1$s text on %2$s: %3$s, misses the target</string>
+    <string name="compare_first">First colour</string>
+    <string name="compare_second">Second colour</string>
+    <string name="playground_auto">Auto</string>
+    <string name="playground_roles">Who plays what</string>
+    <string name="playground_guessed">A first guess: the lightest colour behind, the darkest for text, the most vivid for buttons. Tap a part to change it.</string>
+    <string name="playground_give">Colour for %1$s</string>
+
+    <!-- Gradients -->
+    <string name="gradient_conic">Conic</string>
+    <string name="gradient_from">Starts at %1$d°</string>
+    <string name="gradient_srgb_default">sRGB (browser default)</string>
+    <string name="gradient_space_note_srgb">Browsers mix hex colours in sRGB, so this matches what a plain CSS gradient shows. Blue to yellow passes through grey here; OKLab keeps the middle bright.</string>
+    <string name="gradient_space_note_other">The CSS names this space with "in", which current browsers support. A plain sRGB line comes first for older ones.</string>
+    <string name="gradient_in_use">In use</string>
+    <string name="gradient_sample_button">Get started</string>
+    <string name="gradient_sample_text">Gradient text</string>
+    <string name="gradient_stop_colour">Stop colour</string>
+    <string name="gradient_stop_at">At %1$d%%</string>
+    <string name="gradient_midpoint">Midpoint to the next stop: %1$d%%</string>
+    <string name="gradient_repeating">Repeating</string>
+    <string name="gradient_repeating_sum">The stops make a stripe that repeats across the whole gradient</string>
+    <string name="gradient_repeat_every">Repeats every %1$d%%</string>
+    <string name="gradient_centre_note">Drag on the preview to move the centre.</string>
+    <string name="gradient_stops_to_lab">Use the stops as the Lab\'s colours</string>
+
+    <!-- Mesh -->
+    <string name="mesh_any_colour">Any colour for this point</string>
+    <string name="mesh_point_colour">Point colour</string>
+    <string name="mesh_from_lab">Start over from the Lab colours</string>
+
+    <!-- Mixer -->
+    <string name="mix_tab_mix">Mix</string>
+    <string name="mix_tab_match">Match a colour</string>
+    <string name="mix_paints">Paints</string>
+    <string name="mix_paint_colour">Paint colour</string>
+    <string name="mix_target">Aim for</string>
+    <string name="mix_closest">Closest mix</string>
+    <string name="mix_less">One part less</string>
+    <string name="mix_more">One part more</string>
+    <string name="mix_nothing">Add a part of any paint to see the mix</string>
+    <string name="mix_paint_note">As paint: colours darken as they mix, and blue with yellow makes green. A model of paint, close but not exact for real pigments.</string>
+    <string name="mix_light_note">As light: the same amounts averaged, as overlapping lights or a screen would show them.</string>
+    <string name="mix_match_note">Tap the left swatch to choose a colour. Find works out how many parts of your paints come closest to it.</string>
+    <string name="mix_match_result">ΔE %1$s: %2$s</string>
+    <string name="mix_find">Find the mix</string>
+    <string name="mix_finding">Finding…</string>
+    <string name="mix_use_parts">Use these parts</string>
+    <plurals name="mix_parts">
+        <item quantity="one">%d part</item>
+        <item quantity="other">%d parts</item>
+    </plurals>
+
+    <!-- Theme -->
+    <string name="theme_seed">Seed colour</string>
+    <string name="theme_style">Style</string>
+    <string name="theme_from_base">Base colour</string>
+    <string name="theme_from_lab">First Lab colour</string>
+
+    <!-- Games -->
+    <string name="game_order_sum">Put a row of colours back in order, from one end to the other</string>
+    <string name="game_odd">Odd one out</string>
+    <string name="game_odd_sum">Find the square that is not quite the same. It gets harder every time</string>
+    <string name="game_odd_help">One square is a slightly different colour. Tap it. Each find makes the next one harder.</string>
+    <string name="game_odd_over">You reached level %1$d</string>
+    <string name="game_odd_gap">The odd square was ΔE %1$s from the rest. Under 2 is hard for most people.</string>
+    <string name="game_level">Level %1$d</string>
+    <string name="game_again_play">Play again</string>
+    <string name="game_rgb">Guess the RGB</string>
+    <string name="game_rgb_sum">Set red, green and blue to the colour shown, without seeing your mix</string>
+    <string name="game_rgb_help">How much red, green and blue is in this colour? Set the three sliders, then reveal your mix beside it.</string>
+    <string name="game_red">Red</string>
+    <string name="game_green">Green</string>
+    <string name="game_blue">Blue</string>
+    <string name="game_yours">Yours</string>
+    <string name="game_reveal">Reveal</string>
+    <string name="game_answer">It was %1$s</string>
+    <string name="game_memory">From memory</string>
+    <string name="game_memory_sum">See a colour for three seconds, then make it again</string>
+    <string name="game_memory_look">Remember this colour…</string>
+    <string name="game_memory_make">Now make it again with the sliders, then reveal.</string>
+    <string name="game_name">Name it</string>
+    <string name="game_name_sum">Pick the name that belongs to the colour</string>
+    <string name="game_name_help">Which name belongs to this colour?</string>
+    <string name="game_name_off">Colour names are off. Turn them on in settings to play.</string>
+    <string name="game_hex_sum">Four hex values, one colour. Which one is it?</string>
+    <string name="add_to_tray_short">Add to tray</string>
+</resources>

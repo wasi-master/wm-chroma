@@ -44,6 +44,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.ui.common.ChipRow
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -84,46 +88,61 @@ fun guessParts(colours: List<Colour>, dark: Boolean = false): Map<Part, Int> {
 }
 
 /**
- * A palette tried on a sample app screen. Tap a part of the screen, then a colour, to give it
- * that colour. Text that fails WCAG AA on what it sits on is marked where it sits.
+ * The Lab's colours tried on a sample app screen. Each part of the screen takes one colour: a
+ * first guess, then whatever the person gives it. The list under the screen says who plays
+ * what. Text that fails WCAG AA on what it sits on is marked where it sits.
  */
 @Composable
 fun PlaygroundScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
-    val (swatches, source, picker) = rememberSource()
-    val colours = swatches.map { it.colour }.ifEmpty { fallbackColours(host.session.committed) + listOf(Colour.White, Colour.Black) }
+    val colours = host.lab.set.toList().ifEmpty { fallbackColours(host.lab.base) }
+    // White and black are always on offer too, for text and backgrounds.
+    val choices = remember(colours) { (colours + listOf(Colour.White, Colour.Black)).distinctBy { Formats.Hex.write(it) } }
     var dark by rememberSaveable { mutableStateOf(false) }
-    var assigned by rememberSaveable(source, colours.size, dark) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var assigned by rememberSaveable(colours.map { Formats.Hex.write(it) }.joinToString(), dark) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selected by rememberSaveable { mutableStateOf(Part.PRIMARY.name) }
     var screen by rememberSaveable { mutableStateOf(0) }
     val guess = remember(colours, dark) { guessParts(colours, dark) }
-    fun of(p: Part): Colour = colours[(assigned[p.name] ?: guess[p] ?: 0).coerceIn(0, colours.lastIndex)]
+    fun of(p: Part): Colour = choices[(assigned[p.name] ?: guess[p] ?: 0).coerceIn(0, choices.lastIndex)]
     val parts = Part.entries.associateWith { of(it) }
     val select: (Part) -> Unit = { haptics.tick(); selected = it.name }
-    ToolScaffold(stringResource(R.string.tool_playground), onBack, actions = {
-        TextButton(onClick = { assigned = emptyMap(); haptics.click() }) { Text(stringResource(R.string.playground_reset)) }
+    LabScaffold(stringResource(R.string.tool_playground), onBack, guide = PLAYGROUND_GUIDE, set = true, actions = {
+        TextButton(onClick = { assigned = emptyMap(); haptics.click() }, enabled = assigned.isNotEmpty()) { Text(stringResource(R.string.playground_auto)) }
     }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            picker()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+            ChipRow {
                 FilterChip(screen == 0, { screen = 0 }, label = { Text(stringResource(R.string.playground_shop)) })
                 FilterChip(screen == 1, { screen = 1 }, label = { Text(stringResource(R.string.playground_profile)) })
-                Spacer(Modifier.weight(1f))
+                VerticalDivider(Modifier.height(24.dp))
                 FilterChip(dark, { dark = !dark; haptics.click() }, label = { Text(stringResource(R.string.playground_dark)) })
             }
             Box(Modifier.padding(16.dp).fillMaxWidth().aspectRatio(0.62f).clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
                 if (screen == 0) Shop(parts, Part.valueOf(selected), select) else Profile(parts, Part.valueOf(selected), select)
             }
-            ToolNote(stringResource(R.string.playground_help))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in Part.entries) FilterChip(selected == p.name, { select(p) }, label = { Text(stringResource(p.label)) })
+            ToolHeading(R.string.playground_roles)
+            ToolNote(stringResource(if (assigned.isEmpty()) R.string.playground_guessed else R.string.playground_help))
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                for (p in Part.entries) {
+                    val on = selected == p.name
+                    val c = of(p)
+                    Row(
+                        Modifier.fillMaxWidth().background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .clickable { select(p) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(28.dp).clip(SquircleShape(8.dp)).background(c.shown()).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(8.dp)))
+                        Text(stringResource(p.label), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                        Text(Formats.Hex.write(c), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                colours.forEachIndexed { i, c ->
+            Text(stringResource(R.string.playground_give, stringResource(Part.valueOf(selected).label)), Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), style = MaterialTheme.typography.labelLarge)
+            ChipRow(Modifier.padding(vertical = 8.dp)) {
+                choices.forEachIndexed { i, c ->
                     val on = of(Part.valueOf(selected)) == c
                     Box(
-                        Modifier.size(48.dp).clip(SquircleShape(12.dp)).background(c.shown())
+                        Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(c.shown())
                             .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, SquircleShape(12.dp))
                             .clickable { haptics.click(); assigned = assigned + (selected to i) }
                             .semantics { contentDescription = Formats.Hex.write(c) },
