@@ -14,6 +14,7 @@ import com.wasimaster.wmchroma.engine.make.Slot
 import com.wasimaster.wmchroma.engine.measure.Contrast
 import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.engine.mix.Mix
+import com.wasimaster.wmchroma.engine.mix.tessellate
 import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.engine.names.Names
 import com.wasimaster.wmchroma.engine.parse.Parse
@@ -199,6 +200,32 @@ class ToolsTest {
         assertTrue("hue ${paint.c3}", paint.c3 in 100.0..200.0)
         val half = Mix.lerp(Colour.Black, Colour.White, 0.5, Space.SRGB)
         assertEquals(0.5, half.c1, 1e-12)
+    }
+
+    @Test fun meshPassesThroughItsPointsAndRoundTrips() {
+        val red = Parse.colour("#d32f2f")!!; val blue = Parse.colour("#1e40af")!!; val gold = Parse.colour("#e0a800")!!
+        val m = com.wasimaster.wmchroma.engine.mix.Mesh.grid(3, 3, listOf(red, blue, gold)).moved(4, 0.62, 0.41)
+        val t = m.tessellate(8)
+        val w = 2 * 8 + 1
+        // The middle point sits where it was moved, in its own colour.
+        val mid = 8 * w + 8
+        assertEquals(0.62f, t.xs[mid], 1e-6f); assertEquals(0.41f, t.ys[mid], 1e-6f)
+        assertEquals(m.colours[4].toArgb(), t.argb[mid])
+        // Corners stay at the corners.
+        assertEquals(0f, t.xs[0], 1e-6f); assertEquals(1f, t.ys[w * w - 1], 1e-6f)
+        assertEquals((w - 1) * (w - 1) * 6, t.indices.size)
+        val back = com.wasimaster.wmchroma.engine.mix.Mesh.parse(m.text())!!
+        assertEquals(m.text(), back.text())
+        assertEquals(null, com.wasimaster.wmchroma.engine.mix.Mesh.parse("3x3|nonsense"))
+    }
+
+    @Test fun recipeFindsTheMixThatMadeAColour() {
+        val blue = Parse.colour("#1f3b8f")!!; val yellow = Parse.colour("#f5d300")!!; val red = Parse.colour("#c0262d")!!
+        val target = Mix.paint(listOf(blue to 1.0, yellow to 3.0))
+        val r = Mix.recipe(target, listOf(blue, yellow, red))!!
+        assertEquals(listOf(1, 3, 0), r.parts)
+        assertTrue("ΔE ${r.de2000}", r.de2000 < 0.01)
+        assertEquals(null, Mix.recipe(target, emptyList()))
     }
 
     // ---- images ----

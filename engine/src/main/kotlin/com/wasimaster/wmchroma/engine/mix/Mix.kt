@@ -3,6 +3,7 @@ package com.wasimaster.wmchroma.engine.mix
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.engine.normHue
 import kotlin.math.sqrt
 
@@ -67,6 +68,52 @@ object Mix {
         }
         val o = DoubleArray(3) { k -> 1 + ks[k] - sqrt(ks[k] * ks[k] + 2 * ks[k]) }
         return Colour(Space.SRGB_LINEAR, o[0], o[1], o[2]).to(Space.SRGB)
+    }
+
+    /** Whole-number parts of each paint, the colour they make, and how far that is from the target. */
+    class Recipe(val parts: List<Int>, val colour: Colour, val de2000: Double)
+
+    /**
+     * The mix of [paints] that comes closest to [target] by ΔE 2000, in whole parts from 0 to
+     * [maxParts] of each, under the same paint-like model as [paint]. Every combination is tried,
+     * so it is exact within that grid; the grid is coarser when there are more paints, to keep the
+     * search under about 120,000 mixes. Null when there are no paints.
+     */
+    fun recipe(target: Colour, paints: List<Colour>, maxParts: Int = if (paints.size <= 4) 10 else 6): Recipe? {
+        if (paints.isEmpty()) return null
+        val n = paints.size.coerceAtMost(6)
+        // Each paint's K/S per band, worked out once.
+        val ks = Array(n) { i ->
+            val lin = paints[i].mapped(Gamut.SRGB).to(Space.SRGB_LINEAR)
+            DoubleArray(3) { k -> val r = lin[k].coerceIn(0.001, 0.999); (1 - r) * (1 - r) / (2 * r) }
+        }
+        val parts = IntArray(n)
+        var best: IntArray? = null
+        var bestDe = Double.MAX_VALUE
+        var bestColour: Colour? = null
+        val mix = DoubleArray(3)
+        while (true) {
+            // Next combination, counting in base maxParts + 1.
+            var i = 0
+            while (i < n && parts[i] == maxParts) { parts[i] = 0; i++ }
+            if (i == n) break
+            parts[i]++
+            val total = parts.sum().toDouble()
+            // A combination that is a multiple of a smaller one makes the same colour; skip it.
+            if (gcd(parts) > 1) continue
+            for (k in 0..2) { var sum = 0.0; for (j in 0 until n) sum += parts[j] * ks[j][k]; mix[k] = sum / total }
+            val c = Colour(Space.SRGB_LINEAR, 1 + mix[0] - sqrt(mix[0] * mix[0] + 2 * mix[0]), 1 + mix[1] - sqrt(mix[1] * mix[1] + 2 * mix[1]), 1 + mix[2] - sqrt(mix[2] * mix[2] + 2 * mix[2]))
+            val de = Difference.de2000(c, target)
+            if (de < bestDe) { bestDe = de; best = parts.copyOf(); bestColour = c }
+        }
+        val b = best ?: return null
+        return Recipe(b.toList() + List(paints.size - n) { 0 }, bestColour!!.to(Space.SRGB), bestDe)
+    }
+
+    private fun gcd(xs: IntArray): Int {
+        var g = 0
+        for (x in xs) { var a = g; var b = x; while (b != 0) { val t = a % b; a = b; b = t }; g = a }
+        return g
     }
 }
 
