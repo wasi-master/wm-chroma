@@ -2,7 +2,7 @@
 
 Status words: **planned**, **built** (in the code, with its tests passing and, for screens, a still checked by eye), **verified** (seen working on a phone), **deferred** (left out of this release, with the reason).
 
-No feature is marked verified yet: the phone was not reachable over wireless adb while this release was built. Everything below marked built compiles in the release build with R8, passes `./gradlew unitTests`, and, where it has a screen, was checked in a Roborazzi still.
+Everything below marked built compiles in the release build with R8, passes `./gradlew unitTests`, and, where it has a screen, was checked in a Roborazzi still. Rows marked verified were also seen working on an OPPO CPH2481 (Android 15, 1080 by 2400, 60 and 90 Hz) over wireless adb on 24 November 2026. That phone's display offers only the sRGB colour mode, so nothing about wide-gamut output could be checked on it.
 
 ## Foundation
 
@@ -12,9 +12,10 @@ No feature is marked verified yet: the phone was not reachable over wireless adb
 | Settings registry, generated pages, search, reset, settings file | built | Copied from WM Calendar |
 | Theme that wears the active colour; graphite, wallpaper and accent looks | built | Scheme rebuilt on commit, glides on the `slow` spring. Wallpaper look uses the system's dynamic colour on Android 12 and later, the wallpaper's main colour below that |
 | Motion levels and speed, vibration with detent and fence kinds | built | |
-| Four tabs, configurable order and start tab | built | |
+| Four tabs, configurable order and start tab | verified | All four open on the phone |
+| Session and place kept when Android kills the process | verified | Killed in the background on Harmonies; came back on the same screen, rule and colour |
 | Launcher icon, app shortcuts (screen, camera, generator) | built | `tools/gen_icon.py` |
-| Wide-gamut window (Auto or Off) and a colour-pipeline diagnostics page | built | Needs the phone to confirm P3 output |
+| Wide-gamut window (Auto or Off) and a colour-pipeline diagnostics page | built | The test phone has no wide-colour display mode, so P3 output is still unchecked |
 
 ## Colour engine (`engine/`)
 
@@ -50,12 +51,12 @@ No feature is marked verified yet: the phone was not reachable over wireless adb
 
 | Feature | Status | Notes |
 |---|---|---|
-| Pick: OKLCH, HSV, HSL and LCH planes with gamut edge, detents, sliders, entry, paste chip, undo/redo | built | Frame times need the phone |
+| Pick: OKLCH, HSV, HSL and LCH planes with gamut edge, detents, sliders, entry, paste chip, undo/redo | verified | Dragging the plane and hue slider in the release build: 3.7% janky frames, none missing vsync. The screen is a lazy list so rows below the fold are not laid out during a drag |
 | Capture tab | built | |
 | Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | |
-| Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | built | Needs the phone: lock behaviour varies by camera |
+| Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | verified | Reading, name, steadiness ring, exposure hold (reports Held) and freeze with Find palette seen on the phone. White card and torch not tried |
 | Screen picker: Android 17 eyedropper from the tile; MediaProjection snapshot below 17; wait-and-notify mode from inside the app | built | Needs the phone: consent flow and protected-content check |
-| Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | |
+| Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | Harmonies seen on the phone |
 | Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
 | Lab: mixer (paint beside light) | built | |
 | Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON) | built | |
@@ -70,9 +71,9 @@ No feature is marked verified yet: the phone was not reachable over wireless adb
 
 | Feature | Status | Notes |
 |---|---|---|
-| Quick Settings tiles: pick from screen, copy colour | built | |
-| Widgets: last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions |
-| Text selection "Open in WM Chroma", share targets for text, pictures and palette files | built | |
+| Quick Settings tiles: pick from screen, copy colour | built | Adding a tile needs the system's consent dialog, left to the phone's owner |
+| Widgets: last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions. Placing one needs the launcher, left to the phone's owner |
+| Text selection "Open in WM Chroma", share targets for text, pictures and palette files | verified | Text action checked by sending the selection intent from adb: the colour opens in the editor from any tab. Share targets not tried |
 
 ## Deferred
 
