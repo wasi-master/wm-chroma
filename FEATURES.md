@@ -2,7 +2,7 @@
 
 Status words: **planned**, **built** (in the code, with its tests passing and, for screens, a still checked by eye), **verified** (seen working on a phone), **deferred** (left out of this release, with the reason).
 
-Everything below marked built compiles in the release build with R8, passes `./gradlew unitTests`, and, where it has a screen, was checked in a Roborazzi still. Rows marked verified were also seen working on an OPPO CPH2481 (Android 15, 1080 by 2400, 60 and 90 Hz) over wireless adb on 24 November 2026. That phone's display offers only the sRGB colour mode, so nothing about wide-gamut output could be checked on it.
+Everything below marked built compiles in the release build with R8, passes `./gradlew unitTests`, and, where it has a screen, was checked in a Roborazzi still. Rows marked verified were also seen working on an OPPO CPH2481 (Android 15, 1080 by 2400, 60 and 90 Hz) over wireless adb on 24 November 2026. That phone's display offers only the sRGB colour mode. A Redmi Note 13 Pro+ (HyperOS 2, Android 15, 120 Hz, Display P3 colour mode) was used the same day for the rows that note it.
 
 ## Foundation
 
@@ -15,7 +15,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Four tabs, configurable order and start tab | verified | All four open on the phone |
 | Session and place kept when Android kills the process | verified | Killed in the background on Harmonies; came back on the same screen, rule and colour |
 | Launcher icon, app shortcuts (screen, camera, generator) | built | `tools/gen_icon.py` |
-| Wide-gamut window (Auto or Off) and a colour-pipeline diagnostics page | built | The test phone has no wide-colour display mode, so P3 output is still unchecked |
+| Wide-gamut window (Auto or Off) and a colour-pipeline diagnostics page | built | On the Redmi the Pick plane draws the P3 region beyond the dashed sRGB edge. The diagnostics page itself is not yet checked |
 
 ## Colour engine (`engine/`)
 
@@ -65,14 +65,14 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
 | Lab: mixer (paint beside light) | built | |
 | Lab: mixer recipe, the amounts of the chosen paints that come closest to the editor's colour | built | Every whole-part combination is tried, up to 10 parts each for four paints |
-| Lab: mesh gradient, 3 by 3 or 4 by 4 points to drag and recolour, PNG out | built | Catmull-Rom through the points, colours in OKLab, drawn as a fine triangle mesh |
+| Lab: mesh gradient, 3 by 3 or 4 by 4 points to drag and recolour, PNG out | verified | Catmull-Rom through the points, colours in OKLab, drawn as a fine triangle mesh. Dragging on the Redmi at 120 Hz: 5.8% janky frames, one missed vsync. PNG export not yet tried |
 | Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON) | built | |
 | Lab: playground (two sample screens, failing text marked in place, light and dark) | built | |
 | Lab: games, hue order and guess the hex, three levels each, best score kept | built | Wrong answers in guess the hex sit about 20, 10 or 5 ΔE 2000 from the right one |
 | Import: ASE, ACO, GPL, Procreate, design tokens, CSS and text, share codes; as palettes or as a reference library | built | Readers fuzzed with truncated and corrupted files |
 | Export: CSS, CSS OKLCH, SCSS, Tailwind 3 and 4, Compose, Android XML, SwiftUI, Flutter, tokens, SVG, hex list; ASE, ACO, GPL, Procreate; PNG and PDF sheets | built | Colour values are picked out in the code preview. Wide-gamut colours keep their gamut where the target can say it |
 | Share: `wmchroma:` code and QR; QR scanner | built | Scanner needs the phone |
-| `wmchroma:` links open the app from any QR reader or message, into import, where the palette is shown before it is saved | built | |
+| `wmchroma:` links open the app from any QR reader or message, into import, where the palette is shown before it is saved | verified | On the Redmi: a link with three hex colours and one OKLCH token opened in import with its name and all four colours |
 | Share one colour as an image card with its name, hex, rgb() and oklch() | built | |
 | Backup and restore of the whole library and settings | built | Restore adds, never replaces |
 
