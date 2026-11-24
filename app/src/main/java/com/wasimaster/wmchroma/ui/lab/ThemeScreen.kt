@@ -67,13 +67,14 @@ import com.wasimaster.wmchroma.ui.files.shareFile
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.toColorScheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.wasimaster.wmchroma.shell.SecureSettings
 import com.wasimaster.wmchroma.shell.SystemColours
 import com.wasimaster.wmchroma.ui.common.openSystemSettings
 import com.wasimaster.wmchroma.ui.common.rememberShellReady
+import com.wasimaster.wmchroma.PhoneColoursNotice
+import com.wasimaster.wmchroma.Wiring
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 
 /**
@@ -188,37 +189,34 @@ private fun PhoneColours(seed: Int, variant: Variant, fromSet: Boolean) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val ready = rememberShellReady() || SecureSettings.direct(context)
-    var changed by remember { mutableStateOf(SystemColours.changed(context)) }
+    val changed by SystemColours.changed(context).collectAsState()
     var busy by remember { mutableStateOf(false) }
+    val app = context.applicationContext
+    val failed = stringResource(R.string.system_failed)
     ToolHeading(R.string.theme_phone)
     ToolNote(stringResource(R.string.theme_phone_note))
     if (fromSet) ToolNote(stringResource(R.string.theme_phone_set_note))
     if (!ready) ToolNote(stringResource(R.string.shell_needed))
+    // The change restarts this activity, so the work runs past it and AppRoot confirms it.
+    fun run(restore: Boolean) {
+        busy = true
+        Wiring.io.launch {
+            val ok = if (restore) SystemColours.restore(app) else SystemColours.apply(app, seed, variant.name)
+            busy = false
+            if (ok) Wiring.phoneColours.value = PhoneColoursNotice(restored = restore) else host.say(failed)
+        }
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(enabled = !busy, onClick = {
             if (!ready) { openSystemSettings(); return@Button }
-            busy = true
-            scope.launch {
-                val ok = SystemColours.apply(context, seed, variant.name)
-                busy = false
-                if (!ok) { host.say(context.getString(R.string.system_failed)); return@launch }
-                changed = true
-                haptics.confirm()
-                host.snackbar.currentSnackbarData?.dismiss()
-                val r = host.snackbar.showSnackbar(context.getString(R.string.theme_phone_done), context.getString(R.string.phone_colours_restore), withDismissAction = true, duration = SnackbarDuration.Long)
-                if (r == SnackbarResult.ActionPerformed && SystemColours.restore(context)) changed = false
-            }
+            haptics.confirm()
+            run(restore = false)
         }) {
             Box(Modifier.size(16.dp).clip(CircleShape).background(Color(seed)).border(1.dp, MaterialTheme.colorScheme.onPrimary, CircleShape))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (ready) R.string.theme_phone_apply else R.string.page_system))
         }
-        if (changed) OutlinedButton(enabled = !busy, onClick = {
-            scope.launch {
-                if (SystemColours.restore(context)) { changed = false; host.say(context.getString(R.string.phone_colours_restored)) }
-                else host.say(context.getString(R.string.system_failed))
-            }
-        }) { Text(stringResource(R.string.phone_colours_restore)) }
+        if (changed == true) OutlinedButton(enabled = !busy, onClick = { run(restore = true) }) { Text(stringResource(R.string.phone_colours_restore)) }
     }
 }
 

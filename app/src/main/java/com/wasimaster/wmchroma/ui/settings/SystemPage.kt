@@ -27,7 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.wasimaster.wmchroma.PhoneColoursNotice
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.m3.Variant
@@ -168,7 +170,7 @@ fun SystemRows() {
         }
         if (SystemColours.supported) item {
             var current by remember { mutableStateOf<SystemColours.Current?>(null) }
-            var changed by remember(seen) { mutableStateOf(SystemColours.changed(context)) }
+            val changed by SystemColours.changed(context).collectAsState()
             LaunchedEffect(seen, ready, changed) { current = SystemColours.current(context) }
             val c = current
             WmRow(
@@ -182,12 +184,11 @@ fun SystemRows() {
                     { Box(Modifier.size(24.dp).clip(CircleShape).background(Color(seed)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)) }
                 },
                 trailing = {
-                    if (changed) TextButton(onClick = {
-                        scope.launch {
-                            if (SystemColours.restore(context)) {
-                                changed = false
-                                host.say(context.getString(R.string.phone_colours_restored))
-                            } else host.say(if (ready) failed else needed)
+                    if (changed == true) TextButton(onClick = {
+                        val app = context.applicationContext
+                        Wiring.io.launch {
+                            if (SystemColours.restore(app)) Wiring.phoneColours.value = PhoneColoursNotice(restored = true)
+                            else host.say(if (ready) failed else needed)
                         }
                     }) { Text(stringResource(R.string.phone_colours_restore)) }
                 },

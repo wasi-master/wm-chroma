@@ -76,6 +76,13 @@ object Wiring {
     /** A palette file opened from another app, waiting for the import screen: its name and bytes. */
     val pendingFile = MutableStateFlow<Pair<String, ByteArray>?>(null)
 
+    /**
+     * The phone's colours were just set (or, with `restored`, put back). Changing them makes
+     * Android restart the activity, so the confirmation is shown from here by whichever activity
+     * is up, not by the screen that asked; see AppRoot.
+     */
+    val phoneColours = MutableStateFlow<PhoneColoursNotice?>(null)
+
     /** Background work that should outlive a screen: writing the session, adding to history. */
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -115,3 +122,6 @@ object Wiring {
         names.value = Names.load(bytes)
     }
 }
+
+/** See [Wiring.phoneColours]; [at] is elapsedRealtime, so a stale notice is dropped. */
+data class PhoneColoursNotice(val restored: Boolean, val at: Long = android.os.SystemClock.elapsedRealtime())

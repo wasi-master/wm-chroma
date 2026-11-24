@@ -187,6 +187,7 @@ private fun Shell() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val onTab = tabs.any { it.route == route }
+    PhoneColoursMessage()
     LaunchedEffect(Unit) {
         Wiring.pending.filterNotNull().collect { pending ->
             Wiring.pending.value = null
@@ -377,5 +378,37 @@ private fun Graph(nav: NavHostController, start: String) {
             dest("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
         }
       }
+    }
+}
+
+/**
+ * Confirms a change to the phone's colours. Android restarts the activity when they change, so
+ * the notice waits in [Wiring.phoneColours] and is cleared only once a snackbar has run its
+ * course: one cut off by the restart shows again in the new activity.
+ */
+@Composable
+private fun PhoneColoursMessage() {
+    val host = LocalHost.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        Wiring.phoneColours.filterNotNull().collect { n ->
+            if (android.os.SystemClock.elapsedRealtime() - n.at > 20_000) { Wiring.phoneColours.compareAndSet(n, null); return@collect }
+            host.snackbar.currentSnackbarData?.dismiss()
+            val r = if (n.restored) {
+                host.snackbar.showSnackbar(context.getString(com.wasimaster.wmchroma.R.string.phone_colours_restored), duration = androidx.compose.material3.SnackbarDuration.Short)
+            } else {
+                host.snackbar.showSnackbar(
+                    context.getString(com.wasimaster.wmchroma.R.string.theme_phone_done), context.getString(com.wasimaster.wmchroma.R.string.phone_colours_restore),
+                    withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long,
+                )
+            }
+            Wiring.phoneColours.compareAndSet(n, null)
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                val app = context.applicationContext
+                Wiring.io.launch {
+                    if (com.wasimaster.wmchroma.shell.SystemColours.restore(app)) Wiring.phoneColours.value = com.wasimaster.wmchroma.PhoneColoursNotice(restored = true)
+                }
+            }
+        }
     }
 }

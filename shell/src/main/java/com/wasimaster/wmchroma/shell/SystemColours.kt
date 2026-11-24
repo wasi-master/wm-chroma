@@ -2,6 +2,9 @@ package com.wasimaster.wmchroma.shell
 
 import android.content.Context
 import android.os.Build
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -96,17 +99,29 @@ object SystemColours {
         // Keep what the person had before WM Chroma first changed it, so Restore goes all the way back.
         if (!prefs.contains(BACKUP)) prefs.edit().putString(BACKUP, old ?: "").apply()
         return SecureSettings.put(context, KEY, compose(old, argb, styleName(variant), System.currentTimeMillis()))
+            .also { if (it) _changed.value = true }
     }
 
-    /** Whether WM Chroma has changed the phone's colours and not yet put them back. */
-    fun changed(context: Context): Boolean = backups(context).contains(BACKUP)
+    private val _changed = MutableStateFlow<Boolean?>(null)
+
+    /**
+     * Whether WM Chroma has changed the phone's colours and not yet put them back, shared by
+     * every screen with a Restore button so one restoring clears them all.
+     */
+    fun changed(context: Context): StateFlow<Boolean?> {
+        if (_changed.value == null) _changed.value = backups(context).contains(BACKUP)
+        return _changed.asStateFlow()
+    }
 
     /** Puts the phone's colours back as they were before WM Chroma first changed them. */
     suspend fun restore(context: Context): Boolean {
         val prefs = backups(context)
         val backup = prefs.getString(BACKUP, null)?.takeIf { it.isNotEmpty() }
         val ok = SecureSettings.put(context, KEY, restored(SecureSettings.get(context, KEY), backup, System.currentTimeMillis()))
-        if (ok) prefs.edit().remove(BACKUP).apply()
+        if (ok) {
+            prefs.edit().remove(BACKUP).apply()
+            _changed.value = false
+        }
         return ok
     }
 
