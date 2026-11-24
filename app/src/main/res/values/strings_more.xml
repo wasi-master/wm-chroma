@@ -22,7 +22,7 @@
     <!-- Lab -->
     <string name="game_mode_order">Hue order</string>
     <string name="game_mode_guess">Guess the hex</string>
-    <string name="guess_help">Which of these is the colour above?</string>
+    <string name="guess_help">Which hex is the colour below?</string>
     <string name="guess_streak">Streak %1$d · best %2$d</string>
     <string name="tool_mesh">Mesh gradient</string>
     <string name="tool_mesh_sum">A grid of colours you can bend by dragging its points</string>

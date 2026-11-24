@@ -57,18 +57,18 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Capture tab | built | |
 | Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | A slider sets how many colours to find, 3 to 8, and finds them again on release |
 | Wallpaper colours: the wallpaper's own colours and, from Android 12, the system palettes made from it, saved as a palette in one tap | verified | On the Redmi: 15 colours, the wallpaper's three and twelve system tones, saved and opened in one tap |
-| Colour-vision preview on the camera's live picture | built | Shader on linear light from Android 13; a matrix on encoded values below that |
+| Colour-vision preview on the camera's live picture | verified | Shader on linear light from Android 13; a matrix on encoded values below that. On the Redmi a purple logo showed blue under the green-weak preview |
 | Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | verified | Reading, name, steadiness ring, exposure hold (reports Held) and freeze with Find palette seen on the phone. White card and torch not tried |
-| Live loupe: a magnifier over any app that reads the screen as it moves, Keep and Close on it, fine movement after holding still | built | Never dims the screen. Samples through the open centre of its own crosshair, so it never reads itself. Needs the display-over-apps permission and whole-screen consent; not yet tried on the phone |
+| Live loupe: a magnifier over any app that reads the screen as it moves, Keep and Close on it, fine movement after holding still | verified | On the Redmi, over the home screen: follows a drag at 120 Hz with 1.5% janky frames and no missed vsyncs; its reading matched the real pixel under the crosshair exactly; turns over near the top; Close removes the window and ends the screen share. Keep and fine movement not tried |
 | Screen picker: Android 17 eyedropper from the tile; MediaProjection snapshot below 17; wait-and-notify mode from inside the app | built | Needs the phone: consent flow and protected-content check |
 | Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | Harmonies seen on the phone |
 | Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
 | Lab: mixer (paint beside light) | built | |
-| Lab: mixer recipe, the amounts of the chosen paints that come closest to the editor's colour | built | Every whole-part combination is tried, up to 10 parts each for four paints |
+| Lab: mixer recipe, the amounts of the chosen paints that come closest to the editor's colour | verified | Every whole-part combination is tried, up to 10 parts each for four paints |
 | Lab: mesh gradient, 3 by 3 or 4 by 4 points to drag and recolour, PNG out | verified | Catmull-Rom through the points, colours in OKLab, drawn as a fine triangle mesh. Dragging on the Redmi at 120 Hz: 5.8% janky frames, one missed vsync. PNG export not yet tried |
 | Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON) | built | |
 | Lab: playground (two sample screens, failing text marked in place, light and dark) | built | |
-| Lab: games, hue order and guess the hex, three levels each, best score kept | built | Wrong answers in guess the hex sit about 20, 10 or 5 ΔE 2000 from the right one |
+| Lab: games, hue order and guess the hex, three levels each, best score kept | verified | Wrong answers in guess the hex sit about 20, 10 or 5 ΔE 2000 from the right one |
 | Import: ASE, ACO, GPL, Procreate, design tokens, CSS and text, share codes; as palettes or as a reference library | built | Readers fuzzed with truncated and corrupted files |
 | Export: CSS, CSS OKLCH, SCSS, Tailwind 3 and 4, Compose, Android XML, SwiftUI, Flutter, tokens, SVG, hex list; ASE, ACO, GPL, Procreate; PNG and PDF sheets | built | Colour values are picked out in the code preview. Wide-gamut colours keep their gamut where the target can say it |
 | Share: `wmchroma:` code and QR; QR scanner | built | Scanner needs the phone |
