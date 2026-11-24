@@ -112,7 +112,7 @@ CameraX's video module asks for network state through media3; the manifest remov
 ## Install
 
 - [Google Play](https://play.google.com/store/apps/details?id=com.wasimaster.wmchroma)
-- [F-Droid](https://f-droid.org/packages/com.wasimaster.wmchroma/)
+- [F-Droid](https://f-droid.org/packages/com.wasimaster.wmchroma/), where it is listed as WM Color Picker
 - The APK from [the latest release](https://github.com/wasi-master/wm-chroma/releases/latest)
 
 Android 8.0 or later. On a phone with a wide-colour screen the picker shows Display P3, with the edge of ordinary sRGB drawn on top.

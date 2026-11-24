@@ -7,6 +7,7 @@ SourceCode: https://github.com/wasi-master/wm-chroma
 IssueTracker: https://github.com/wasi-master/wm-chroma/issues
 
 AutoName: WM Chroma
+Name: WM Color Picker
 
 RepoType: git
 Repo: https://github.com/wasi-master/wm-chroma.git

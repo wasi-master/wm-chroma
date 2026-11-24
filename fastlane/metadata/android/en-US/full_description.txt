@@ -1,4 +1,4 @@
-WM Chroma is a colour picker and colour toolbox, from the family of WM Keyboard and WM Pass. Pick a colour from anywhere, keep it, build palettes and themes from it, check that it reads, and take it into your code. It has no ads and no account, and it asks for no internet permission, so nothing you pick leaves your phone unless you share it.
+WM Color Picker, also known as WM Chroma, is a colour picker and colour toolbox from the family of WM Keyboard and WM Pass. Once installed, it shows up on your phone as WM Chroma. Pick a colour from anywhere, keep it, build palettes and themes from it, check that it reads, and take it into your code. It has no ads and no account, and it asks for no internet permission, so nothing you pick leaves your phone unless you share it.
 
 THE APP WEARS YOUR COLOUR
 

@@ -1,1 +1,1 @@
-WM Chroma
+WM Color Picker
