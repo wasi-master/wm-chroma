@@ -25,6 +25,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WmChroma">
 
+        <!-- Lets adb attach a profiler to release builds; nothing else can. -->
+        <profileable android:shell="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
