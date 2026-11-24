@@ -8,7 +8,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 
 | Feature | Status | Notes |
 |---|---|---|
-| Gradle build, wm-suite at f6d3e1d, one build plus `fast` | built | Permissions: vibrate, camera (asked when the camera opens), notifications and a media-projection foreground service (screen picker). No INTERNET; ACCESS_NETWORK_STATE from CameraX's video module is removed in the manifest |
+| Gradle build, wm-suite at f6d3e1d, one build plus `fast` | built | Permissions: vibrate, camera (asked when the camera opens), notifications and a media-projection foreground service (screen picker); WRITE_SECURE_SETTINGS is declared but only ever granted from the System page. No INTERNET; ACCESS_NETWORK_STATE from CameraX's video module is removed in the manifest |
 | Settings registry, generated pages, search, reset, settings file | built | Copied from WM Calendar |
 | Theme that wears the active colour; graphite, wallpaper and accent looks | built | Scheme rebuilt on commit, glides on the `slow` spring. Wallpaper look uses the system's dynamic colour on Android 12 and later, the wallpaper's main colour below that |
 | Motion levels and speed, vibration with detent and fence kinds | built | |
@@ -107,6 +107,19 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Quick Settings tiles: pick from screen, camera colour, copy colour | built | Adding a tile needs the system's consent dialog, left to the phone's owner |
 | Widgets: today's palette (tap a colour to copy it), last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions. Placing one needs the launcher, left to the phone's owner |
 | Text selection "Open in WM Chroma", share targets for text, pictures and palette files | verified | Text action checked by sending the selection intent from adb: the colour opens in the editor from any tab. Share targets not tried |
+
+## System (Shizuku and root)
+
+Nothing here runs until the person allows WM Chroma in Shizuku (or Sui) or turns on Use root on the Settings › System page. Commands run in a Shizuku user service started from the APK as the shell user, or through `su`. Verified on the OPPO (Android 15) in the release build on 25 November 2026, with Shizuku allowed: the user service runs as `com.wasimaster.wmchroma:shell` under uid 2000.
+
+| Feature | Status | Notes |
+|---|---|---|
+| System settings page: Shizuku state with Allow, Open or Get it; Use root (never taken from a settings file); Check access, which runs `id` | verified | Allow brought up Shizuku's prompt; Check access answered "commands run as the shell user". Root not tried: the phone has none |
+| Screen pictures through `screencap`: no consent dialog and no recording chip, from the tile and from inside the app (a notification takes the picture, or a countdown without notifications). Falls back to MediaProjection if the shell fails | verified | The tile's path opened the snapshot in about 1.6 s with no dialog, and the media-projection app-op was not touched. The in-app notification path not tried |
+| Skip the screen-share prompt: `appops set PROJECT_MEDIA allow`, a switch that can be turned back | verified | Turned on from the switch; with the op allowed, MediaProjection's consent passes straight through |
+| Phone colours: the Material theme tool's seed and style written to `theme_customization_overlay_packages`, as the wallpaper picker writes a basic colour, keeping OEM keys; Restore puts back what was there before | verified | Seed #ff567b moved the system accent (system_accent1_500) from #0076e2 to #ab616d; Restore brought back #0076e2 and the setting as it was, bar its timestamp. The overlay change recreates the activity, so the snackbar's Undo is lost; the Restore button stays |
+| Whole-phone colour-vision filter from the vision tool, through Android's daltonizer simulation (values 0 to 3); an ongoing notification turns it off; the person's own correction setting comes back | verified | Through the direct grant and through the shell: on wrote 1 and 2, the notification and the bar appeared; the bar's Turn off and the switch put back 0 and 0. The notification's own Turn off not tried. Screenshots do not show the filter, so how it looks is unchecked | SurfaceFlinger's colour matrix (call 1015) is refused to the shell on Android 15, so severity cannot reach the phone; the daltonizer always shows full strength |
+| Keep working without Shizuku: WRITE_SECURE_SETTINGS granted to WM Chroma itself, so phone colours and the filter work after Shizuku stops | verified | Revoked and granted again from the switch; revoking does not end the app's process |
 
 ## Deferred
 

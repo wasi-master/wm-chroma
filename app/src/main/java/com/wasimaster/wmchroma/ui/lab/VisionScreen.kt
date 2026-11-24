@@ -31,6 +31,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.wasimaster.wmchroma.shell.PhoneFilter
+import com.wasimaster.wmchroma.shell.SecureSettings
+import com.wasimaster.wmchroma.system.FilterNote
+import com.wasimaster.wmchroma.ui.common.openSystemSettings
+import com.wasimaster.wmchroma.ui.common.rememberShellReady
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -122,6 +133,7 @@ fun VisionScreen(onBack: () -> Unit) {
                 val on = host.prefs[S.vision] == kind
                 Switch(on, { host.prefs[S.vision] = if (it) kind else "none"; haptics.click() })
             }
+            PhoneRow(kind)
         }
     }
 }
@@ -132,6 +144,49 @@ private fun Bands(colours: List<androidx.compose.ui.graphics.Color>) {
     if (colours.isEmpty()) { EmptyNote(stringResource(R.string.contrast_need_two)); return }
     Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(64.dp).clip(SquircleShape(16.dp)).border(1.dp, outline, SquircleShape(16.dp))) {
         for (c in colours) Box(Modifier.weight(1f).height(64.dp).background(c).semantics { contentDescription = "" })
+    }
+}
+
+/**
+ * The same simulation over every app, through Android's own display daltonizer. Needs Shizuku,
+ * root, or the secure-settings grant; without one the row says so and opens the System page.
+ */
+@Composable
+private fun PhoneRow(kind: String) {
+    val host = LocalHost.current
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val ready = rememberShellReady() || SecureSettings.direct(context)
+    val showing by PhoneFilter.showing.collectAsState()
+    LaunchedEffect(Unit) { PhoneFilter.current(context) }
+    var busy by remember { mutableStateOf(false) }
+    val failed = stringResource(R.string.system_failed)
+    Row(
+        Modifier.fillMaxWidth().coachTarget("vision-phone").then(if (ready) Modifier else Modifier.clickable { openSystemSettings() })
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.vision_phone), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(if (ready) R.string.vision_phone_sum else R.string.vision_phone_need),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(showing == kind, { on ->
+            if (!ready) { openSystemSettings(); return@Switch }
+            haptics.click()
+            busy = true
+            scope.launch {
+                // One simulation at a time: the in-app preview on top of the phone's would double it.
+                if (on) host.prefs[S.vision] = "none"
+                val ok = if (on) PhoneFilter.set(context, kind) else PhoneFilter.off(context)
+                FilterNote.sync(context)
+                busy = false
+                if (!ok) host.say(failed)
+            }
+        }, enabled = !busy)
     }
 }
 

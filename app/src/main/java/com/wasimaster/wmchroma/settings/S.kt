@@ -19,6 +19,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Info
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Palette
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Style
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Terminal
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
 import com.wasimaster.wmsuite.settings.SettingLevel
 
@@ -32,6 +33,7 @@ enum class Page(val route: String, @StringRes val title: Int, @StringRes val sum
     NAVIGATION("settings/navigation", R.string.page_navigation, R.string.page_navigation_sum, Icons.Outlined.Dashboard, 0xFF5B6B2F),
     MOTION("settings/motion", R.string.page_motion, R.string.page_motion_sum, Icons.Outlined.Animation, 0xFF9C3F5E),
     ACCESSIBILITY("settings/accessibility", R.string.page_accessibility, R.string.page_accessibility_sum, Icons.Outlined.Accessibility, 0xFF2E6B2F),
+    SYSTEM("settings/system", R.string.page_system, R.string.page_system_sum, Icons.Outlined.Terminal, 0xFF6E4B7E),
     ABOUT("settings/about", R.string.page_about, R.string.page_about_sum, Icons.Outlined.Info, 0xFF5A5F66),
     ;
 
@@ -213,6 +215,11 @@ object S : SettingsRegistry() {
         listOf("none" to R.string.c_vision_none, "protan" to R.string.c_vision_protan, "deutan" to R.string.c_vision_deutan, "tritan" to R.string.c_vision_tritan, "achroma" to R.string.c_vision_achroma),
         Page.ACCESSIBILITY, R.string.g_vision, R.string.s_vision, R.string.s_vision_sum, level = SettingLevel.STANDARD,
     )
+
+    // ---- System (Shizuku and root) ----
+    /** Never carried in by a settings file: root is this person's own decision on this phone. */
+    val root = toggle("use_root", false, Page.SYSTEM, R.string.g_access, R.string.s_root, R.string.s_root_sum, portability = Portability.PROTECTED)
+    val shellScreen = toggle("shell_screen", true, Page.SYSTEM, R.string.g_system_screen, R.string.s_shell_screen, R.string.s_shell_screen_sum, level = SettingLevel.STANDARD, portability = Portability.DEVICE)
 
     // ---- About ----
     val depth = choice("settings_depth", "STANDARD", listOf("SIMPLE" to R.string.depth_simple, "STANDARD" to R.string.depth_standard, "EVERYTHING" to R.string.depth_everything), Page.ABOUT, R.string.g_settings, R.string.s_depth)

@@ -37,6 +37,7 @@ include(":data")
 include(":platform")
 include(":capture")
 include(":prefs")
+include(":shell")
 include(":ui:kit")
 include(":ui:pickers")
 

@@ -21,6 +21,9 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.settings.S
+import com.wasimaster.wmchroma.shell.ScreenCap
+import com.wasimaster.wmchroma.shell.ShellAccess
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -35,6 +38,10 @@ import kotlinx.coroutines.launch
  *   to pick from and takes the picture from the notification.
  * - For the live loupe ([EXTRA_LIVE]), it first makes sure WM Chroma may draw over other apps,
  *   then asks for the whole screen and starts the loupe.
+ *
+ * With Shizuku or root (and "Screen pictures without the prompt" on), the snapshot is taken with
+ * `screencap` instead: no consent dialog and no screen-share chip. If that fails it falls back
+ * to MediaProjection, so the shell can only make picking quicker, never break it.
  */
 class ScreenPickActivity : ComponentActivity() {
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -110,6 +117,8 @@ class ScreenPickActivity : ComponentActivity() {
                 ScreenSnapService.grab(this)
                 awaitSnapshot()
             }
+            // From the shell's own "Take picture" notification: the shade is still closing.
+            intent.action == ACTION_SHELL_TAKE -> shellSnap(NOTIFICATION_SETTLE_MS)
             !intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 37 && canEyedrop() ->
                 runCatching { eyedropper.launch(Intent(ACTION_EYE_DROPPER)) }.onFailure { askConsent() }
             // Asked once: after that, without notifications, the picture is taken after a countdown.
@@ -124,9 +133,19 @@ class ScreenPickActivity : ComponentActivity() {
 
     private fun canEyedrop() = Intent(ACTION_EYE_DROPPER).resolveActivity(packageManager) != null
 
+    /** Snapshots through the shell when it can, else through Android's screen-share consent. */
     private fun askConsent() {
+        if (!intent.getBooleanExtra(EXTRA_LIVE, false) && Wiring.prefs(this)[S.shellScreen] && ShellAccess.available) {
+            if (!intent.getBooleanExtra(EXTRA_DELAY, false)) { shellSnap(SHADE_SETTLE_MS); return }
+            waitForShellTake()
+            return
+        }
+        projectionConsent()
+    }
+
+    private fun projectionConsent() {
         if (!told.getBoolean("projection", false)) {
-            explain("projection", R.string.disclose_share_title, R.string.disclose_share_body, onGo = { askConsent() }, onNo = { finish() })
+            explain("projection", R.string.disclose_share_title, R.string.disclose_share_body, onGo = { projectionConsent() }, onNo = { finish() })
             return
         }
         val mpm = getSystemService(MediaProjectionManager::class.java)
@@ -136,6 +155,58 @@ class ScreenPickActivity : ComponentActivity() {
             mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
         } else mpm.createScreenCaptureIntent()
         runCatching { consent.launch(ask) }.onFailure { finish() }
+    }
+
+    /** Takes the screen as it is after [wait] ms (for the shade or this window to get out of the way). */
+    private fun shellSnap(wait: Long) {
+        lifecycleScope.launch {
+            delay(wait)
+            val b = ScreenCap.take(applicationContext)
+            when {
+                // Shizuku died or root was refused: the ordinary way still works.
+                b == null -> projectionConsent()
+                ScreenCap.blank(b) -> { Toast.makeText(this@ScreenPickActivity, R.string.snap_secure, Toast.LENGTH_LONG).show(); finish() }
+                else -> {
+                    Snapshots.last = b
+                    open(MainActivity.EXTRA_GO, "capture/snapshot")
+                }
+            }
+        }
+    }
+
+    /**
+     * From inside the app: step aside so the person can open what they want, and take the
+     * picture when they tap the notification. Without notifications, after a countdown.
+     */
+    private fun waitForShellTake() {
+        val take = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_SHELL_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val canNotify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (canNotify) {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm.createNotificationChannel(android.app.NotificationChannel(SHELL_CHANNEL, getString(R.string.shell_snap_channel), android.app.NotificationManager.IMPORTANCE_HIGH))
+            val pi = android.app.PendingIntent.getActivity(this, 3, take, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            val note = android.app.Notification.Builder(this, SHELL_CHANNEL)
+                .setSmallIcon(R.drawable.ic_tile_pick)
+                .setContentTitle(getString(R.string.shell_snap_title))
+                .setContentText(getString(R.string.shell_snap_text))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setTimeoutAfter(WAIT_LIMIT_MS)
+                .build()
+            nm.notify(SHELL_NOTE_ID, note)
+        } else {
+            val app = applicationContext
+            Wiring.io.launch {
+                delay(COUNTDOWN_MS)
+                ScreenCap.take(app)?.takeUnless { ScreenCap.blank(it) }?.let { b ->
+                    // The app opens it when it is next shown; see ChromaApp.
+                    Snapshots.last = b
+                    Snapshots.result.value = Snap.Ready(b)
+                }
+            }
+        }
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
     }
 
     private fun awaitSnapshot() {
@@ -176,6 +247,15 @@ class ScreenPickActivity : ComponentActivity() {
         const val EXTRA_DELAY = "com.wasimaster.wmchroma.DELAY"
         const val EXTRA_LIVE = "com.wasimaster.wmchroma.LIVE"
         const val ACTION_TAKE = "com.wasimaster.wmchroma.TAKE"
+        const val ACTION_SHELL_TAKE = "com.wasimaster.wmchroma.SHELL_TAKE"
+        private const val SHELL_CHANNEL = "shell_snap"
+        private const val SHELL_NOTE_ID = 8
+        /** Quick Settings closing after a tile tap. */
+        private const val SHADE_SETTLE_MS = 450L
+        /** The notification shade closing after the notification is tapped. */
+        private const val NOTIFICATION_SETTLE_MS = 700L
+        private const val COUNTDOWN_MS = 6000L
+        private const val WAIT_LIMIT_MS = 5 * 60_000L
         // Android 17's system eyedropper, named by value so the app builds against any SDK.
         private const val ACTION_EYE_DROPPER = "android.intent.action.OPEN_EYE_DROPPER"
         private const val EXTRA_COLOUR = "android.intent.extra.COLOR"

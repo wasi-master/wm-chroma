@@ -23,6 +23,10 @@ class ChromaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Shizuku's binder arrives on its own; root is asked for only once Use root is on.
+        com.wasimaster.wmchroma.shell.ShellAccess.rootAllowed = { Wiring.prefs(this)[S.root] }
+        com.wasimaster.wmchroma.shell.ShellAccess.init(this)
+        scope.launch(Dispatchers.IO) { com.wasimaster.wmchroma.system.FilterNote.sync(this@ChromaApp) }
         scope.launch(Dispatchers.IO) { Wiring.loadNames(this@ChromaApp) }
         // Widgets follow the library and the editor, at most once a second.
         scope.launch {
@@ -52,6 +56,9 @@ sealed interface Pending {
 
     /** Open a tab or a screen. */
     data class Go(val route: String) : Pending
+
+    /** Open a screen on top of the one showing, so Back returns to it. */
+    data class Open(val route: String) : Pending
 }
 
 object Wiring {

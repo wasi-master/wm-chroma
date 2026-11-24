@@ -105,6 +105,8 @@ fun SettingsPageScreen(page: Page, onBack: () -> Unit, open: (String) -> Unit) {
             host.offerUndoNow(context.getString(R.string.reset_done, changed)) { p.restore(before) }
         }) { Icon(Icons.Outlined.RestartAlt, stringResource(R.string.reset_page)) }
     }) {
+        // The System page draws its own rows around its two settings: most of it is live state.
+        if (page == Page.SYSTEM) { SystemRows(); return@WmScreen }
         for ((group, list) in groups) {
             val shown = list.filter { it.control !is Control.Custom || it.key in customRows }
             if (shown.isEmpty()) continue

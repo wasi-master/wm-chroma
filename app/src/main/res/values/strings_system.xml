@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings: System page (Shizuku and root) -->
+    <string name="page_system">System</string>
+    <string name="page_system_sum">Shizuku or root: the screen without prompts, the phone\'s own colours</string>
+    <string name="g_access">Access</string>
+    <string name="g_system_screen">Screen</string>
+    <string name="g_system_colours">Phone colours</string>
+
+    <string name="shizuku">Shizuku</string>
+    <string name="shizuku_ready">Allowed. WM Chroma can do what adb can</string>
+    <string name="shizuku_ask">Running. Allow WM Chroma to use it</string>
+    <string name="shizuku_stopped">Installed but not running. Start it in Shizuku, then come back</string>
+    <string name="shizuku_missing">Not installed. Shizuku lets an app do what adb can, without root</string>
+    <string name="shizuku_allow">Allow</string>
+    <string name="shizuku_open">Open</string>
+    <string name="shizuku_get">Get it</string>
+    <string name="shizuku_denied">Shizuku was told not to ask again. Allow WM Chroma in Shizuku\'s list of apps</string>
+    <string name="shizuku_unavailable">Shizuku is not running</string>
+
+    <string name="s_root">Use root</string>
+    <string name="s_root_sum">When Shizuku is not allowed, commands go through su. Your root manager asks the first time</string>
+    <string name="root_missing">No su on this phone</string>
+    <string name="shell_check">Check access</string>
+    <string name="shell_check_sum">Runs one harmless command to see who it runs as</string>
+    <string name="shell_as_shell">Works: commands run as the shell user</string>
+    <string name="shell_as_root">Works: commands run as root</string>
+    <string name="shell_none">No access yet. Allow Shizuku or turn on Use root</string>
+    <string name="shell_failed">No answer. With root, allow WM Chroma in your root manager</string>
+    <string name="shell_checking">Checking…</string>
+    <string name="shell_needed">Needs Shizuku or root first</string>
+
+    <string name="s_shell_screen">Screen pictures without the prompt</string>
+    <string name="s_shell_screen_sum">Picking from the screen takes the picture through Shizuku or root: no screen-share dialog and no recording chip</string>
+    <string name="skip_prompt">Skip the screen-share prompt</string>
+    <string name="skip_prompt_sum">Android lets WM Chroma share the screen without asking, so the live loupe starts at once. Stays until you turn it off here</string>
+
+    <string name="write_secure">Keep working without Shizuku</string>
+    <string name="write_secure_sum">Lets WM Chroma change secure settings itself, so phone colours and the colour-vision filter still work after Shizuku stops or the phone restarts</string>
+    <string name="phone_colours">Phone colours</string>
+    <string name="phone_colours_wallpaper">Made from the wallpaper</string>
+    <string name="phone_colours_seed">Made from %1$s, %2$s</string>
+    <string name="phone_colours_unknown">Not known</string>
+    <string name="phone_colours_how">Set them from any colour in the Lab\'s Material theme tool</string>
+    <string name="phone_colours_restore">Restore</string>
+    <string name="phone_colours_restored">Phone colours are back as they were</string>
+    <string name="phone_filter">Colour-vision filter</string>
+    <string name="phone_filter_on">On the whole phone: %1$s</string>
+    <string name="phone_filter_off">Off. Turn it on from the Lab\'s colour vision tool</string>
+    <string name="phone_filter_turn_off">Turn off</string>
+    <string name="system_failed">The phone did not take the change</string>
+
+    <!-- Theme tool -->
+    <string name="theme_phone">Use on this phone</string>
+    <string name="theme_phone_note">Sets the phone\'s own colours from this seed and style: the launcher, quick settings and every app with dynamic colour change with it. The phone builds them itself, so they can differ a little from the preview.</string>
+    <string name="theme_phone_set_note">The phone takes one seed, so the set\'s leading colour is used.</string>
+    <string name="theme_phone_apply">Use on phone</string>
+    <string name="theme_phone_done">Phone colours set</string>
+
+    <!-- Vision tool -->
+    <string name="vision_phone">Whole phone</string>
+    <string name="vision_phone_sum">Every app shows colours this way, through Android\'s own simulation, always at full strength. A notification turns it off</string>
+    <string name="vision_phone_need">Needs Shizuku or root, set up in Settings, System</string>
+    <string name="vision_banner_phone">Whole phone shows: %1$s</string>
+
+    <!-- Notifications -->
+    <string name="filter_channel">Colour-vision filter</string>
+    <string name="filter_note_title">Colour-vision filter on: %1$s</string>
+    <string name="filter_note_text">Every app shows colours this way</string>
+    <string name="shell_snap_channel">Screen picker</string>
+    <string name="shell_snap_title">Ready to pick from the screen</string>
+    <string name="shell_snap_text">Open what you want to pick from, then tap here</string>
+</resources>

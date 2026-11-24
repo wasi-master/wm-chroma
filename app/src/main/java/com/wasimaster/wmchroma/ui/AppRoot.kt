@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -191,6 +192,7 @@ private fun Shell() {
             Wiring.pending.value = null
             when (pending) {
                 is Pending.Go -> nav.goTab(pending.route)
+                is Pending.Open -> nav.navigate(pending.route) { launchSingleTop = true }
                 // Applied here, not in the Pick screen: this collector clears the value, so a second
                 // one there would miss it whenever this ran first or Pick was not on screen yet.
                 is Pending.Edit -> {
@@ -277,17 +279,27 @@ private fun Shell() {
 @Composable
 private fun VisionBanner() {
     val host = LocalHost.current
-    val kind = Kind.of(host.prefs[S.vision])
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val phone by com.wasimaster.wmchroma.shell.PhoneFilter.showing.collectAsState()
+    // The whole phone's filter colours this app too, so it is named here as well.
+    val kind = phone?.let { Kind.of(it) } ?: Kind.of(host.prefs[S.vision])
     AnimatedVisibility(kind != Kind.NONE) {
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
                 Text(
-                    stringResource(com.wasimaster.wmchroma.R.string.vision_banner, com.wasimaster.wmchroma.ui.lab.visionName(kind)),
+                    stringResource(if (phone != null) com.wasimaster.wmchroma.R.string.vision_banner_phone else com.wasimaster.wmchroma.R.string.vision_banner, com.wasimaster.wmchroma.ui.lab.visionName(kind)),
                     Modifier.weight(1f).padding(horizontal = 10.dp),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 2,
                 )
-                TextButton(onClick = { host.prefs[S.vision] = "none" }) { Text(stringResource(com.wasimaster.wmchroma.R.string.vision_banner_off)) }
+                TextButton(onClick = {
+                    host.prefs[S.vision] = "none"
+                    if (phone != null) scope.launch {
+                        com.wasimaster.wmchroma.shell.PhoneFilter.off(context)
+                        com.wasimaster.wmchroma.system.FilterNote.sync(context)
+                    }
+                }) { Text(stringResource(com.wasimaster.wmchroma.R.string.vision_banner_off)) }
             }
         }
     }

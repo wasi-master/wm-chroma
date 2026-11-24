@@ -95,6 +95,7 @@ dependencies {
     implementation(project(":platform"))
     implementation(project(":capture"))
     implementation(project(":prefs"))
+    implementation(project(":shell"))
     implementation(project(":ui:kit"))
     implementation(project(":ui:pickers"))
 

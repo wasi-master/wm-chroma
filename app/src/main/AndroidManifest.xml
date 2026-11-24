@@ -12,6 +12,11 @@
          asked for only when they start the loupe. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- Never granted at install. The System settings page can grant it through Shizuku or root
+         when the person asks, so the phone's colours and colour-vision filter can be changed
+         without Shizuku running. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- CameraX's video module (pulled in by camera-view) brings media3, which asks for this to
@@ -167,6 +172,11 @@
             android:name=".loupe.LiveLoupeService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <!-- The colour-vision filter notification's Turn off. -->
+        <receiver
+            android:name=".system.FilterOffReceiver"
+            android:exported="false" />
 
         <service
             android:name=".tiles.CameraTileService"
