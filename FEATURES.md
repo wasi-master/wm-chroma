@@ -59,6 +59,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Wallpaper colours: the wallpaper's own colours and, from Android 12, the system palettes made from it, saved as a palette in one tap | built | |
 | Colour-vision preview on the camera's live picture | built | Shader on linear light from Android 13; a matrix on encoded values below that |
 | Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | verified | Reading, name, steadiness ring, exposure hold (reports Held) and freeze with Find palette seen on the phone. White card and torch not tried |
+| Live loupe: a magnifier over any app that reads the screen as it moves, Keep and Close on it, fine movement after holding still | built | Never dims the screen. Samples through the open centre of its own crosshair, so it never reads itself. Needs the display-over-apps permission and whole-screen consent; not yet tried on the phone |
 | Screen picker: Android 17 eyedropper from the tile; MediaProjection snapshot below 17; wait-and-notify mode from inside the app | built | Needs the phone: consent flow and protected-content check |
 | Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | Harmonies seen on the phone |
 | Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
@@ -87,7 +88,6 @@ Everything below marked built compiles in the release build with R8, passes `./g
 
 | Feature | Reason |
 |---|---|
-| Live screen loupe that follows a drag | Needs a phone to judge whether it can run without freezing the screen it samples |
 | HCT plane | HCT is offered as sliders |
 | Pantone and RAL data | Licensed; people can import their own lists as reference libraries |
 | ICC-accurate CMYK | Needs printer profiles; CMYK is labelled approximate |
