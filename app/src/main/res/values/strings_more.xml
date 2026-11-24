@@ -3,6 +3,25 @@
     <!-- Pick -->
     <string name="outside_note">Hex and rgb() give the right half. oklch() keeps the whole colour.</string>
 
+    <string name="p_square">Square</string>
+    <string name="p_wheel">Wheel</string>
+    <string name="p_spectrum">Spectrum</string>
+    <string name="p_grid">Grid</string>
+    <string name="p_rgb">RGB</string>
+    <string name="p_hsl">HSL</string>
+    <string name="p_oklch">OKLCH</string>
+    <string name="p_lch">CIE LCH</string>
+    <string name="s_show_alpha">Opacity slider</string>
+    <string name="s_show_alpha_sum">Show it under every picker. It also shows whenever the colour is see-through</string>
+    <string name="wheel_name">Colour wheel</string>
+    <string name="wheel_hue_up">Turn hue on</string>
+    <string name="wheel_hue_down">Turn hue back</string>
+    <string name="grid_name">Colour grid</string>
+    <string name="previous_colour">Previous colour, %1$s. Tap to go back to it</string>
+    <string name="recent_colours">Recent</string>
+    <string name="nearby_lighter">Lighter and darker</string>
+    <string name="nearby_vivid">More and less vivid</string>
+
     <!-- Capture -->
     <string name="tile_camera">Camera colour</string>
     <string name="probe_count">Colours: %1$d</string>

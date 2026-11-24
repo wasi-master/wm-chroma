@@ -29,6 +29,8 @@ class Shots {
 
     private fun shot(name: String, dark: Boolean = false, before: () -> Unit = {}, content: @Composable () -> Unit) {
         if (dark) RuntimeEnvironment.setQualifiers("+night")
+        // Wiring is a singleton, so settings outlive a test; start each still from the default picker.
+        picker("hsv")
         before()
         rule.setContent { content() }
         rule.waitForIdle()
@@ -45,11 +47,22 @@ class Shots {
 
     @Test fun pickDark() = shot("pick-dark", dark = true) { AppRoot() }
 
+    private fun picker(id: String) { Wiring.prefs(RuntimeEnvironment.getApplication())[com.wasimaster.wmchroma.settings.S.model] = id }
+
+    @Test fun pickWheel() = shot("pick-wheel", before = { picker("wheel") }) { AppRoot() }
+
+    @Test fun pickSpectrum() = shot("pick-spectrum", before = { picker("spectrum") }) { AppRoot() }
+
+    @Test fun pickGrid() = shot("pick-grid", before = { picker("grid") }) { AppRoot() }
+
+    @Test fun pickRgb() = shot("pick-rgb", before = { picker("rgb") }) { AppRoot() }
+
     /**
      * The plane must not move when the colour crosses the sRGB edge: anything in the header that
      * changes height then shifts the plane under the finger, and a held drag flickers back and forth.
      */
     @Test fun planeHoldsStillAcrossTheGamutEdge() {
+        picker("hsv")
         val session = Wiring.session(RuntimeEnvironment.getApplication())
         session.commit(com.wasimaster.wmchroma.engine.parse.Parse.colour("#cb6440")!!)
         rule.setContent { AppRoot() }

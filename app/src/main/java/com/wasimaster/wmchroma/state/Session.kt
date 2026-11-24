@@ -29,6 +29,13 @@ class Session(initial: Colour = DEFAULT) {
     var canRedo by mutableStateOf(false)
         private set
 
+    /** The colour settled on before [committed], for an old-beside-new swatch; null at the start. */
+    var previous by mutableStateOf<Colour?>(null)
+        private set
+
+    /** What the new colour is set against: during a drag the colour it started from, otherwise [previous]. */
+    val old: Colour? get() = if (colour != committed) committed else previous
+
     /** Called after each commit, so the store can keep it. */
     var onCommit: ((Colour) -> Unit)? = null
 
@@ -70,6 +77,7 @@ class Session(initial: Colour = DEFAULT) {
         c.oklch.c3.takeIf { !it.isNaN() }?.let { hue = it }
         canUndo = past.isNotEmpty()
         canRedo = future.isNotEmpty()
+        previous = past.lastOrNull()
         onCommit?.invoke(c)
     }
 

@@ -54,6 +54,9 @@ private data class TrackKey(val base: Colour, val channel: Int, val gamut: Gamut
 
 private const val TRACK_PX = 120
 
+/** How fast the thumb follows the finger at each distance from the track: whole, half, quarter, tenth. */
+private val FINE = floatArrayOf(1f, 0.5f, 0.25f, 0.1f)
+
 /**
  * One coordinate of one space, as a slider whose track shows what each position would look
  * like. [colour] must be in the slider's space. [channel] 3 is alpha.
@@ -140,6 +143,11 @@ fun ChannelSlider(
                         var c = at(down.position.x, w, inDetent)
                         change(c)
                         var moved = false
+                        // Fine adjustment: the farther the finger strays from the track, the
+                        // slower the thumb follows it, in four steps, with a tick at each change.
+                        var x = down.position.x
+                        var tier = 0
+                        val step = 48.dp.toPx()
                         while (true) {
                             val ev = awaitPointerEvent()
                             val p = ev.changes.firstOrNull { it.id == down.id } ?: break
@@ -147,7 +155,11 @@ fun ChannelSlider(
                             if (p.positionChange() != Offset.Zero) {
                                 moved = true
                                 p.consume()
-                                c = at(p.position.x, w, inDetent)
+                                val away = abs(p.position.y - size.height / 2f)
+                                val t = (away / step).toInt().coerceIn(0, 3)
+                                if (t != tier) { tier = t; haptics.tick() }
+                                x = (x + p.positionChange().x * FINE[tier]).coerceIn(0f, w)
+                                c = at(x, w, inDetent)
                                 change(c)
                             }
                         }
@@ -180,22 +192,7 @@ fun ChannelSlider(
                 drawCircle(Color.White, tr - 2.dp.toPx(), Offset(cx, size.height / 2), style = Stroke(3.dp.toPx()))
                 drawCircle(Color.Black.copy(alpha = 0.4f), tr - 0.5.dp.toPx(), Offset(cx, size.height / 2), style = Stroke(1.dp.toPx()))
                 // While held, the colour being made floats above the thumb, clear of the finger.
-                val shownFor = ((grow - 1f) / 0.15f).coerceIn(0f, 1f)
-                if (shownFor > 0.01f) {
-                    val bw = 52.dp.toPx(); val bh = 36.dp.toPx(); val lift = 10.dp.toPx()
-                    val left = (cx - bw / 2).coerceIn(0f, size.width - bw)
-                    val top = -bh - lift
-                    val corner = CornerRadius(12.dp.toPx())
-                    val body = androidx.compose.ui.geometry.RoundRect(left, top, left + bw, top + bh, corner)
-                    val tip = Path().apply { moveTo(cx - 7.dp.toPx(), top + bh - 1); lineTo(cx, top + bh + 7.dp.toPx()); lineTo(cx + 7.dp.toPx(), top + bh - 1); close() }
-                    val outline = Path().apply { addRoundRect(body); addPath(tip) }
-                    drawPath(outline, Color.Black.copy(alpha = 0.35f * shownFor), style = Stroke(4.dp.toPx()))
-                    // Filled by its own outline: the bubble sits above this canvas, where a plain
-                    // rectangle fill would not reach.
-                    if (fill.alpha < 0.999f) drawPath(outline, cc.checkerA.copy(alpha = shownFor))
-                    drawPath(outline, fill.copy(alpha = fill.alpha * shownFor))
-                    drawPath(outline, Color.White.copy(alpha = shownFor), style = Stroke(2.dp.toPx()))
-                }
+                colourBubble(Offset(cx, size.height / 2), fill, ((grow - 1f) / 0.15f).coerceIn(0f, 1f), cc.checkerA)
             }
         }
         Text(

@@ -54,6 +54,14 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Pick: split swatch for colours outside sRGB, the right half showing what hex and rgb() will give | built | |
 | Pick: hue detents at harmony partners of the colour before the drag and at hues already in the tray | built | Joins the even steps from settings; hues within 2° count once |
 | Pick: OKLCH, HSV, HSL and LCH planes with gamut edge, detents, sliders, entry, paste chip, undo/redo | verified | Dragging the plane and hue slider in the release build: 3.7% janky frames, none missing vsync. The screen is a lazy list so rows below the fold are not laid out during a drag |
+| Pick: eight ways to pick, chosen from chips above the area: Square (HSV, the default), Wheel, Spectrum, Grid, RGB, HSL, OKLCH and CIE LCH. The sliders below follow the chosen one; other slider sets are opt-in in settings | verified | On the OPPO: Square, Wheel, Spectrum, Grid and OKLCH each drawn and picked from. The Grid rings the cell matching the colour |
+| Pick: the plane holds still as a drag crosses the sRGB edge | built | The out-of-sRGB note shows on tapping the gamut tag instead of under it, so the header keeps its height. A test compares the plane's position for colours on both sides of the edge |
+| Pick: a swatch of the colour being made floats above the finger on the plane, wheel and sliders | verified | On the OPPO, on the wheel and spectrum during a held drag |
+| Pick: old and new colour side by side in the big swatch; tapping the old side goes back to it | verified | On the OPPO the old colour showed as a sliver beside the new one after a pick. Tapping it not tried |
+| Pick: fine slider drag; moving the finger up or down away from the track slows the thumb to a half, a quarter and a tenth, with a tick at each step | built | Not tried on a phone |
+| Pick: lighter-and-darker and more-and-less-vivid strips around the colour, and a row of recent colours | verified | On the OPPO, the strips under the OKLCH sliders. Steps that clamp to the same colour show once |
+| Pick: opacity slider hidden unless turned on in settings or the colour is already see-through | built | |
+| Pick: in wide colour, plane and slider tracks drawn as half-float images; diagnostics shows an 8-bit and a half-float ramp side by side | built | Meant for 10-bit and deeper panels such as the Redmi's. Not yet compared on it |
 | Capture tab | built | |
 | Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | A slider sets how many colours to find, 3 to 8, and finds them again on release |
 | Wallpaper colours: the wallpaper's own colours and, from Android 12, the system palettes made from it, saved as a palette in one tap | verified | On the Redmi: 15 colours, the wallpaper's three and twelve system tones, saved and opened in one tap |
@@ -89,6 +97,9 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Feature | Reason |
 |---|---|
 | HCT plane | HCT is offered as sliders |
+| Okhsv square | The Square uses HSV, which most people know from other apps; OKLCH is there for even perceptual steps |
+| Pinch to zoom on the plane | Fine slider drag gives small steps instead |
+| Out-of-gamut hatching on slider tracks | The plane shows the gamut edge, and the gamut tag says when a colour is outside sRGB |
 | Pantone and RAL data | Licensed; people can import their own lists as reference libraries |
 | ICC-accurate CMYK | Needs printer profiles; CMYK is labelled approximate |
 | https share links | Need hosting; share codes and QR work offline |

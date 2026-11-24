@@ -6,10 +6,13 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.derivedStateOf
@@ -51,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +93,9 @@ import com.wasimaster.wmchroma.ui.kit.shown
 import com.wasimaster.wmchroma.ui.pickers.ChannelSlider
 import com.wasimaster.wmchroma.ui.pickers.PlaneView
 import com.wasimaster.wmchroma.ui.pickers.PlaneWords
+import com.wasimaster.wmchroma.ui.pickers.WheelView
+import com.wasimaster.wmchroma.ui.pickers.WheelWords
+import com.wasimaster.wmchroma.ui.pickers.GridPicker
 import com.wasimaster.wmchroma.ui.pickers.hueOn
 import com.wasimaster.wmchroma.ui.pickers.isAchromatic
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Redo
@@ -131,7 +138,7 @@ fun PickScreen(open: (String) -> Unit) {
         // format list below the fold would otherwise re-measure their text on every frame.
         val names = rememberNames() ?: com.wasimaster.wmchroma.engine.names.Names.Empty
         val formats = shownFormats(p, names)
-        val modelSpace = Plane.of(p[S.model]).space
+        val modelSpace = Picker.of(p[S.model]).space
         val sliderSets = SLIDER_SPACES.filter { it.first in p[S.sliders] && it.second != modelSpace }
         val list = rememberLazyListState()
         // Once the big swatch has scrolled away, a slim bar keeps the colour being edited in view.
@@ -140,6 +147,8 @@ fun PickScreen(open: (String) -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("header") { Header(session.colour, onEdit = { entering = true }) }
             item("editor") { Column { Editor() } }
+            item("nearby") { Nearby(session.colour) }
+            item("recent") { Recent() }
             items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
             item("formats") {
                 Spacer(Modifier.height(16.dp))
@@ -199,14 +208,26 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
     val spokenText = spoken(p, colour, name)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val outside = fits(colour) != Gamut.SRGB
+        // The colour came from: a sliver beside the new one, tap to go back. The pair always
+        // takes the same width, so nothing below moves when the sliver comes and goes.
+        val old = host.session.old?.takeIf { it != colour }
+        val oldLabel = old?.let { stringResource(R.string.previous_colour, com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it)) }
+        Row(Modifier.size(width = 132.dp, height = 104.dp).clip(SquircleShape(22.dp))) {
+            if (old != null) Box(
+                Modifier.width(30.dp).fillMaxHeight().background(old.shown())
+                    .clickable(onClickLabel = oldLabel) { if (host.session.colour == host.session.committed) host.session.undo() else host.session.commit(old) }
+                    .semantics { contentDescription = oldLabel.orEmpty() },
+            )
         SplitSwatch(
             colour, outside,
             Modifier
-                .size(width = 132.dp, height = 104.dp)
+                .weight(1f).fillMaxHeight()
                 .dropTarget("editor") { o, _ -> host.session.commit(o.colour) }
                 .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.detail_title), onLongClick = { host.openDetail(colour) }) { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
             spokenText,
+            square = old != null,
         )
+        }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,8 +256,9 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
  * the nearest colour inside sRGB. Side by side, the loss can be judged before copying.
  */
 @Composable
-private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, label: String) {
-    val shape = SquircleShape(22.dp)
+private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, label: String, square: Boolean = false) {
+    // Square-edged when it sits beside the old colour: the pair is rounded as one.
+    val shape = if (square) androidx.compose.ui.graphics.RectangleShape else SquircleShape(22.dp)
     Box(modifier) {
         Swatch(colour, Modifier.matchParentSize(), shape, label = label)
         if (outside) {
@@ -323,57 +345,163 @@ private fun ContrastStrip(c: Colour) {
     }
 }
 
+/**
+ * The ways to pick, in the order the chips show them: the familiar ones first, the specialist
+ * planes last. Each brings the sliders of its own model; the grid brings none.
+ */
+private enum class Picker(val id: String, @androidx.annotation.StringRes val label: Int, val plane: Plane?, val space: Space?) {
+    SQUARE("hsv", R.string.p_square, Plane.HSV, Space.HSV),
+    WHEEL("wheel", R.string.p_wheel, null, Space.HSV),
+    SPECTRUM("spectrum", R.string.p_spectrum, Plane.SPECTRUM, Space.HSL),
+    GRID("grid", R.string.p_grid, null, null),
+    RGB("rgb", R.string.p_rgb, null, Space.SRGB),
+    HSL("hsl", R.string.p_hsl, Plane.HSL, Space.HSL),
+    OKLCH("oklch", R.string.p_oklch, Plane.OKLCH, Space.OKLCH),
+    LCH("lch", R.string.p_lch, Plane.LCH, Space.LCH),
+    ;
+
+    companion object {
+        fun of(id: String) = entries.firstOrNull { it.id == id } ?: SQUARE
+    }
+}
+
 @Composable
 private fun Editor() {
     val host = LocalHost.current
     val p = host.prefs
     val session = host.session
+    val haptics = rememberHaptics()
     val colour = session.colour
-    val plane = Plane.of(p[S.model])
-    val hue = com.wasimaster.wmchroma.ui.pickers.hueOn(plane, colour, session.hue)
-    val words = PlaneWords(
-        stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
-        stringResource(R.string.plane_more), stringResource(R.string.plane_less),
-    )
+    val picker = Picker.of(p[S.model])
     val describe: (Colour) -> String = { Describe.plain(it) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The familiar squares first; OKLCH and CIE LCH are there for those who want them.
-        for (pl in listOf(Plane.HSV, Plane.HSL, Plane.OKLCH, Plane.LCH)) {
-            FilterChip(selected = pl == plane, onClick = { p[S.model] = pl.id }, label = { Text(stringResource(planeLabel(pl))) })
+        for (pk in Picker.entries) {
+            FilterChip(selected = pk == picker, onClick = { if (pk != picker) { p[S.model] = pk.id; haptics.tick() } }, label = { Text(stringResource(pk.label)) })
         }
     }
-    PlaneView(
-        plane = plane, hue = hue, colour = colour, words = words, describe = describe,
-        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.2f),
-        showFence = p[S.fence], useP3 = p[S.fenceP3],
-        onChange = { session.preview(it) },
-        onCommit = { session.commit(it) },
-    )
-    Spacer(Modifier.height(8.dp))
-    val inPlane = colour.to(plane.space).let { s -> if (s[plane.space.hueIndex].isNaN()) s.with(plane.space.hueIndex, hue) else s }
-    val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
-    val anchorHue = hueOn(plane, session.committed, session.hue)
-    val detents = remember(p[S.detents], p[S.detentStep], plane, anchorHue, tray) {
-        if (!p[S.detents]) emptyList() else hueDetents(plane, p[S.detentStep], anchorHue, tray.map { it.colour })
+    // Every picker's area has the same shape, so switching between them moves nothing below.
+    val area = Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.2f)
+    val plane = picker.plane
+    when {
+        plane != null -> PlaneView(
+            plane = plane, hue = plane.fixedOf(colour, session.hue), colour = colour,
+            words = PlaneWords(
+                stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
+                stringResource(R.string.plane_more), stringResource(R.string.plane_less),
+            ),
+            describe = describe, modifier = area,
+            showFence = p[S.fence], useP3 = p[S.fenceP3],
+            onChange = { session.preview(it) },
+            onCommit = { session.commit(it) },
+        )
+        picker == Picker.WHEEL -> WheelView(
+            colour = colour, fallbackHue = session.hue,
+            words = WheelWords(stringResource(R.string.wheel_name), stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.wheel_hue_up), stringResource(R.string.wheel_hue_down)),
+            describe = describe, modifier = area,
+            onChange = { session.preview(it) },
+            onCommit = { session.commit(it) },
+        )
+        picker == Picker.GRID -> GridPicker(colour, describe, area) { session.commit(it) }
     }
-    // One set of sliders, for the model chosen above, in that model's own order: H S V under the
-    // square, L C H under OKLCH. Then alpha. Other models' sliders are opt-in, in settings.
-    val space = plane.space
+    if (picker != Picker.RGB) Spacer(Modifier.height(8.dp))
+    val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        for (i in 0..2) {
-            val isHue = i == space.hueIndex
+        // One set of sliders, for the model of the picker above, in that model's own order:
+        // H S V under the square, L C H under OKLCH. Other models' sets are opt-in, in settings.
+        picker.space?.let { space ->
+            val inSpace = colour.to(space).let { s -> if (space.hueIndex >= 0 && s[space.hueIndex].isNaN()) s.with(space.hueIndex, session.hue) else s }
+            val anchorHue = if (space.hueIndex >= 0) session.committed.to(space)[space.hueIndex].takeIf { !it.isNaN() } ?: session.hue else 0.0
+            val detents = remember(p[S.detents], p[S.detentStep], space, anchorHue, tray) {
+                if (!p[S.detents] || space.hueIndex < 0) emptyList() else hueDetents(space, p[S.detentStep], anchorHue, tray.map { it.colour })
+            }
+            for (i in 0..2) {
+                val isHue = i == space.hueIndex
+                ChannelSlider(
+                    inSpace, i, space.channels[i].id.take(1).uppercase(), channelText(space, i, inSpace[i], p[S.precision]),
+                    detents = if (isHue) detents else emptyList(), detentPull = if (isHue) 3.0 else 0.0,
+                    trackColour = if (isHue) hueTrack(space, inSpace) else inSpace,
+                    onChange = { c -> if (isHue) session.hue = c[i]; session.preview(c) },
+                    onCommit = { c -> if (isHue) session.hue = c[i]; session.commit(c) },
+                )
+            }
+        }
+        // Opacity is out of the way until asked for, or until the colour is see-through.
+        if (p[S.showAlpha] || colour.alpha < 0.999) {
             ChannelSlider(
-                inPlane, i, space.channels[i].id.take(1).uppercase(), channelText(space, i, inPlane[i], p[S.precision]),
-                detents = if (isHue) detents else emptyList(), detentPull = if (isHue) 3.0 else 0.0,
-                trackColour = if (isHue) hueTrack(plane, inPlane) else inPlane,
-                onChange = { c -> if (isHue) session.hue = c[i]; session.preview(c) },
-                onCommit = { c -> if (isHue) session.hue = c[i]; session.commit(c) },
+                colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
+                onChange = { session.preview(it) }, onCommit = { session.commit(it) },
             )
         }
-        ChannelSlider(
-            inPlane, 3, stringResource(R.string.ch_alpha), channelText(space, 3, colour.alpha),
-            onChange = { session.preview(it) }, onCommit = { session.commit(it) },
-        )
+    }
+}
+
+private const val NEARBY = 9
+
+/**
+ * Two strips of neighbours, lightness and vividness, in even OKLCH steps with the colour in the
+ * middle: the next shade along in one tap, as Krita's shade selector and Coolors' shades give.
+ */
+@Composable
+private fun Nearby(colour: Colour) {
+    val session = LocalHost.current.session
+    val haptics = rememberHaptics()
+    val base = colour.to(Space.OKLCH).let { if (it.c3.isNaN()) it.with(2, session.hue) else it }
+    val lighter = remember(base) { strip(List(NEARBY) { k -> base.with(0, (base.c1 + (NEARBY / 2 - k) * 0.075).coerceIn(0.04, 0.98)).mapped() }) }
+    val vivid = remember(base) { strip(List(NEARBY) { k -> base.with(1, (base.c2 + (k - NEARBY / 2) * 0.03).coerceAtLeast(0.0)).mapped() }) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((title, strip) in listOf(R.string.nearby_lighter to lighter, R.string.nearby_vivid to vivid)) {
+            Text(stringResource(title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().height(36.dp).clip(SquircleShape(12.dp))) {
+                for ((c, here) in strip) {
+                    val label = "${Describe.plain(c)}, ${com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c)}"
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().background(c.shown())
+                            .then(if (here) Modifier.border(2.dp, androidx.compose.ui.graphics.Color.White) else Modifier)
+                            .semantics { contentDescription = label; selected = here }
+                            .clickable(enabled = !here) { haptics.click(); session.commit(c) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A strip of neighbours with the colour being edited in the middle, flagged; steps that land on
+ * the same sRGB colour as the one before (clamped at white, black or grey) show once.
+ */
+private fun strip(cs: List<Colour>): List<Pair<Colour, Boolean>> {
+    val mid = cs.size / 2
+    val hex = cs.map { com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it) }
+    val out = ArrayList<Pair<Colour, Boolean>>()
+    var last = ""
+    cs.forEachIndexed { k, c ->
+        if (k != mid && (hex[k] == hex[mid] || hex[k] == last)) return@forEachIndexed
+        out += c to (k == mid); last = hex[k]
+    }
+    return out
+}
+
+/** The colours most recently picked, kept, copied or captured, newest first: one tap to use again. */
+@Composable
+private fun Recent() {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val recent by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.HistoryItem>()) { it.history(40) }
+    val colours = remember(recent) { recent.map { it.colour }.distinctBy { com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it) }.take(12) }
+    if (colours.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(stringResource(R.string.recent_colours), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in colours) {
+                val label = "${Describe.plain(c)}, ${com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c)}"
+                Swatch(
+                    c,
+                    Modifier.size(40.dp).clickable { haptics.click(); host.session.commit(c) }.semantics { contentDescription = label },
+                    SquircleShape(12.dp),
+                )
+            }
+        }
     }
 }
 
@@ -382,10 +510,10 @@ private fun Editor() {
  * as it was before the drag (opposite, a third and a twelfth of the way round), and the hues
  * already in the tray. Hues within two degrees of one another count once.
  */
-private fun hueDetents(plane: Plane, step: Int, anchor: Double, tray: List<Colour>): List<Double> {
+private fun hueDetents(space: Space, step: Int, anchor: Double, tray: List<Colour>): List<Double> {
     val even = (0 until 360 step step.coerceAtLeast(1)).map { it.toDouble() }
     val partners = listOf(180.0, 120.0, 240.0, 30.0, 330.0).map { (anchor + it).mod(360.0) }
-    val held = tray.mapNotNull { c -> c.to(plane.space)[plane.space.hueIndex].takeIf { !it.isNaN() && !isAchromatic(c) } }
+    val held = tray.mapNotNull { c -> c.to(space)[space.hueIndex].takeIf { !it.isNaN() && !isAchromatic(c) } }
     val all = (even + partners + held).sorted()
     val out = ArrayList<Double>()
     for (h in all) if (out.isEmpty() || h - out.last() > 2.0) out += h
@@ -397,20 +525,14 @@ private fun hueDetents(plane: Plane, step: Int, anchor: Double, tray: List<Colou
  * told apart. Near black, white or grey every hue looks the same, and the track would be one flat
  * colour that says nothing about where the thumb goes.
  */
-private fun hueTrack(plane: Plane, c: Colour): Colour = when (plane) {
-    Plane.OKLCH -> c.with(0, c[0].coerceIn(0.45, 0.85)).with(1, c[1].coerceAtLeast(0.09))
-    Plane.LCH -> c.with(0, c[0].coerceIn(45.0, 85.0)).with(1, c[1].coerceAtLeast(35.0))
+private fun hueTrack(space: Space, c: Colour): Colour = when (space) {
+    Space.OKLCH -> c.with(0, c[0].coerceIn(0.45, 0.85)).with(1, c[1].coerceAtLeast(0.09))
+    Space.LCH -> c.with(0, c[0].coerceIn(45.0, 85.0)).with(1, c[1].coerceAtLeast(35.0))
     // Capped at 1 too: a colour beyond sRGB has HSV or HSL saturation above 1, and the track
     // would turn black for the hues where that pushes a channel below zero.
-    Plane.HSV -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.6, 1.0))
-    Plane.HSL -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.35, 0.75))
-}
-
-private fun planeLabel(p: Plane) = when (p) {
-    Plane.OKLCH -> R.string.m_oklch
-    Plane.HSV -> R.string.m_hsv
-    Plane.HSL -> R.string.m_hsl
-    Plane.LCH -> R.string.m_lch
+    Space.HSV -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.6, 1.0))
+    Space.HSL -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.35, 0.75))
+    else -> c
 }
 
 /** Three sliders for one space, each track showing what its coordinate would do. */

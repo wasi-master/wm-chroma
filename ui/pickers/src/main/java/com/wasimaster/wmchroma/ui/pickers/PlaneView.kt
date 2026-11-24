@@ -200,6 +200,7 @@ fun PlaneView(
             drawCircle(fill, r, at)
             drawCircle(Color.White, r, at, style = Stroke(3.dp.toPx()))
             drawCircle(Color.Black.copy(alpha = 0.45f), r + 1.5.dp.toPx(), at, style = Stroke(1.dp.toPx()))
+            colourBubble(at, fill, ((ring - 1f) / 0.18f).coerceIn(0f, 1f), cc.checkerA)
         }
     }
 }
@@ -207,8 +208,7 @@ fun PlaneView(
 /** Moves [c] by [dl] of lightness and [dc] of the plane's chroma axis (both as fractions), for TalkBack. */
 private fun nudge(c: Colour, plane: Plane, span: Double, dl: Double, dc: Double, done: (Colour) -> Unit) {
     val (u, v) = plane.position(c, span)
-    val h = c.to(plane.space).let { s -> if (plane == Plane.OKLCH || plane == Plane.LCH) s.c3 else s.c1 }
-    done(plane.colourAt((u + dc).coerceIn(0.0, 1.0), (v - dl).coerceIn(0.0, 1.0), if (h.isNaN()) 0.0 else h, c.alpha, span))
+    done(plane.colourAt((u + dc).coerceIn(0.0, 1.0), (v - dl).coerceIn(0.0, 1.0), plane.fixedOf(c, 0.0), c.alpha, span))
 }
 
 /** The hue of [c] on [plane], or [fallback] where it has none. */

@@ -1,0 +1,133 @@
+package com.wasimaster.wmchroma.ui.pickers
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.ui.kit.LocalMotion
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.shown
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+
+/** Words for the wheel's accessibility actions. */
+data class WheelWords(val name: String, val moreVivid: String, val lessVivid: String, val hueUp: String, val hueDown: String)
+
+private val HUES = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+
+/**
+ * The colour wheel: hue around the circle, saturation from the grey centre out to the rim, at
+ * the HSV value [colour] has (set by its slider). Drawn with gradients, which mix in sRGB's
+ * encoded values as HSV does, so the picture is exact: a sweep of the six hues, a white fade
+ * from the centre, and a black veil for value.
+ *
+ * Hue 0 (red) sits at three o'clock and hues run clockwise, as on most wheels on phones.
+ */
+@Composable
+fun WheelView(
+    colour: Colour,
+    fallbackHue: Double,
+    words: WheelWords,
+    describe: (Colour) -> String,
+    modifier: Modifier = Modifier,
+    onChange: (Colour) -> Unit,
+    onCommit: (Colour) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val motion = LocalMotion.current
+    val hsv = colour.to(Space.HSV).let { if (it.c1.isNaN()) it.with(0, fallbackHue) else it }
+    val latest by rememberUpdatedState(hsv)
+    val change by rememberUpdatedState(onChange)
+    val commit by rememberUpdatedState(onCommit)
+    var pressed by remember { mutableStateOf(false) }
+    val ring by animateFloatAsState(if (pressed) 1.18f else 1f, motion.release(), label = "ring")
+    val fill = colour.shown()
+
+    fun at(p: Offset, w: Float, h: Float, rimState: BooleanArray): Colour {
+        val cx = w / 2; val cy = h / 2; val r = min(w, h) / 2
+        val dx = p.x - cx; val dy = p.y - cy
+        val s = (hypot(dx, dy) / r).toDouble()
+        val atRim = s >= 1.0
+        if (atRim != rimState[0]) haptics.fence()
+        rimState[0] = atRim
+        val hue = ((Math.toDegrees(atan2(dy, dx).toDouble()) + 360) % 360)
+        return Colour(Space.HSV, hue, s.coerceAtMost(1.0), latest.c3, latest.alpha)
+    }
+
+    Canvas(
+        modifier
+            .semantics {
+                contentDescription = words.name
+                stateDescription = describe(colour)
+                customActions = listOf(
+                    CustomAccessibilityAction(words.moreVivid) { onCommit(hsv.with(1, (hsv.c2 + 0.05).coerceAtMost(1.0))); true },
+                    CustomAccessibilityAction(words.lessVivid) { onCommit(hsv.with(1, (hsv.c2 - 0.05).coerceAtLeast(0.0))); true },
+                    CustomAccessibilityAction(words.hueUp) { onCommit(hsv.with(0, (hsv.c1 + 10) % 360)); true },
+                    CustomAccessibilityAction(words.hueDown) { onCommit(hsv.with(0, (hsv.c1 + 350) % 360)); true },
+                )
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val w = size.width.toFloat(); val h = size.height.toFloat()
+                    val rim = booleanArrayOf(false)
+                    pressed = true
+                    var c = at(down.position, w, h, rim)
+                    change(c)
+                    var dragged = false
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val p = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!p.pressed) break
+                        if (p.positionChange() != Offset.Zero) {
+                            dragged = true
+                            p.consume()
+                            c = at(p.position, w, h, rim)
+                            change(c)
+                        }
+                    }
+                    pressed = false
+                    if (!dragged) haptics.click()
+                    commit(c)
+                }
+            },
+    ) {
+        val r = min(size.width, size.height) / 2
+        val c = center
+        drawCircle(Brush.sweepGradient(HUES, c), r, c)
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), c, r), r, c)
+        drawCircle(Color.Black.copy(alpha = (1 - hsv.c3).toFloat().coerceIn(0f, 1f)), r, c)
+        val a = Math.toRadians(hsv.c1)
+        val s = hsv.c2.coerceIn(0.0, 1.0)
+        val at = Offset(c.x + (r * s * cos(a)).toFloat(), c.y + (r * s * sin(a)).toFloat())
+        val tr = 11.dp.toPx() * ring
+        drawCircle(fill, tr, at)
+        drawCircle(Color.White, tr, at, style = Stroke(3.dp.toPx()))
+        drawCircle(Color.Black.copy(alpha = 0.45f), tr + 1.5.dp.toPx(), at, style = Stroke(1.dp.toPx()))
+        colourBubble(at, fill, ((ring - 1f) / 0.18f).coerceIn(0f, 1f), Color.LightGray)
+    }
+}

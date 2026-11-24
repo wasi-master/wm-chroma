@@ -9,7 +9,8 @@ import kotlin.math.roundToInt
 
 /**
  * The 2-D surfaces a picker drags over. Each maps (u, v), both 0 to 1 with v = 0 at the top, to
- * a colour at a fixed third coordinate (the hue, for every plane here).
+ * a colour at a fixed third coordinate: the hue for the squares and chroma planes, the
+ * saturation for the spectrum.
  */
 enum class Plane(val id: String, val space: Space) {
     /** Chroma across, lightness down, at one OKLCH hue. Lightness holds as hue turns. */
@@ -22,7 +23,21 @@ enum class Plane(val id: String, val space: Space) {
 
     /** Chroma across, lightness down, at one CIE LCH hue. */
     LCH("lch", Space.LCH),
+
+    /** Every hue across, light to dark down, at one HSL saturation: the whole range at a glance. */
+    SPECTRUM("spectrum", Space.HSL),
     ;
+
+    /** True when the coordinate held fixed is the hue (every plane but the spectrum). */
+    val fixesHue: Boolean get() = this != SPECTRUM
+
+    /** The coordinate this plane holds fixed for [c]: its hue, or for the spectrum its saturation. */
+    fun fixedOf(c: Colour, fallbackHue: Double): Double {
+        val s = c.to(space)
+        if (this == SPECTRUM) return s.c2.coerceIn(0.0, 1.0)
+        val h = s[space.hueIndex]
+        return if (h.isNaN()) fallbackHue else h
+    }
 
     /** The largest chroma the plane spans, so P3's reds fit with a margin. */
     val maxChroma: Double get() = when (this) {
@@ -37,6 +52,7 @@ enum class Plane(val id: String, val space: Space) {
         LCH -> Colour(Space.LCH, (1 - v) * 100, u * span, hue, alpha)
         HSV -> Colour(Space.HSV, hue, u, 1 - v, alpha)
         HSL -> Colour(Space.HSL, hue, u, 1 - v, alpha)
+        SPECTRUM -> Colour(Space.HSL, u * 360, hue, 1 - v, alpha)
     }
 
     /** Where [c] sits on this plane, as (u, v); the hue is the caller's to read. */
@@ -46,6 +62,7 @@ enum class Plane(val id: String, val space: Space) {
             OKLCH -> (s.c2 / span).coerceIn(0.0, 1.0) to (1 - s.c1).coerceIn(0.0, 1.0)
             LCH -> (s.c2 / span).coerceIn(0.0, 1.0) to (1 - s.c1 / 100).coerceIn(0.0, 1.0)
             HSV, HSL -> s.c2.coerceIn(0.0, 1.0) to (1 - s.c3).coerceIn(0.0, 1.0)
+            SPECTRUM -> ((if (s.c1.isNaN()) 0.0 else s.c1) / 360).coerceIn(0.0, 1.0) to (1 - s.c3).coerceIn(0.0, 1.0)
         }
     }
 
@@ -133,7 +150,7 @@ object PlaneRenderer {
                         Convert.oklchToLinear(1 - v, u * span, hue, Gamut.SRGB, lin)
                         GamutEdge.inUnit(inT, 1e-6)
                     }
-                    Plane.HSV, Plane.HSL -> {
+                    Plane.HSV, Plane.HSL, Plane.SPECTRUM -> {
                         val c = plane.colourAt(u, v, hue, span = span).to(Space.SRGB)
                         lin[0] = Convert.srgbToLinear(c.c1); lin[1] = Convert.srgbToLinear(c.c2); lin[2] = Convert.srgbToLinear(c.c3)
                         true
