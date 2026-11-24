@@ -56,7 +56,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Pick: OKLCH, HSV, HSL and LCH planes with gamut edge, detents, sliders, entry, paste chip, undo/redo | verified | Dragging the plane and hue slider in the release build: 3.7% janky frames, none missing vsync. The screen is a lazy list so rows below the fold are not laid out during a drag |
 | Capture tab | built | |
 | Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | A slider sets how many colours to find, 3 to 8, and finds them again on release |
-| Wallpaper colours: the wallpaper's own colours and, from Android 12, the system palettes made from it, saved as a palette in one tap | built | |
+| Wallpaper colours: the wallpaper's own colours and, from Android 12, the system palettes made from it, saved as a palette in one tap | verified | On the Redmi: 15 colours, the wallpaper's three and twelve system tones, saved and opened in one tap |
 | Colour-vision preview on the camera's live picture | built | Shader on linear light from Android 13; a matrix on encoded values below that |
 | Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | verified | Reading, name, steadiness ring, exposure hold (reports Held) and freeze with Find palette seen on the phone. White card and torch not tried |
 | Live loupe: a magnifier over any app that reads the screen as it moves, Keep and Close on it, fine movement after holding still | built | Never dims the screen. Samples through the open centre of its own crosshair, so it never reads itself. Needs the display-over-apps permission and whole-screen consent; not yet tried on the phone |
