@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -147,7 +149,8 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, extra: @Composa
     var finding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
-    val count = host.prefs[S.photoCount]
+    // How many colours to find: starts at the setting, and can be changed here for this picture.
+    var count by remember { mutableIntStateOf(host.prefs[S.photoCount].coerceIn(3, MAX_PINS)) }
     LaunchedEffect(bitmap) {
         if (autoFind) { finding = true; findPalette(state, count); finding = false }
     }
@@ -159,6 +162,17 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, extra: @Composa
         }
         Text(stringResource(R.string.probe_help), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PinStrip(state)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.probe_count, count), Modifier.width(96.dp), style = MaterialTheme.typography.labelLarge)
+            Slider(
+                count.toFloat(),
+                { v -> val n = v.toInt(); if (n != count) { count = n; haptics.tick() } },
+                Modifier.weight(1f),
+                valueRange = 3f..MAX_PINS.toFloat(),
+                steps = MAX_PINS - 4,
+                onValueChangeFinished = { scope.launch { finding = true; findPalette(state, count); finding = false; haptics.confirm() } },
+            )
+        }
         extra()
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {

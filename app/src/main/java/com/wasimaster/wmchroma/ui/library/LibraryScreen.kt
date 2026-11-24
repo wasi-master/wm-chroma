@@ -1,5 +1,8 @@
 package com.wasimaster.wmchroma.ui.library
 
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
@@ -166,6 +169,8 @@ private fun History() {
     val items by rememberQuery(emptyList<HistoryItem>(), source) { it.history(p[S.historyLimit], source) }
     val o = formatOptions(p)
     val removed = stringResource(R.string.removed)
+    val added = stringResource(R.string.added_to_tray)
+    val haptics = rememberHaptics()
     val days = items.groupBy { DateUtils.formatDateTime(context, it.ts, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -178,8 +183,31 @@ private fun History() {
         for ((day, list) in days) {
             item(key = "day-$day") { Text(day, Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
             items(list, key = { it.id }) { h ->
+                // Swipe right to put the colour in the tray, left to remove it from history. The row
+                // springs back either way; removal is offered back through Undo.
+                val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState()
+                LaunchedEffect(swipe.currentValue) {
+                    when (swipe.currentValue) {
+                        androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> { host.addToTray(h.colour); haptics.confirm(); host.say(added); swipe.reset() }
+                        androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> { haptics.confirm(); host.change(removed) { host.store.deleteHistory(h.id) }; swipe.reset() }
+                        else -> {}
+                    }
+                }
+                androidx.compose.material3.SwipeToDismissBox(
+                    swipe,
+                    backgroundContent = {
+                        val toTray = swipe.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+                        Row(
+                            Modifier.fillMaxSize().background(if (toTray) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (toTray) Arrangement.Start else Arrangement.End,
+                        ) {
+                            Text(stringResource(if (toTray) R.string.tray_add_short else R.string.delete), style = MaterialTheme.typography.labelLarge)
+                        }
+                    },
+                ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Swatch(
@@ -194,6 +222,7 @@ private fun History() {
                     IconButton(onClick = { host.change(removed) { host.store.deleteHistory(h.id) } }) {
                         Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.delete), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
                 }
             }
         }

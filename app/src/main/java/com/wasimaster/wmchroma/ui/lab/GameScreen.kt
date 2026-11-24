@@ -40,6 +40,7 @@ import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.measure.Difference
+import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.mix.Mix
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ToolScaffold
@@ -75,6 +76,40 @@ fun score(round: Round, order: List<Int>): Int {
     return ((best / made) * 100).toInt().coerceIn(0, 100)
 }
 
+/** One "guess the hex" round: a colour, four hex values that look alike, and which is right. */
+class Guess(val answer: Colour, val options: List<Colour>, val right: Int)
+
+/**
+ * A colour and three others about [gap] ΔE 2000 from it, so that a closer gap is a harder round.
+ * Each wrong answer is also kept apart from the others, so no two choices look the same.
+ */
+fun makeGuess(seed: Long, gap: Double): Guess {
+    val r = Random(seed)
+    val answer = Colour(Space.OKLCH, 0.35 + r.nextDouble(0.5), 0.05 + r.nextDouble(0.13), r.nextDouble(360.0)).mapped()
+    val a = answer.oklch
+    val hue = if (a.c3.isNaN()) 0.0 else a.c3
+    val options = mutableListOf(answer)
+    var tries = 0
+    while (options.size < 4 && tries < 2000) {
+        tries++
+        // Loosen the band if this colour sits where few neighbours fit inside sRGB.
+        val low = if (tries < 1000) 0.7 else 0.4
+        val k = gap / 10
+        val c = Colour(
+            Space.OKLCH,
+            (a.c1 + r.nextDouble(-0.1, 0.1) * k).coerceIn(0.08, 0.97),
+            (a.c2 + r.nextDouble(-0.05, 0.05) * k).coerceAtLeast(0.0),
+            hue + r.nextDouble(-20.0, 20.0) * k,
+        ).mapped()
+        val de = Difference.de2000(answer, c)
+        if (de < gap * low || de > gap * 1.6) continue
+        if (options.any { Formats.Hex.write(it) == Formats.Hex.write(c) || Difference.de2000(it, c) < gap * 0.5 }) continue
+        options += c
+    }
+    val shuffled = options.shuffled(r)
+    return Guess(answer, shuffled, shuffled.indexOf(answer))
+}
+
 /**
  * Hue order: the ends are fixed, the colours between are shuffled. Tap two to swap them until
  * the row runs smoothly from one end to the other, then check. Harder levels mean more,
@@ -93,16 +128,22 @@ fun GameScreen(onBack: () -> Unit) {
     var picked by remember(round) { mutableStateOf<Int?>(null) }
     var result by remember(round) { mutableStateOf<Int?>(null) }
     var best by remember { mutableIntStateOf(0) }
+    var mode by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(level) {
         best = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { host.store.sessionGet("game_best_$level")?.toIntOrNull() ?: 0 }
     }
     ToolScaffold(stringResource(R.string.tool_game), onBack) {
         Column(Modifier.fillMaxSize().padding(bottom = 16.dp)) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(mode == 0, { mode = 0 }, label = { Text(stringResource(R.string.game_mode_order)) })
+                FilterChip(mode == 1, { mode = 1 }, label = { Text(stringResource(R.string.game_mode_guess)) })
+            }
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((i, label) in listOf(R.string.game_easy, R.string.game_medium, R.string.game_hard).withIndex()) {
                     FilterChip(level == i, { level = i; seed = System.currentTimeMillis() }, label = { Text(stringResource(label)) })
                 }
             }
+            if (mode == 1) { GuessGame(level); return@Column }
             Text(stringResource(R.string.game_help), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(20.dp))) {
                 order.forEachIndexed { pos, idx ->
@@ -150,5 +191,53 @@ fun GameScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Which of four hex values is the colour shown? Right answers build a streak; the best is kept per level. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.GuessGame(level: Int) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    var seed by rememberSaveable(level) { mutableStateOf(System.currentTimeMillis()) }
+    val round = remember(seed, level) { makeGuess(seed, listOf(20.0, 10.0, 5.0)[level]) }
+    var chosen by remember(round) { mutableStateOf<Int?>(null) }
+    var streak by rememberSaveable(level) { mutableIntStateOf(0) }
+    var best by remember(level) { mutableIntStateOf(0) }
+    LaunchedEffect(level) {
+        best = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { host.store.sessionGet("guess_best_$level")?.toIntOrNull() ?: 0 }
+    }
+    val fill by animateColorAsState(round.answer.shown(), LocalMotion.current.glide(), label = "guess")
+    Text(stringResource(R.string.guess_help), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(28.dp)).background(fill).semantics { contentDescription = "Colour to guess" })
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in 0..1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (col in 0..1) {
+                val i = row * 2 + col
+                val c = round.options[i]
+                val done = chosen != null
+                val tint = when {
+                    done && i == round.right -> com.wasimaster.wmchroma.ui.kit.LocalChromaColors.current.pass
+                    done && i == chosen -> com.wasimaster.wmchroma.ui.kit.LocalChromaColors.current.fail
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (done) return@OutlinedButton
+                        chosen = i
+                        if (i == round.right) {
+                            haptics.confirm(); streak++
+                            if (streak > best) { best = streak; val s = streak; host.write { host.store.sessionPut("guess_best_$level", s.toString()) } }
+                        } else { haptics.reject(); streak = 0 }
+                    },
+                    modifier = Modifier.weight(1f),
+                    border = androidx.compose.foundation.BorderStroke(if (done && (i == round.right || i == chosen)) 2.dp else 1.dp, tint),
+                ) { Text(com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c), style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Button(enabled = chosen != null, onClick = { seed = System.currentTimeMillis(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
     }
 }

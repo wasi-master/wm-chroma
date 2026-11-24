@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.ScreenPickActivity
 import com.wasimaster.wmchroma.data.HistoryItem
 import com.wasimaster.wmchroma.data.Source
@@ -46,6 +47,7 @@ import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Wallpaper
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoLibrary
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Screenshot
 
@@ -64,6 +66,20 @@ fun CaptureScreen(open: (String) -> Unit) {
                 Way(Icons.Outlined.Colorize, R.string.capture_screen, if (Build.VERSION.SDK_INT >= 37) R.string.capture_screen_sum_17 else R.string.capture_screen_sum) {
                     haptics.click()
                     context.startActivity(Intent(context, ScreenPickActivity::class.java).putExtra(ScreenPickActivity.EXTRA_DELAY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 27) item {
+                val name = stringResource(R.string.capture_wallpaper_name)
+                val none = stringResource(R.string.capture_wallpaper_none)
+                Way(Icons.Outlined.Wallpaper, R.string.capture_wallpaper, R.string.capture_wallpaper_sum) {
+                    val colours = com.wasimaster.wmchroma.ui.common.wallpaperColours(context)
+                    if (colours.isEmpty()) { haptics.reject(); host.say(none) } else {
+                        haptics.confirm()
+                        host.write {
+                            val id = host.store.createPalette(name, colours)
+                            Wiring.pending.value = com.wasimaster.wmchroma.Pending.Go("palette/$id")
+                        }
+                    }
                 }
             }
             if (Build.VERSION.SDK_INT >= 33) item {

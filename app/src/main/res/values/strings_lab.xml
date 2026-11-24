@@ -20,8 +20,8 @@
     <string name="tool_theme_sum">A full Material 3 scheme from one colour, with code to paste</string>
     <string name="tool_playground">Playground</string>
     <string name="tool_playground_sum">Try a palette on sample app screens</string>
-    <string name="tool_game">Hue order</string>
-    <string name="tool_game_sum">Put the colours in order. How good is your eye?</string>
+    <string name="tool_game">Colour games</string>
+    <string name="tool_game_sum">Put colours in order, or name a colour by its hex. How good is your eye?</string>
 
     <string name="daily_title">Today\'s palette</string>
     <string name="daily_sum">A new one every day, the same on every phone</string>

@@ -85,6 +85,8 @@ import com.wasimaster.wmchroma.ui.kit.shown
 import com.wasimaster.wmchroma.ui.pickers.ChannelSlider
 import com.wasimaster.wmchroma.ui.pickers.PlaneView
 import com.wasimaster.wmchroma.ui.pickers.PlaneWords
+import com.wasimaster.wmchroma.ui.pickers.hueOn
+import com.wasimaster.wmchroma.ui.pickers.isAchromatic
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Redo
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Undo
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentPaste
@@ -163,14 +165,14 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
     val hex = com.wasimaster.wmchroma.engine.format.Formats.Hex.write(colour, formatOptions(p))
     val spokenText = spoken(p, colour, name)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Swatch(
-            colour,
+        val outside = fits(colour) != Gamut.SRGB
+        SplitSwatch(
+            colour, outside,
             Modifier
                 .size(width = 132.dp, height = 104.dp)
                 .dropTarget("editor") { o, _ -> host.session.commit(o.colour) }
                 .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.detail_title), onLongClick = { host.openDetail(colour) }) { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
-            SquircleShape(22.dp),
-            label = spokenText,
+            spokenText,
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -189,9 +191,41 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
                 GamutTag(colour)
                 IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
             }
+            if (outside) Text(
+                stringResource(R.string.outside_note),
+                Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
     ContrastStrip(colour)
+}
+
+/**
+ * The colour, and when it lies outside sRGB, its right half shows what hex and rgb() will give:
+ * the nearest colour inside sRGB. Side by side, the loss can be judged before copying.
+ */
+@Composable
+private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, label: String) {
+    val shape = SquircleShape(22.dp)
+    Box(modifier) {
+        Swatch(colour, Modifier.matchParentSize(), shape, label = label)
+        if (outside) {
+            val clipped = colour.mapped(Gamut.SRGB).shown()
+            Box(Modifier.matchParentSize().clip(shape)) {
+                Canvas(Modifier.matchParentSize()) {
+                    drawRect(clipped, topLeft = androidx.compose.ui.geometry.Offset(size.width / 2, 0f), size = androidx.compose.ui.geometry.Size(size.width / 2, size.height))
+                }
+                Text(
+                    "sRGB", Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    style = MaterialTheme.typography.labelSmall, color = com.wasimaster.wmchroma.ui.kit.contentOn(clipped),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -284,7 +318,11 @@ private fun Editor() {
     )
     Spacer(Modifier.height(8.dp))
     val inPlane = colour.to(plane.space).let { s -> if (s[plane.space.hueIndex].isNaN()) s.with(plane.space.hueIndex, hue) else s }
-    val detents = if (p[S.detents]) (0 until 360 step p[S.detentStep]).map { it.toDouble() } + 360.0 else emptyList()
+    val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
+    val anchorHue = hueOn(plane, session.committed, session.hue)
+    val detents = remember(p[S.detents], p[S.detentStep], plane, anchorHue, tray) {
+        if (!p[S.detents]) emptyList() else hueDetents(plane, p[S.detentStep], anchorHue, tray.map { it.colour })
+    }
     Column(Modifier.padding(horizontal = 16.dp)) {
         ChannelSlider(
             inPlane, plane.space.hueIndex, stringResource(R.string.ch_hue), channelText(plane.space, plane.space.hueIndex, inPlane[plane.space.hueIndex]),
@@ -297,6 +335,21 @@ private fun Editor() {
             onChange = { session.preview(it) }, onCommit = { session.commit(it) },
         )
     }
+}
+
+/**
+ * Where the hue thumb settles: even steps round the circle, the harmony partners of the colour
+ * as it was before the drag (opposite, a third and a twelfth of the way round), and the hues
+ * already in the tray. Hues within two degrees of one another count once.
+ */
+private fun hueDetents(plane: Plane, step: Int, anchor: Double, tray: List<Colour>): List<Double> {
+    val even = (0 until 360 step step.coerceAtLeast(1)).map { it.toDouble() }
+    val partners = listOf(180.0, 120.0, 240.0, 30.0, 330.0).map { (anchor + it).mod(360.0) }
+    val held = tray.mapNotNull { c -> c.to(plane.space)[plane.space.hueIndex].takeIf { !it.isNaN() && !isAchromatic(c) } }
+    val all = (even + partners + held).sorted()
+    val out = ArrayList<Double>()
+    for (h in all) if (out.isEmpty() || h - out.last() > 2.0) out += h
+    return out + 360.0
 }
 
 /**

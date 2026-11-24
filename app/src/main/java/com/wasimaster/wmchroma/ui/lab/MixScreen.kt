@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +98,7 @@ fun MixScreen(onBack: () -> Unit) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.mix_add), Modifier.padding(start = 8.dp))
                 }
             }
+            Recipe(parts)
             ToolHeading(R.string.mix_from)
             picker()
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -120,6 +122,48 @@ fun MixScreen(onBack: () -> Unit) {
                     host.say(host.context.getString(R.string.mix_used))
                 }) { Text(stringResource(R.string.mix_use_light)) }
             }
+        }
+    }
+}
+
+/**
+ * The reverse of mixing: the amounts of the paints above that come closest to the colour in the
+ * editor. The search runs off the main thread and sets the sliders to what it finds.
+ */
+@Composable
+private fun Recipe(parts: MutableList<Paint>) {
+    val host = LocalHost.current
+    val haptics = rememberHaptics()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var found by remember { androidx.compose.runtime.mutableStateOf<Mix.Recipe?>(null) }
+    val target = host.session.committed
+    ToolHeading(R.string.mix_recipe_title)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(target.shown()).semantics { contentDescription = Formats.Hex.write(target) })
+        Text(stringResource(R.string.mix_recipe_sum), Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalButton(enabled = !busy, onClick = {
+            busy = true
+            val paints = parts.map { it.colour }
+            scope.launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Mix.recipe(target, paints) }
+                busy = false; found = r
+                if (r != null) {
+                    // The sliders stop at 4; mixing goes by ratio, so scaling every part keeps the result.
+                    val scale = if (r.parts.max() > 4) 4f / r.parts.max() else 1f
+                    r.parts.forEachIndexed { i, n -> parts.getOrNull(i)?.amount = n * scale }
+                    haptics.confirm()
+                }
+            }
+        }) { Text(stringResource(R.string.mix_recipe_go)) }
+        found?.let { r ->
+            Text(
+                stringResource(R.string.mix_recipe_result, r.parts.joinToString(" : "), "%.1f".format(java.util.Locale.ROOT, r.de2000), readingText(com.wasimaster.wmchroma.engine.measure.Difference.reading(r.de2000))),
+                Modifier.weight(1f).padding(start = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

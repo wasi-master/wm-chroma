@@ -23,6 +23,8 @@ import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.make.Generator
+import java.time.LocalDate
 import com.wasimaster.wmchroma.ui.common.copyFormat
 import com.wasimaster.wmchroma.ui.common.formatOptions
 import kotlinx.coroutines.launch
@@ -142,6 +144,43 @@ class PaletteProvider : AppWidgetProvider() {
                     v.setContentDescription(R.id.widget_root, p.name)
                     v.setOnClickPendingIntent(R.id.widget_root, openApp(context, 21, MainActivity.EXTRA_GO, "palette/${p.id}"))
                 }
+                manager.updateAppWidget(id, v)
+            }
+        }
+    }
+}
+
+private const val ACTION_COPY_DAILY = "com.wasimaster.wmchroma.widget.COPY_DAILY"
+private const val EXTRA_INDEX = "index"
+private val TODAY_IDS = intArrayOf(R.id.today_0, R.id.today_1, R.id.today_2, R.id.today_3, R.id.today_4)
+
+private fun todaysColours(): List<Colour> = Generator.daily(LocalDate.now().toEpochDay())
+
+/** Today's palette, the same as in Lab: tap a colour to copy it, tap the title to open the generator. */
+class TodayProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = draw(context, manager, ids)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_COPY_DAILY) return super.onReceive(context, intent)
+        val c = todaysColours().getOrNull(intent.getIntExtra(EXTRA_INDEX, -1)) ?: return
+        val text = copyFormat(Wiring.prefs(context)).write(c, formatOptions(Wiring.prefs(context)))
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Colour", text))
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(R.string.copied_value, text), Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
+            val colours = todaysColours()
+            for (id in ids) {
+                val v = RemoteViews(context.packageName, R.layout.widget_today)
+                TODAY_IDS.forEachIndexed { i, view ->
+                    val c = colours.getOrNull(i) ?: return@forEachIndexed
+                    v.setInt(view, "setBackgroundColor", c.toArgb())
+                    v.setContentDescription(view, context.getString(R.string.widget_today_copy, Formats.Hex.write(c)))
+                    val copy = Intent(context, TodayProvider::class.java).setAction(ACTION_COPY_DAILY).putExtra(EXTRA_INDEX, i)
+                    v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 30 + i, copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                }
+                v.setOnClickPendingIntent(R.id.widget_title, openApp(context, 35, MainActivity.EXTRA_GO, "lab/generate?daily=true"))
                 manager.updateAppWidget(id, v)
             }
         }

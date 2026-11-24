@@ -42,6 +42,7 @@ import com.wasimaster.wmchroma.ui.common.ColourStrip
 import com.wasimaster.wmchroma.ui.common.TabScaffold
 import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.BlurOn
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Contrast
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Difference
@@ -65,6 +66,7 @@ private val TOOLS = listOf(
     Tool("lab/vision", R.string.tool_vision, R.string.tool_vision_sum, Icons.Outlined.Visibility),
     Tool("lab/compare", R.string.tool_compare, R.string.tool_compare_sum, Icons.Outlined.Difference),
     Tool("lab/gradient", R.string.tool_gradient, R.string.tool_gradient_sum, Icons.Outlined.Gradient),
+    Tool("lab/mesh", R.string.tool_mesh, R.string.tool_mesh_sum, Icons.Outlined.BlurOn),
     Tool("lab/mix", R.string.tool_mix, R.string.tool_mix_sum, Icons.Outlined.Brush),
     Tool("lab/theme", R.string.tool_theme, R.string.tool_theme_sum, Icons.Outlined.PaletteIcon),
     Tool("lab/playground", R.string.tool_playground, R.string.tool_playground_sum, Icons.Outlined.Smartphone),

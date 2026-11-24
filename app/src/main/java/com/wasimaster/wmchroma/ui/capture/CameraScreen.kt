@@ -159,7 +159,22 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit) {
     val cantLock = stringResource(R.string.camera_cant_lock)
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
-            AndroidView(factory = { PreviewView(it).apply { this.controller = controller; scaleType = PreviewView.ScaleType.FILL_CENTER } }, modifier = Modifier.fillMaxSize())
+            // The colour-vision preview reaches the viewfinder too. It needs the TextureView mode,
+            // which a render effect can draw over; the faster SurfaceView mode is kept otherwise.
+            val vision = com.wasimaster.wmchroma.ui.kit.LocalVision.current
+            androidx.compose.runtime.key(vision) {
+                AndroidView(
+                    factory = {
+                        PreviewView(it).apply {
+                            if (vision != com.wasimaster.wmchroma.engine.vision.Kind.NONE) implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            this.controller = controller
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            applyVision(this, vision)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Reticle(colour?.toCompose() ?: Color.White, steady.toFloat(), locked, Modifier.align(Alignment.Center).size(120.dp))
             Row(Modifier.align(Alignment.TopStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(locked, {

@@ -98,6 +98,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentCopy
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Delete
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Edit
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LibraryAdd
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Image
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Share
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -231,6 +232,14 @@ private fun Body(t: DetailTarget) {
             }
             OutlinedButton(onClick = { shareText(context, shownFormats(p, names ?: com.wasimaster.wmchroma.engine.names.Names.Empty).joinToString("\n") { "${it.label}: ${it.write(c, o)}" }) }) {
                 Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.share))
+            }
+            OutlinedButton(onClick = {
+                val named = names?.nearest(c)?.firstOrNull()?.name
+                val card = com.wasimaster.wmchroma.ui.files.colourCard(c, named)
+                com.wasimaster.wmchroma.ui.files.shareFile(context, com.wasimaster.wmchroma.ui.files.OutFile("colour-" + Formats.Hex.write(c).drop(1) + ".png", "image/png", card), named ?: Formats.Hex.write(c))
+                haptics.click()
+            }) {
+                Icon(Icons.Outlined.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.share_card))
             }
             if (t.swatchId != null) OutlinedButton(onClick = { host.closeDetail(); host.change(removed) { host.store.deleteSwatch(t.swatchId) } }) {
                 Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.delete))

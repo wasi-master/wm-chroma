@@ -155,7 +155,7 @@ object S : SettingsRegistry() {
     val averaging = stepper("averaging", 8, listOf(1, 2, 4, 8, 12, 16), Page.CAPTURE, R.string.g_camera, R.string.s_averaging, R.string.s_averaging_sum) { if (it == 1) "Off" else "$it frames" }
     val lockOnWhite = toggle("lock_on_white", true, Page.CAPTURE, R.string.g_camera, R.string.s_lock_on_white, R.string.s_lock_on_white_sum, level = SettingLevel.STANDARD)
     val torch = toggle("torch_default", false, Page.CAPTURE, R.string.g_camera, R.string.s_torch, level = SettingLevel.ADVANCED, portability = Portability.DEVICE)
-    val photoCount = stepper("photo_count", 6, (3..12).toList(), Page.CAPTURE, R.string.g_photo, R.string.s_photo_count) { it.toString() }
+    val photoCount = stepper("photo_count", 6, (3..8).toList(), Page.CAPTURE, R.string.g_photo, R.string.s_photo_count) { it.toString() }
     val keepPhotos = toggle("keep_photos", true, Page.CAPTURE, R.string.g_photo, R.string.s_keep_photos, R.string.s_keep_photos_sum, level = SettingLevel.STANDARD)
     val historyFromCapture = toggle("history_capture", true, Page.CAPTURE, R.string.g_history, R.string.s_history_capture, level = SettingLevel.STANDARD)
 

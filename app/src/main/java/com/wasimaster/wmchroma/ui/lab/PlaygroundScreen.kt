@@ -67,11 +67,12 @@ enum class Part(@StringRes val label: Int) {
  * A first guess at who plays what: lightest behind, darkest for text, the surface that keeps
  * text most readable, and the most colourful of the rest for actions.
  */
-fun guessParts(colours: List<Colour>): Map<Part, Int> {
+fun guessParts(colours: List<Colour>, dark: Boolean = false): Map<Part, Int> {
     if (colours.isEmpty()) return emptyMap()
     val byL = colours.indices.sortedBy { colours[it].oklch.c1 }
-    val bg = byL.last()
-    val text = byL.first()
+    // Light: lightest behind, darkest for text. Dark turns that round.
+    val bg = if (dark) byL.first() else byL.last()
+    val text = if (dark) byL.last() else byL.first()
     val rest = colours.indices.filter { it != bg && it != text }
     val surface = rest.maxByOrNull { Contrast.wcag(colours[text], colours[it]) }
         ?.takeIf { Contrast.wcag(colours[text], colours[it]) >= 4.5 } ?: bg
@@ -92,10 +93,11 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     val haptics = rememberHaptics()
     val (swatches, source, picker) = rememberSource()
     val colours = swatches.map { it.colour }.ifEmpty { fallbackColours(host.session.committed) + listOf(Colour.White, Colour.Black) }
-    var assigned by rememberSaveable(source, colours.size) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var dark by rememberSaveable { mutableStateOf(false) }
+    var assigned by rememberSaveable(source, colours.size, dark) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selected by rememberSaveable { mutableStateOf(Part.PRIMARY.name) }
     var screen by rememberSaveable { mutableStateOf(0) }
-    val guess = remember(colours) { guessParts(colours) }
+    val guess = remember(colours, dark) { guessParts(colours, dark) }
     fun of(p: Part): Colour = colours[(assigned[p.name] ?: guess[p] ?: 0).coerceIn(0, colours.lastIndex)]
     val parts = Part.entries.associateWith { of(it) }
     val select: (Part) -> Unit = { haptics.tick(); selected = it.name }
@@ -104,9 +106,11 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             picker()
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(screen == 0, { screen = 0 }, label = { Text(stringResource(R.string.playground_shop)) })
                 FilterChip(screen == 1, { screen = 1 }, label = { Text(stringResource(R.string.playground_profile)) })
+                Spacer(Modifier.weight(1f))
+                FilterChip(dark, { dark = !dark; haptics.click() }, label = { Text(stringResource(R.string.playground_dark)) })
             }
             Box(Modifier.padding(16.dp).fillMaxWidth().aspectRatio(0.62f).clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
                 if (screen == 0) Shop(parts, Part.valueOf(selected), select) else Profile(parts, Part.valueOf(selected), select)

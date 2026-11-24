@@ -120,6 +120,8 @@ class Shots {
 
     @Test fun game() = shot("lab-game", before = { go("lab/game") }) { AppRoot() }
 
+    @Test fun mesh() = shot("lab-mesh", before = { go("lab/mesh") }) { AppRoot() }
+
     @Test fun detail() {
         seed()
         rule.setContent { AppRoot() }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pick -->
+    <string name="outside_note">Hex and rgb() give the right half. oklch() keeps the whole colour.</string>
+
+    <!-- Capture -->
+    <string name="tile_camera">Camera colour</string>
+    <string name="probe_count">Colours: %1$d</string>
+    <string name="capture_wallpaper">Wallpaper colours</string>
+    <string name="capture_wallpaper_sum">The colours your phone takes from its wallpaper, saved as a palette</string>
+    <string name="capture_wallpaper_name">Wallpaper</string>
+    <string name="capture_wallpaper_none">This phone doesn\'t report colours for its wallpaper</string>
+
+    <!-- Lab -->
+    <string name="game_mode_order">Hue order</string>
+    <string name="game_mode_guess">Guess the hex</string>
+    <string name="guess_help">Which of these is the colour above?</string>
+    <string name="guess_streak">Streak %1$d · best %2$d</string>
+    <string name="tool_mesh">Mesh gradient</string>
+    <string name="tool_mesh_sum">A grid of colours you can bend by dragging its points</string>
+    <string name="mesh_help">Drag a point to bend the colours round it. Tap a point, then a colour, to change it.</string>
+    <string name="mesh_shuffle">Shuffle colours</string>
+    <string name="mesh_straighten">Straighten</string>
+    <string name="playground_dark">Dark</string>
+    <string name="mix_recipe_title">Find a recipe</string>
+    <string name="mix_recipe_sum">The amounts of the paints above that come closest to the colour in the editor</string>
+    <string name="mix_recipe_go">Match the editor colour</string>
+    <string name="mix_recipe_result">Parts %1$s. ΔE %2$s: %3$s</string>
+
+    <!-- Export -->
+    <string name="share_card">Card</string>
+    <string name="export_pdf">PDF sheet</string>
+    <string name="export_pdf_sum">A4 pages of swatches with their names, hex, rgb() and oklch() values, ready to print or send.</string>
+
+    <!-- Widgets -->
+    <string name="widget_today">Today\'s palette</string>
+    <string name="widget_today_sum">A new palette each day; tap a colour to copy it</string>
+    <string name="widget_today_title">Today\'s palette</string>
+    <string name="widget_today_copy">Copy %1$s</string>
+</resources>

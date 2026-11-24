@@ -17,8 +17,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * Doors from other apps: selected text ("Open in WM Chroma" in the text menu), shared text and
- * shared pictures. One colour opens in the editor; several become a palette; a picture opens in
- * the photo palette. Text with no colour in it says so and goes no further.
+ * shared pictures, palette files and wmchroma: share links. One colour opens in the editor; several
+ * become a palette; a picture opens in the photo palette; a file or link opens in import, to be
+ * looked at before saving. Text with no colour in it says so and goes no further.
  */
 class InboundActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +30,7 @@ class InboundActivity : ComponentActivity() {
             i.action == Intent.ACTION_PROCESS_TEXT -> text(i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty())
             i.action == Intent.ACTION_SEND && i.type?.startsWith("image/") == true -> image(stream(i))
             i.action == Intent.ACTION_SEND && stream(i) != null -> file(stream(i)!!)
+            i.action == Intent.ACTION_VIEW && i.data?.scheme == "wmchroma" -> code(i.dataString.orEmpty())
             i.action == Intent.ACTION_VIEW && i.data != null -> file(i.data!!)
             i.action == Intent.ACTION_SEND -> text(i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())
             else -> finish()
@@ -56,6 +58,12 @@ class InboundActivity : ComponentActivity() {
                 open(MainActivity.EXTRA_GO, "library/import")
             }
         }
+    }
+
+    /** A share code link: shown in import first, never saved straight from a link. */
+    private fun code(link: String) {
+        Wiring.pendingFile.value = "share-code.txt" to link.take(100_000).toByteArray()
+        open(MainActivity.EXTRA_GO, "library/import")
     }
 
     private fun text(t: String) {
