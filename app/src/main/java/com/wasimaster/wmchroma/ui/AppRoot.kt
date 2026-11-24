@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui
 
+import androidx.compose.foundation.background
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -8,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.fadeOut
@@ -306,7 +308,11 @@ private fun VisionBanner() {
     }
 }
 
-/** Adds [route], giving its screen the animation scope and the route itself, for shared titles. */
+/**
+ * Adds [route], giving its screen the animation scope and the route itself, for shared titles,
+ * and a backdrop of its own: a screen sliding in or out carries its background with it instead
+ * of showing its text over the screen underneath.
+ */
 private fun androidx.navigation.NavGraphBuilder.dest(
     route: String,
     arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
@@ -315,7 +321,9 @@ private fun androidx.navigation.NavGraphBuilder.dest(
     CompositionLocalProvider(
         com.wasimaster.wmchroma.ui.common.LocalNavScope provides this,
         com.wasimaster.wmchroma.ui.common.LocalRoute provides route.substringBefore('?'),
-    ) { content(e) }
+    ) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { content(e) }
+    }
 }
 
 @Composable
@@ -347,6 +355,16 @@ private fun Graph(nav: NavHostController, start: String) {
             popExitTransition = {
                 slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(ms * 2 / 3, delayMillis = ms / 3, easing = FastOutLinearInEasing))
             },
+            // A back gesture plays the same slide, following the finger: Navigation's own default
+            // for it shrinks the screen to 70% instead. From the right edge it leaves to the left.
+            predictivePopEnterTransition = { edge ->
+                val dir = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) 1 else -1
+                slideInHorizontally(tween(ms, easing = LinearEasing)) { dir * it / 12 } + fadeIn(tween(ms, easing = LinearEasing), initialAlpha = 0.6f)
+            },
+            predictivePopExitTransition = { edge ->
+                val dir = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1 else 1
+                slideOutHorizontally(tween(ms, easing = LinearEasing)) { dir * it / 3 } + fadeOut(tween(ms / 2, delayMillis = ms / 2, easing = LinearEasing))
+            },
         ) {
             dest(Tab.PICK.route) { PickScreen(open) }
             dest(Tab.CAPTURE.route) { CaptureScreen(open) }
@@ -354,7 +372,7 @@ private fun Graph(nav: NavHostController, start: String) {
             dest(Tab.LAB.route) { LabScreen(open) }
             dest("settings") { SettingsHome(open = open, onBack = back) }
             dest("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
-            for (page in Page.entries) composable(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
+            for (page in Page.entries) dest(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
             dest("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
             dest("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
             dest("library/import") { com.wasimaster.wmchroma.ui.files.ImportScreen(open, back) }
