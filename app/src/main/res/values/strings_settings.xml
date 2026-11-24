@@ -80,9 +80,9 @@
     <string name="s_font_scale_sum">On top of the phone\'s own text size</string>
     <string name="s_corner">Corner size</string>
     <string name="s_model">Picker plane</string>
-    <string name="s_model_sum">OKLCH keeps lightness even as hue changes; HSV is the classic square</string>
-    <string name="s_slider_spaces">Slider sets</string>
-    <string name="s_slider_spaces_sum">The spaces whose sliders sit under the plane</string>
+    <string name="s_model_sum">The square is the classic picker. OKLCH keeps lightness steady as hue changes, for those who want it</string>
+    <string name="s_slider_spaces">More slider sets</string>
+    <string name="s_slider_spaces_sum">Other models\' sliders, shown below the picker\'s own</string>
     <string name="s_detents">Hue detents</string>
     <string name="s_detents_sum">The hue settles on marks as you drag, with a tick you can feel</string>
     <string name="s_detent_step">Detent every</string>

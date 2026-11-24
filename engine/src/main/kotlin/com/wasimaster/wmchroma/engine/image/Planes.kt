@@ -50,7 +50,7 @@ enum class Plane(val id: String, val space: Space) {
     }
 
     companion object {
-        fun of(id: String) = entries.firstOrNull { it.id == id } ?: OKLCH
+        fun of(id: String) = entries.firstOrNull { it.id == id } ?: HSV
     }
 }
 
@@ -110,6 +110,59 @@ object PlaneRenderer {
             encode(lin, target, o)
             val i = x * 4
             out[i] = o[0].byte(); out[i + 1] = o[1].byte(); out[i + 2] = o[2].byte(); out[i + 3] = 0xFF.toByte()
+        }
+    }
+
+    /**
+     * As [render], but as linear-light extended sRGB floats, RGBA, for a half-float bitmap: no
+     * 8-bit steps, so a deep panel can show the plane's smooth ramps smoothly. Display P3 colours
+     * come out with sRGB components above 1 or below 0, which the half-float bitmap keeps.
+     */
+    fun renderLinear(plane: Plane, hue: Double, w: Int, h: Int, target: Gamut, out: FloatArray, span: Double = plane.maxChroma) {
+        require(out.size >= w * h * 4)
+        val lin = DoubleArray(3)
+        val inT = DoubleArray(3)
+        for (y in 0 until h) {
+            val v = if (h == 1) 0.0 else y.toDouble() / (h - 1)
+            for (x in 0 until w) {
+                val u = if (w == 1) 0.0 else x.toDouble() / (w - 1)
+                val i = (y * w + x) * 4
+                val inside = when (plane) {
+                    Plane.OKLCH -> {
+                        Convert.oklchToLinear(1 - v, u * span, hue, target, inT)
+                        Convert.oklchToLinear(1 - v, u * span, hue, Gamut.SRGB, lin)
+                        GamutEdge.inUnit(inT, 1e-6)
+                    }
+                    Plane.HSV, Plane.HSL -> {
+                        val c = plane.colourAt(u, v, hue, span = span).to(Space.SRGB)
+                        lin[0] = Convert.srgbToLinear(c.c1); lin[1] = Convert.srgbToLinear(c.c2); lin[2] = Convert.srgbToLinear(c.c3)
+                        true
+                    }
+                    Plane.LCH -> {
+                        val c = plane.colourAt(u, v, hue, span = span)
+                        val l = c.to(Space.SRGB_LINEAR)
+                        lin[0] = l.c1; lin[1] = l.c2; lin[2] = l.c3
+                        c.inGamut(target, 1e-6)
+                    }
+                }
+                if (!inside) {
+                    out[i] = 0f; out[i + 1] = 0f; out[i + 2] = 0f; out[i + 3] = 0f
+                    continue
+                }
+                out[i] = lin[0].toFloat(); out[i + 1] = lin[1].toFloat(); out[i + 2] = lin[2].toFloat(); out[i + 3] = 1f
+            }
+        }
+    }
+
+    /** As [track], but linear-light extended sRGB floats, RGBA, for a half-float bitmap. */
+    fun trackLinear(base: Colour, channel: Int, w: Int, target: Gamut, out: FloatArray) {
+        val ch = base.space.channels[channel]
+        for (x in 0 until w) {
+            val t = if (w == 1) 0.0 else x.toDouble() / (w - 1)
+            val c = base.with(channel, ch.min + t * (ch.max - ch.min)).copy(alpha = 1.0)
+            val m = (if (c.inGamut(target, 1e-6)) c else c.mapped(target)).to(Space.SRGB_LINEAR)
+            val i = x * 4
+            out[i] = m.c1.toFloat(); out[i + 1] = m.c2.toFloat(); out[i + 2] = m.c3.toFloat(); out[i + 3] = 1f
         }
     }
 

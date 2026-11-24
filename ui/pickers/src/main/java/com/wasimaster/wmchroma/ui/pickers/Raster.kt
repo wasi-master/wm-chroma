@@ -9,6 +9,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.wasimaster.wmchroma.engine.Gamut
@@ -38,6 +39,21 @@ fun rgbaToBitmap(bytes: ByteArray, w: Int, h: Int, gamut: Gamut): ImageBitmap {
     }
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, true, space)
     bmp.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, 0, w * h * 4))
+    return bmp.asImageBitmap()
+}
+
+/**
+ * True when the window can show more than 8 bits a channel (wide colour mode gives it a 10-bit
+ * or half-float surface): pickers then draw their planes and tracks as half-float images, so a
+ * deep panel shows smooth ramps without steps.
+ */
+val LocalDeepColour = staticCompositionLocalOf { false }
+
+/** Linear-light extended sRGB floats (RGBA, from the engine's linear renderers) into a half-float bitmap. */
+fun linearToBitmap(floats: FloatArray, w: Int, h: Int): ImageBitmap {
+    val halves = ShortArray(w * h * 4) { android.util.Half.toHalf(floats[it]) }
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGBA_F16, true, ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB))
+    bmp.copyPixelsFromBuffer(java.nio.ShortBuffer.wrap(halves))
     return bmp.asImageBitmap()
 }
 

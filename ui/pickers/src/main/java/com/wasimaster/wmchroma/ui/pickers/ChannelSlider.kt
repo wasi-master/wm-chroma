@@ -50,7 +50,7 @@ import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
 import kotlin.math.abs
 
-private data class TrackKey(val base: Colour, val channel: Int, val gamut: Gamut)
+private data class TrackKey(val base: Colour, val channel: Int, val gamut: Gamut, val deep: Boolean)
 
 private const val TRACK_PX = 120
 
@@ -87,9 +87,12 @@ fun ChannelSlider(
     val motion = LocalMotion.current
     // The track depends on the other coordinates only: normalise this one away so a drag along it does not re-render it.
     val trackBase = if (isAlpha) trackColour.copy(alpha = 1.0) else trackColour.with(channel, min)
-    val image by rememberRendered(TrackKey(trackBase, channel, display)) { k ->
-        if (k.channel == 3) null
-        else ByteArray(TRACK_PX * 4).also { PlaneRenderer.track(k.base, k.channel, TRACK_PX, k.gamut, it) }.let { rgbaToBitmap(it, TRACK_PX, 1, k.gamut) }
+    val image by rememberRendered(TrackKey(trackBase, channel, display, LocalDeepColour.current)) { k ->
+        when {
+            k.channel == 3 -> null
+            k.deep -> FloatArray(TRACK_PX * 4).also { PlaneRenderer.trackLinear(k.base, k.channel, TRACK_PX, k.gamut, it) }.let { linearToBitmap(it, TRACK_PX, 1) }
+            else -> ByteArray(TRACK_PX * 4).also { PlaneRenderer.track(k.base, k.channel, TRACK_PX, k.gamut, it) }.let { rgbaToBitmap(it, TRACK_PX, 1, k.gamut) }
+        }
     }
     val solid = colour.copy(alpha = 1.0).shown()
     val fill = colour.shown()
@@ -176,6 +179,23 @@ fun ChannelSlider(
                 drawCircle(fill, tr - 2.dp.toPx(), Offset(cx, size.height / 2))
                 drawCircle(Color.White, tr - 2.dp.toPx(), Offset(cx, size.height / 2), style = Stroke(3.dp.toPx()))
                 drawCircle(Color.Black.copy(alpha = 0.4f), tr - 0.5.dp.toPx(), Offset(cx, size.height / 2), style = Stroke(1.dp.toPx()))
+                // While held, the colour being made floats above the thumb, clear of the finger.
+                val shownFor = ((grow - 1f) / 0.15f).coerceIn(0f, 1f)
+                if (shownFor > 0.01f) {
+                    val bw = 52.dp.toPx(); val bh = 36.dp.toPx(); val lift = 10.dp.toPx()
+                    val left = (cx - bw / 2).coerceIn(0f, size.width - bw)
+                    val top = -bh - lift
+                    val corner = CornerRadius(12.dp.toPx())
+                    val body = androidx.compose.ui.geometry.RoundRect(left, top, left + bw, top + bh, corner)
+                    val tip = Path().apply { moveTo(cx - 7.dp.toPx(), top + bh - 1); lineTo(cx, top + bh + 7.dp.toPx()); lineTo(cx + 7.dp.toPx(), top + bh - 1); close() }
+                    val outline = Path().apply { addRoundRect(body); addPath(tip) }
+                    drawPath(outline, Color.Black.copy(alpha = 0.35f * shownFor), style = Stroke(4.dp.toPx()))
+                    // Filled by its own outline: the bubble sits above this canvas, where a plain
+                    // rectangle fill would not reach.
+                    if (fill.alpha < 0.999f) drawPath(outline, cc.checkerA.copy(alpha = shownFor))
+                    drawPath(outline, fill.copy(alpha = fill.alpha * shownFor))
+                    drawPath(outline, Color.White.copy(alpha = shownFor), style = Stroke(2.dp.toPx()))
+                }
             }
         }
         Text(

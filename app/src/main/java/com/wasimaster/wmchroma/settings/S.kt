@@ -130,12 +130,12 @@ object S : SettingsRegistry() {
 
     // ---- Picker ----
     val model = choice(
-        "picker_model", "oklch",
-        listOf("oklch" to R.string.m_oklch, "hsv" to R.string.m_hsv, "hsl" to R.string.m_hsl, "lch" to R.string.m_lch),
+        "picker_model", "hsv",
+        listOf("hsv" to R.string.m_hsv, "hsl" to R.string.m_hsl, "oklch" to R.string.m_oklch, "lch" to R.string.m_lch),
         Page.PICKER, R.string.g_plane, R.string.s_model, R.string.s_model_sum,
     )
     val sliders = add(Setting(
-        "slider_spaces", listOf("oklch", "srgb", "hsl"), Codecs.words(listOf("oklch", "oklab", "srgb", "hsl", "hsv", "hwb", "lab", "lch", "hct", "p3")),
+        "slider_spaces", emptyList(), Codecs.words(listOf("oklch", "oklab", "srgb", "hsl", "hsv", "hwb", "lab", "lch", "hct", "p3")),
         Page.PICKER.route, R.string.g_sliders, R.string.s_slider_spaces, R.string.s_slider_spaces_sum, level = SettingLevel.STANDARD,
         control = Control.Multi(listOf("oklch" to R.string.m_oklch, "oklab" to R.string.f_oklab, "srgb" to R.string.f_rgb, "hsl" to R.string.m_hsl, "hsv" to R.string.m_hsv, "hwb" to R.string.f_hwb, "lab" to R.string.f_lab, "lch" to R.string.m_lch, "hct" to R.string.m_hct, "p3" to R.string.f_p3)),
     ))

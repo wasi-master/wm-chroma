@@ -3,6 +3,8 @@ package com.wasimaster.wmchroma
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -42,6 +44,24 @@ class Shots {
     @Test fun pick() = shot("pick") { AppRoot() }
 
     @Test fun pickDark() = shot("pick-dark", dark = true) { AppRoot() }
+
+    /**
+     * The plane must not move when the colour crosses the sRGB edge: anything in the header that
+     * changes height then shifts the plane under the finger, and a held drag flickers back and forth.
+     */
+    @Test fun planeHoldsStillAcrossTheGamutEdge() {
+        val session = Wiring.session(RuntimeEnvironment.getApplication())
+        session.commit(com.wasimaster.wmchroma.engine.parse.Parse.colour("#cb6440")!!)
+        rule.setContent { AppRoot() }
+        rule.waitForIdle()
+        val plane = rule.onNodeWithContentDescription("Colour plane")
+        val inside = plane.getBoundsInRoot().top
+        rule.runOnIdle { session.preview(com.wasimaster.wmchroma.engine.Colour(com.wasimaster.wmchroma.engine.Space.DISPLAY_P3, 1.0, 0.25, 0.0)) }
+        rule.waitForIdle()
+        val outside = plane.getBoundsInRoot().top
+        org.junit.Assert.assertEquals(inside, outside)
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/pick-outside.png")
+    }
 
     @Test fun settings() = shot("settings", before = { go("settings") }) { AppRoot() }
 

@@ -14,7 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -22,6 +21,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
@@ -49,7 +50,7 @@ import kotlinx.coroutines.launch
 /** Words for the plane's accessibility actions, from the app's resources. */
 data class PlaneWords(val name: String, val lighter: String, val darker: String, val moreVivid: String, val lessVivid: String)
 
-private data class PlaneKey(val plane: Plane, val hue: Double, val gamut: Gamut, val w: Int, val h: Int, val span: Double)
+private data class PlaneKey(val plane: Plane, val hue: Double, val gamut: Gamut, val w: Int, val h: Int, val span: Double, val deep: Boolean)
 
 /**
  * The 2-D picker. The picture is rendered on a background thread at a fraction of the view's
@@ -85,9 +86,13 @@ fun PlaneView(
     val fill = colour.shown()
     // The chroma axis reaches just past the widest colour this hue has on this screen, so the gamut fills the plane.
     val span = remember(plane, hue, renderGamut) { PlaneRenderer.span(plane, hue, renderGamut) }
-    val image by rememberRendered(PlaneKey(plane, hue, renderGamut, rw, rh, span)) { k ->
-        if (k.w <= 0 || k.h <= 0) null
-        else ByteArray(k.w * k.h * 4).also { PlaneRenderer.render(k.plane, k.hue, k.w, k.h, k.gamut, it, k.span) }.let { rgbaToBitmap(it, k.w, k.h, k.gamut) }
+    val deep = LocalDeepColour.current
+    val image by rememberRendered(PlaneKey(plane, hue, renderGamut, rw, rh, span, deep)) { k ->
+        when {
+            k.w <= 0 || k.h <= 0 -> null
+            k.deep -> FloatArray(k.w * k.h * 4).also { PlaneRenderer.renderLinear(k.plane, k.hue, k.w, k.h, k.gamut, it, k.span) }.let { linearToBitmap(it, k.w, k.h) }
+            else -> ByteArray(k.w * k.h * 4).also { PlaneRenderer.render(k.plane, k.hue, k.w, k.h, k.gamut, it, k.span) }.let { rgbaToBitmap(it, k.w, k.h, k.gamut) }
+        }
     }
     val rows = 64
     val srgbEdge = remember(plane, hue, span) { PlaneRenderer.fence(hue, Gamut.SRGB, rows, plane, span) }
@@ -128,7 +133,6 @@ fun PlaneView(
     val shape = SquircleShape(20.dp)
     Box(
         modifier
-            .clip(shape)
             .onSizeChanged { viewPx = it }
             .semantics {
                 contentDescription = words.name
@@ -170,6 +174,10 @@ fun PlaneView(
             },
     ) {
         Canvas(Modifier.matchParentSize()) {
+            // Only the picture is clipped to the rounded shape; the thumb is drawn after, whole,
+            // so it stays visible in the corners.
+            val clip = Path().apply { addOutline(shape.createOutline(this@Canvas.size, layoutDirection, this@Canvas)) }
+            clipPath(clip) {
             drawRect(cc.surround)
             image?.let { drawImage(it, dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()), filterQuality = FilterQuality.Low) }
             if (showFence && (plane == Plane.OKLCH || plane == Plane.LCH)) {
@@ -182,6 +190,7 @@ fun PlaneView(
                 }
                 val dash = if (wideEdge != null) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())) else null
                 drawPath(edgePath(srgbEdge), cc.fence.copy(alpha = 0.75f), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
+            }
             }
             val (u, v) = plane.position(colour, span)
             val target = Offset((u * this.size.width).toFloat(), (v * this.size.height).toFloat())

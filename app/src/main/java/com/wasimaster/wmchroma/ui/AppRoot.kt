@@ -103,7 +103,11 @@ fun AppRoot() {
     val wantWide = p[S.wideGamut] == "auto"
     val wide = remember(wantWide, activity) { applyWindowGamut(activity, wantWide) }
     val vision = Kind.of(p[S.vision])
-    CompositionLocalProvider(LocalMotion provides motion, LocalGamut provides (if (wide) Gamut.DISPLAY_P3 else Gamut.SRGB), LocalVision provides vision) {
+    CompositionLocalProvider(
+        LocalMotion provides motion, LocalGamut provides (if (wide) Gamut.DISPLAY_P3 else Gamut.SRGB), LocalVision provides vision,
+        // A wide-colour window has a 10-bit or half-float surface; draw pickers to match it.
+        com.wasimaster.wmchroma.ui.pickers.LocalDeepColour provides wide,
+    ) {
         ChromaTheme(Looks.look(p, seed)) {
             CompositionLocalProvider(
                 LocalHost provides host,

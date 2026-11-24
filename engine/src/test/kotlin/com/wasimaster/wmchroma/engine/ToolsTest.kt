@@ -202,6 +202,24 @@ class ToolsTest {
         assertEquals(0.5, half.c1, 1e-12)
     }
 
+    @Test fun linearPlaneMatchesTheEightBitOneAndKeepsP3() {
+        val w = 24; val h = 24
+        val bytes = ByteArray(w * h * 4); val floats = FloatArray(w * h * 4)
+        PlaneRenderer.render(Plane.OKLCH, 140.0, w, h, Gamut.SRGB, bytes)
+        PlaneRenderer.renderLinear(Plane.OKLCH, 140.0, w, h, Gamut.SRGB, floats)
+        for (i in 0 until w * h) {
+            assertEquals(bytes[i * 4 + 3].toInt() and 0xFF, (floats[i * 4 + 3] * 255).toInt())
+            if (floats[i * 4 + 3] == 0f) continue
+            for (k in 0..2) {
+                val enc = Convert.linearToSrgb(floats[i * 4 + k].toDouble()) * 255
+                assertEquals((bytes[i * 4 + k].toInt() and 0xFF).toDouble(), enc, 0.51)
+            }
+        }
+        // A Display P3 plane holds greens sRGB cannot: some pixel has a component outside 0..1.
+        PlaneRenderer.renderLinear(Plane.OKLCH, 140.0, w, h, Gamut.DISPLAY_P3, floats)
+        assertTrue((0 until w * h).any { p -> floats[p * 4 + 3] == 1f && (0..2).any { floats[p * 4 + it] < -0.001f || floats[p * 4 + it] > 1.001f } })
+    }
+
     @Test fun meshPassesThroughItsPointsAndRoundTrips() {
         val red = Parse.colour("#d32f2f")!!; val blue = Parse.colour("#1e40af")!!; val gold = Parse.colour("#e0a800")!!
         val m = com.wasimaster.wmchroma.engine.mix.Mesh.grid(3, 3, listOf(red, blue, gold)).moved(4, 0.62, 0.41)

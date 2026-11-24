@@ -45,4 +45,10 @@
     <string name="widget_today_sum">A new palette each day; tap a colour to copy it</string>
     <string name="widget_today_title">Today\'s palette</string>
     <string name="widget_today_copy">Copy %1$s</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_ramps">Smooth ramps</string>
+    <string name="diag_ramp_8">8 bits a channel</string>
+    <string name="diag_ramp_deep">Half-float, as the pickers draw in wide colour</string>
+    <string name="diag_ramps_help">On a screen with 10 or more bits a channel, in wide colour, the lower ramp shows no steps; the upper one is the most an 8-bit picture can do. Phones sold as showing billions of colours have such screens.</string>
 </resources>

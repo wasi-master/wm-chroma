@@ -10,6 +10,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -127,8 +131,13 @@ fun PickScreen(open: (String) -> Unit) {
         // format list below the fold would otherwise re-measure their text on every frame.
         val names = rememberNames() ?: com.wasimaster.wmchroma.engine.names.Names.Empty
         val formats = shownFormats(p, names)
-        val sliderSets = SLIDER_SPACES.filter { it.first in p[S.sliders] }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        val modelSpace = Plane.of(p[S.model]).space
+        val sliderSets = SLIDER_SPACES.filter { it.first in p[S.sliders] && it.second != modelSpace }
+        val list = rememberLazyListState()
+        // Once the big swatch has scrolled away, a slim bar keeps the colour being edited in view.
+        val headerGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+        Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("header") { Header(session.colour, onEdit = { entering = true }) }
             item("editor") { Column { Editor() } }
             items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
@@ -141,6 +150,12 @@ fun PickScreen(open: (String) -> Unit) {
                 FormatRow(f.label, f.write(session.colour, formatOptions(p)))
             }
         }
+        androidx.compose.animation.AnimatedVisibility(
+            headerGone,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+        ) { MiniBar(session.colour) }
+        }
     }
     if (entering) {
         ColourEntryDialog(
@@ -148,6 +163,24 @@ fun PickScreen(open: (String) -> Unit) {
             onDismiss = { entering = false },
             onColour = { session.commit(it); entering = false; haptics.confirm() },
         )
+    }
+}
+
+/** The colour being edited, small, pinned over the top of the list while the header is out of view. */
+@Composable
+private fun MiniBar(colour: Colour) {
+    val p = LocalHost.current.prefs
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Swatch(colour, Modifier.size(width = 56.dp, height = 32.dp), SquircleShape(10.dp))
+            Text(
+                com.wasimaster.wmchroma.engine.format.Formats.Hex.write(colour, formatOptions(p)),
+                Modifier.padding(start = 12.dp).weight(1f),
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+            )
+            GamutTag(colour)
+        }
     }
 }
 
@@ -191,14 +224,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
                 GamutTag(colour)
                 IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
             }
-            if (outside) Text(
-                stringResource(R.string.outside_note),
-                Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+
         }
     }
     ContrastStrip(colour)
@@ -230,7 +256,11 @@ private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, la
 
 @Composable
 private fun GamutTag(c: Colour) {
+    val host = LocalHost.current
     val g = fits(c)
+    // What the split swatch means, on tap: said in a message, so the header never changes height
+    // as a drag crosses the sRGB edge (which moved the plane under the finger and made it flicker).
+    val note = stringResource(R.string.outside_note)
     val text = stringResource(
         when (g) {
             Gamut.SRGB -> R.string.gamut_srgb
@@ -243,7 +273,9 @@ private fun GamutTag(c: Colour) {
     val warn = g != Gamut.SRGB
     Text(
         text,
-        Modifier.clip(SquircleShape(8.dp)).background(if (warn) cc.warn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 3.dp),
+        Modifier.clip(SquircleShape(8.dp)).background(if (warn) cc.warn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(if (warn) Modifier.clickable { host.say(note) } else Modifier)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelMedium,
         color = if (warn) cc.warn else MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -305,7 +337,8 @@ private fun Editor() {
     )
     val describe: (Colour) -> String = { Describe.plain(it) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (pl in Plane.entries) {
+        // The familiar squares first; OKLCH and CIE LCH are there for those who want them.
+        for (pl in listOf(Plane.HSV, Plane.HSL, Plane.OKLCH, Plane.LCH)) {
             FilterChip(selected = pl == plane, onClick = { p[S.model] = pl.id }, label = { Text(stringResource(planeLabel(pl))) })
         }
     }
@@ -323,15 +356,22 @@ private fun Editor() {
     val detents = remember(p[S.detents], p[S.detentStep], plane, anchorHue, tray) {
         if (!p[S.detents]) emptyList() else hueDetents(plane, p[S.detentStep], anchorHue, tray.map { it.colour })
     }
+    // One set of sliders, for the model chosen above, in that model's own order: H S V under the
+    // square, L C H under OKLCH. Then alpha. Other models' sliders are opt-in, in settings.
+    val space = plane.space
     Column(Modifier.padding(horizontal = 16.dp)) {
+        for (i in 0..2) {
+            val isHue = i == space.hueIndex
+            ChannelSlider(
+                inPlane, i, space.channels[i].id.take(1).uppercase(), channelText(space, i, inPlane[i], p[S.precision]),
+                detents = if (isHue) detents else emptyList(), detentPull = if (isHue) 3.0 else 0.0,
+                trackColour = if (isHue) hueTrack(plane, inPlane) else inPlane,
+                onChange = { c -> if (isHue) session.hue = c[i]; session.preview(c) },
+                onCommit = { c -> if (isHue) session.hue = c[i]; session.commit(c) },
+            )
+        }
         ChannelSlider(
-            inPlane, plane.space.hueIndex, stringResource(R.string.ch_hue), channelText(plane.space, plane.space.hueIndex, inPlane[plane.space.hueIndex]),
-            detents = detents, detentPull = 3.0, trackColour = hueTrack(plane, inPlane),
-            onChange = { c -> session.hue = c[plane.space.hueIndex]; session.preview(c) },
-            onCommit = { c -> session.hue = c[plane.space.hueIndex]; session.commit(c) },
-        )
-        ChannelSlider(
-            colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
+            inPlane, 3, stringResource(R.string.ch_alpha), channelText(space, 3, colour.alpha),
             onChange = { session.preview(it) }, onCommit = { session.commit(it) },
         )
     }

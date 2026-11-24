@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +33,9 @@ import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.image.PlaneRenderer
 import com.wasimaster.wmchroma.ui.kit.LocalGamut
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.pickers.linearToBitmap
 import com.wasimaster.wmchroma.ui.pickers.rgbaToBitmap
+import kotlin.math.roundToInt
 import com.wasimaster.wmsuite.settings.SettingsGroup
 import com.wasimaster.wmsuite.settings.WmRow
 import com.wasimaster.wmsuite.settings.WmScreen
@@ -70,6 +73,45 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        SettingsGroup(stringResource(R.string.diag_ramps)) {
+            item {
+                Column(Modifier.padding(16.dp)) {
+                    val (eight, deep) = remember { ramps() }
+                    Ramp(stringResource(R.string.diag_ramp_8), eight)
+                    Ramp(stringResource(R.string.diag_ramp_deep), deep)
+                    Text(stringResource(R.string.diag_ramps_help), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+private const val RAMP_PX = 1024
+
+/**
+ * A dark, slightly blue ramp, where 8-bit steps are easiest to see, drawn twice: once as an
+ * 8-bit picture and once as a half-float one. It spans only a fifth of the lightness range, so
+ * 8 bits give it a few dozen steps across the screen.
+ */
+private fun ramps(): Pair<androidx.compose.ui.graphics.ImageBitmap, androidx.compose.ui.graphics.ImageBitmap> {
+    val bytes = ByteArray(RAMP_PX * 4)
+    val floats = FloatArray(RAMP_PX * 4)
+    for (x in 0 until RAMP_PX) {
+        val c = Colour(Space.OKLCH, 0.12 + 0.2 * x / (RAMP_PX - 1), 0.04, 250.0)
+        val e = c.to(Space.SRGB); val l = c.to(Space.SRGB_LINEAR)
+        val i = x * 4
+        bytes[i] = (e.c1.coerceIn(0.0, 1.0) * 255).roundToInt().toByte(); bytes[i + 1] = (e.c2.coerceIn(0.0, 1.0) * 255).roundToInt().toByte()
+        bytes[i + 2] = (e.c3.coerceIn(0.0, 1.0) * 255).roundToInt().toByte(); bytes[i + 3] = 0xFF.toByte()
+        floats[i] = l.c1.toFloat(); floats[i + 1] = l.c2.toFloat(); floats[i + 2] = l.c3.toFloat(); floats[i + 3] = 1f
+    }
+    return rgbaToBitmap(bytes, RAMP_PX, 1, Gamut.SRGB) to linearToBitmap(floats, RAMP_PX, 1)
+}
+
+@Composable
+private fun Ramp(label: String, image: androidx.compose.ui.graphics.ImageBitmap) {
+    Text(label, Modifier.padding(top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium)
+    Canvas(Modifier.fillMaxWidth().height(56.dp).clip(SquircleShape(10.dp))) {
+        drawImage(image, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = IntSize(RAMP_PX, 1), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low)
     }
 }
 
