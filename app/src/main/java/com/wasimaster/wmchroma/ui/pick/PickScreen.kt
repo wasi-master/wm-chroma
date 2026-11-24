@@ -10,6 +10,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -49,9 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.wasimaster.wmchroma.Pending
 import com.wasimaster.wmchroma.R
-import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
@@ -88,8 +89,6 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Redo
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Undo
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentPaste
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Edit
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.filterNotNull
 
 /** Spaces a slider set can show, with the label it is shown under. */
 private val SLIDER_SPACES = listOf(
@@ -105,15 +104,6 @@ fun PickScreen(open: (String) -> Unit) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
     var entering by remember { mutableStateOf(false) }
-
-    // A colour handed in from outside (shared text, a tile): it becomes the colour being edited.
-    LaunchedEffect(Unit) {
-        Wiring.pending.filterNotNull().filterIsInstance<Pending.Edit>().collect { e ->
-            Wiring.pending.value = null
-            val c = Parse.colour(e.text)
-            if (c != null) { session.commit(c); host.remember(c, com.wasimaster.wmchroma.data.Source.SHARED) } else host.say(context.getString(R.string.no_colour_in, e.text.take(40)))
-        }
-    }
 
     val clipHasText = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -131,10 +121,23 @@ fun PickScreen(open: (String) -> Unit) {
         IconButton(onClick = { if (session.undo()) haptics.click() }, enabled = session.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
         IconButton(onClick = { if (session.redo()) haptics.click() }, enabled = session.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
     }) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Header(session.colour, onEdit = { entering = true })
-            Editor()
-            Formats(session.colour)
+        // Lazy, so a drag lays out and draws only the rows on screen: the slider sets and the
+        // format list below the fold would otherwise re-measure their text on every frame.
+        val names = rememberNames() ?: com.wasimaster.wmchroma.engine.names.Names.Empty
+        val formats = shownFormats(p, names)
+        val sliderSets = SLIDER_SPACES.filter { it.first in p[S.sliders] }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item("header") { Header(session.colour, onEdit = { entering = true }) }
+            item("editor") { Column { Editor() } }
+            items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
+            item("formats") {
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.formats), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            itemsIndexed(formats, key = { _, f -> "format-" + f.label }) { i, f ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FormatRow(f.label, f.write(session.colour, formatOptions(p)))
+            }
         }
     }
     if (entering) {
@@ -233,19 +236,21 @@ private fun ContrastStrip(c: Colour) {
                 "apca" -> kotlin.math.abs(apca) >= 60
                 else -> wcag >= 4.5
             }
-            val label = buildString {
-                if (method != "apca") append(Contrast.wcagText(wcag)).append(' ').append(Contrast.wcagLevel(wcag))
-                if (method == "both") append(" · ")
-                if (method != "wcag") append("Lc ").append(kotlin.math.abs(apca).toInt())
-            }
+            val wcagLine = if (method != "apca") Contrast.wcagText(wcag) + " " + Contrast.wcagLevel(wcag) else null
+            val apcaLine = if (method != "wcag") "Lc " + kotlin.math.abs(apca).toInt() else null
+            val ink = if (bg.oklch.c1 > 0.5) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFEEEEEE)
             Row(
                 Modifier.weight(1f).clip(SquircleShape(12.dp)).background(bg.shown()).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = c.shown())
                 Spacer(Modifier.width(10.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = if (bg.oklch.c1 > 0.5) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFEEEEEE), maxLines = 1)
-                Spacer(Modifier.weight(1f))
+                // One measure per line: side by side they overflow a half-width chip.
+                Column(Modifier.weight(1f)) {
+                    val style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                    for (line in listOfNotNull(wcagLine, apcaLine)) Text(line, style = style, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(6.dp))
                 Canvas(Modifier.size(8.dp)) { drawCircle(if (pass) cc.pass else cc.fail) }
             }
         }
@@ -283,7 +288,7 @@ private fun Editor() {
     Column(Modifier.padding(horizontal = 16.dp)) {
         ChannelSlider(
             inPlane, plane.space.hueIndex, stringResource(R.string.ch_hue), channelText(plane.space, plane.space.hueIndex, inPlane[plane.space.hueIndex]),
-            detents = detents, detentPull = 3.0,
+            detents = detents, detentPull = 3.0, trackColour = hueTrack(plane, inPlane),
             onChange = { c -> session.hue = c[plane.space.hueIndex]; session.preview(c) },
             onCommit = { c -> session.hue = c[plane.space.hueIndex]; session.commit(c) },
         )
@@ -292,11 +297,20 @@ private fun Editor() {
             onChange = { session.preview(it) }, onCommit = { session.commit(it) },
         )
     }
-    val shown = p[S.sliders]
-    for ((id, space) in SLIDER_SPACES) {
-        if (id !in shown) continue
-        SliderSet(space, colour)
-    }
+}
+
+/**
+ * The colour a hue track is drawn at: the current one, pulled into a band where hues can be
+ * told apart. Near black, white or grey every hue looks the same, and the track would be one flat
+ * colour that says nothing about where the thumb goes.
+ */
+private fun hueTrack(plane: Plane, c: Colour): Colour = when (plane) {
+    Plane.OKLCH -> c.with(0, c[0].coerceIn(0.45, 0.85)).with(1, c[1].coerceAtLeast(0.09))
+    Plane.LCH -> c.with(0, c[0].coerceIn(45.0, 85.0)).with(1, c[1].coerceAtLeast(35.0))
+    // Capped at 1 too: a colour beyond sRGB has HSV or HSL saturation above 1, and the track
+    // would turn black for the hues where that pushes a channel below zero.
+    Plane.HSV -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.6, 1.0))
+    Plane.HSL -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.35, 0.75))
 }
 
 private fun planeLabel(p: Plane) = when (p) {
@@ -321,20 +335,5 @@ private fun SliderSet(space: Space, colour: Colour) {
                 onChange = { session.preview(it) }, onCommit = { session.commit(it) },
             )
         }
-    }
-}
-
-/** Every format the person asked to see, each a tap from the clipboard. */
-@Composable
-private fun Formats(colour: Colour) {
-    val p = LocalHost.current.prefs
-    val names = rememberNames() ?: com.wasimaster.wmchroma.engine.names.Names.Empty
-    val o = formatOptions(p)
-    val list = shownFormats(p, names)
-    Spacer(Modifier.height(16.dp))
-    Text(stringResource(R.string.formats), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    for ((i, f) in list.withIndex()) {
-        if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        FormatRow(f.label, f.write(colour, o))
     }
 }

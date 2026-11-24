@@ -60,6 +60,9 @@ private const val TRACK_PX = 120
  *
  * [detents] are values the thumb settles on when it comes within [detentPull] of them, with a
  * tick; [fenceAt] is where the track leaves sRGB, marked with a notch.
+ *
+ * [trackColour] supplies the other coordinates the track is drawn with, when [colour]'s own
+ * would make it useless: a hue track for black is black from end to end.
  */
 @Composable
 fun ChannelSlider(
@@ -70,6 +73,7 @@ fun ChannelSlider(
     modifier: Modifier = Modifier,
     detents: List<Double> = emptyList(),
     detentPull: Double = 0.0,
+    trackColour: Colour = colour,
     onChange: (Colour) -> Unit,
     onCommit: (Colour) -> Unit,
 ) {
@@ -82,7 +86,7 @@ fun ChannelSlider(
     val haptics = rememberHaptics()
     val motion = LocalMotion.current
     // The track depends on the other coordinates only: normalise this one away so a drag along it does not re-render it.
-    val trackBase = if (isAlpha) colour.copy(alpha = 1.0) else colour.with(channel, min)
+    val trackBase = if (isAlpha) trackColour.copy(alpha = 1.0) else trackColour.with(channel, min)
     val image by rememberRendered(TrackKey(trackBase, channel, display)) { k ->
         if (k.channel == 3) null
         else ByteArray(TRACK_PX * 4).also { PlaneRenderer.track(k.base, k.channel, TRACK_PX, k.gamut, it) }.let { rgbaToBitmap(it, TRACK_PX, 1, k.gamut) }

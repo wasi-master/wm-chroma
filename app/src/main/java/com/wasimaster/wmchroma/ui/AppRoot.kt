@@ -158,7 +158,14 @@ private fun Shell() {
             Wiring.pending.value = null
             when (pending) {
                 is Pending.Go -> nav.goTab(pending.route)
-                is Pending.Edit -> nav.goTab(Tab.PICK.route)
+                // Applied here, not in the Pick screen: this collector clears the value, so a second
+                // one there would miss it whenever this ran first or Pick was not on screen yet.
+                is Pending.Edit -> {
+                    val c = com.wasimaster.wmchroma.engine.parse.Parse.colour(pending.text)
+                    if (c != null) host.session.commit(c)
+                    else host.say(host.context.getString(com.wasimaster.wmchroma.R.string.no_colour_in, pending.text.take(40)))
+                    nav.goTab(Tab.PICK.route)
+                }
             }
         }
     }

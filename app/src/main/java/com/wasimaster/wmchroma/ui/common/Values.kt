@@ -55,12 +55,15 @@ fun rememberNames(): Names? {
     }
 }
 
-/** The nearest name, or null when names are off or not loaded yet. */
+/**
+ * The nearest name to the colour as shown, or null when names are off or not loaded yet. Shown,
+ * not authored: a colour beyond the screen's gamut is named for what the person sees.
+ */
 @Composable
 fun nameOf(c: Colour): String? {
     val names = rememberNames() ?: return null
     val argb = c.toArgb()
-    return remember(names, argb) { names.nearest(c).firstOrNull()?.name }
+    return remember(names, argb) { names.nearest(Colour.fromArgb(argb)).firstOrNull()?.name }
 }
 
 /** What TalkBack says for a colour, as the accessibility settings ask. */
