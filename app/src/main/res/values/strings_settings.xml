@@ -229,4 +229,12 @@
     <string name="v_monochrome">Monochrome</string>
     <string name="v_rainbow">Rainbow</string>
     <string name="v_fruit_salad">Fruit salad</string>
+    <string name="s_prism">Prism</string>
+    <string name="s_prism_sum">The app\'s colours drift slowly round the hue wheel</string>
+    <string name="prism_found">You found Prism: the app\'s colours now drift round the wheel. Turn it off under Look.</string>
+    <string name="prism_already">Prism is already yours. It lives under Look.</string>
+    <plurals name="prism_closer">
+        <item quantity="one">One more tap</item>
+        <item quantity="other">%d more taps</item>
+    </plurals>
 </resources>

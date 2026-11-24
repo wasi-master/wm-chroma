@@ -151,7 +151,6 @@ fun PickScreen(open: (String) -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("header") { Header(session.colour, onEdit = { entering = true }) }
             item("editor") { Column { Editor() } }
-            item("nearby") { Nearby(session.colour) }
             item("recent") { Recent() }
             items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
             item("formats") {
@@ -527,6 +526,7 @@ fun PickerPanel(
                     inSpace, i, space.channels[i].id.take(1).uppercase(), channelText(space, i, inSpace[i], p[S.precision]),
                     detents = if (isHue) detents else emptyList(), detentPull = if (isHue) 3.0 else 0.0,
                     trackColour = if (isHue) hueTrack(space, inSpace) else inSpace,
+                    scale = com.wasimaster.wmchroma.ui.common.channelScale(space, i),
                     onChange = { c -> if (isHue) onHue(c[i]); onPreview(c) },
                     onCommit = { c -> if (isHue) onHue(c[i]); onCommit(c) },
                 )
@@ -540,53 +540,6 @@ fun PickerPanel(
             )
         }
     }
-}
-
-private const val NEARBY = 9
-
-/**
- * Two strips of neighbours, lightness and vividness, in even OKLCH steps with the colour in the
- * middle: the next shade along in one tap, as Krita's shade selector and Coolors' shades give.
- */
-@Composable
-private fun Nearby(colour: Colour) {
-    val session = LocalHost.current.session
-    val haptics = rememberHaptics()
-    val base = colour.to(Space.OKLCH).let { if (it.c3.isNaN()) it.with(2, session.hue) else it }
-    val lighter = remember(base) { strip(List(NEARBY) { k -> base.with(0, (base.c1 + (NEARBY / 2 - k) * 0.075).coerceIn(0.04, 0.98)).mapped() }) }
-    val vivid = remember(base) { strip(List(NEARBY) { k -> base.with(1, (base.c2 + (k - NEARBY / 2) * 0.03).coerceAtLeast(0.0)).mapped() }) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((title, strip) in listOf(R.string.nearby_lighter to lighter, R.string.nearby_vivid to vivid)) {
-            Text(stringResource(title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth().height(36.dp).clip(SquircleShape(12.dp))) {
-                for ((c, here) in strip) {
-                    val label = "${Describe.plain(c)}, ${com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c)}"
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().background(c.shown())
-                            .then(if (here) Modifier.border(2.dp, androidx.compose.ui.graphics.Color.White) else Modifier)
-                            .semantics { contentDescription = label; selected = here }
-                            .clickable(enabled = !here) { haptics.click(); session.commit(c) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * A strip of neighbours with the colour being edited in the middle, flagged; steps that land on
- * the same sRGB colour as the one before (clamped at white, black or grey) show once.
- */
-private fun strip(cs: List<Colour>): List<Pair<Colour, Boolean>> {
-    val mid = cs.size / 2
-    val hex = cs.map { com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it) }
-    val out = ArrayList<Pair<Colour, Boolean>>()
-    var last = ""
-    cs.forEachIndexed { k, c ->
-        if (k != mid && (hex[k] == hex[mid] || hex[k] == last)) return@forEachIndexed
-        out += c to (k == mid); last = hex[k]
-    }
-    return out
 }
 
 /** The colours most recently picked, kept, copied or captured, newest first: one tap to use again. */
@@ -654,6 +607,7 @@ private fun SliderSet(space: Space, colour: Colour) {
             val ch = space.channels[i]
             ChannelSlider(
                 c, i, ch.label.take(1).let { if (space == Space.OKLCH || space == Space.LCH || space == Space.HCT) ch.id.uppercase() else it }, channelText(space, i, c[i], p[S.precision]),
+                scale = com.wasimaster.wmchroma.ui.common.channelScale(space, i),
                 onChange = { session.preview(it) }, onCommit = { session.commit(it) },
             )
         }

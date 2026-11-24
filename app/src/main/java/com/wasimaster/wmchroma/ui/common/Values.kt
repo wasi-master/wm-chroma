@@ -88,5 +88,15 @@ fun channelText(space: Space, i: Int, v: Double, precision: Int = 2): String {
     }
 }
 
+/** How the number [channelText] shows relates to the stored value: 255 for sRGB, 100 for percentages. */
+fun channelScale(space: Space, i: Int): Double = when {
+    i == 3 -> 100.0
+    space.channels[i].hue -> 1.0
+    space == Space.SRGB -> 255.0
+    space == Space.DISPLAY_P3 || space == Space.SRGB_LINEAR || space == Space.REC2020 -> 1.0
+    space.channels[i].percent -> 100.0
+    else -> 1.0
+}
+
 /** Which gamut a colour first fits. */
 fun fits(c: Colour): Gamut? = Gamut.entries.firstOrNull { c.inGamut(it, 1e-5) }

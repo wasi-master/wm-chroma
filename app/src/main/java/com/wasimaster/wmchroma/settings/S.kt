@@ -94,7 +94,7 @@ object S : SettingsRegistry() {
     val copyFormat = choice("copy_format", "hex", formatOptions, Page.VALUES, R.string.g_copy, R.string.s_copy_format, R.string.s_copy_format_sum)
     val hexUpper = toggle("hex_upper", false, Page.VALUES, R.string.g_copy, R.string.s_hex_upper)
     val hexHash = toggle("hex_hash", true, Page.VALUES, R.string.g_copy, R.string.s_hex_hash, level = SettingLevel.STANDARD)
-    val cssLegacy = toggle("css_legacy", false, Page.VALUES, R.string.g_copy, R.string.s_css_legacy, R.string.s_css_legacy_sum, level = SettingLevel.STANDARD)
+    val cssLegacy = toggle("css_legacy", true, Page.VALUES, R.string.g_copy, R.string.s_css_legacy, R.string.s_css_legacy_sum, level = SettingLevel.STANDARD)
     val precision = stepper("precision", 3, listOf(0, 1, 2, 3, 4, 5), Page.VALUES, R.string.g_copy, R.string.s_precision, R.string.s_precision_sum) { it.toString() }
     val alphaHex = choice("alpha_hex", "auto", listOf("auto" to R.string.c_alpha_auto, "always" to R.string.c_alpha_always, "never" to R.string.c_alpha_never), Page.VALUES, R.string.g_copy, R.string.s_alpha_hex, level = SettingLevel.STANDARD)
     val formatsShown = add(Setting(
@@ -123,6 +123,9 @@ object S : SettingsRegistry() {
         listOf("TONAL_SPOT" to R.string.v_tonal_spot, "VIBRANT" to R.string.v_vibrant, "EXPRESSIVE" to R.string.v_expressive, "FIDELITY" to R.string.v_fidelity, "CONTENT" to R.string.v_content, "NEUTRAL" to R.string.v_neutral),
         Page.LOOK, R.string.g_theme, R.string.s_look_variant, level = SettingLevel.ADVANCED, visibleWhen = { this[look] == "ACTIVE" || this[look] == "ACCENT" },
     )
+    /** Found by tapping the version seven times: the app's own colours drift slowly round the hue wheel. */
+    val prismFound = toggle("prism_found", false, Page.LOOK, R.string.g_theme, R.string.s_prism, portability = Portability.DEVICE, visibleWhen = { false })
+    val prism = toggle("prism", false, Page.LOOK, R.string.g_theme, R.string.s_prism, R.string.s_prism_sum, portability = Portability.DEVICE, visibleWhen = { this[prismFound] })
     val lookFollow = toggle("look_follow", true, Page.LOOK, R.string.g_theme, R.string.s_look_follow, R.string.s_look_follow_sum, level = SettingLevel.STANDARD, visibleWhen = { this[look] == "ACTIVE" })
     val wideGamut = choice("wide_gamut", "auto", listOf("auto" to R.string.c_gamut_auto, "off" to R.string.c_gamut_off), Page.LOOK, R.string.g_screen, R.string.s_wide_gamut, R.string.s_wide_gamut_sum, level = SettingLevel.STANDARD, portability = Portability.DEVICE)
     val fontScale = slider("font_scale", 100f, 80f..160f, 15, Page.LOOK, R.string.g_text, R.string.s_font_scale, R.string.s_font_scale_sum, level = SettingLevel.BASIC) { "${it.toInt()}%" }

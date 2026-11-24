@@ -203,7 +203,19 @@ private fun AboutRows() {
         item { ActionRow(R.string.import_settings, subtitle = null, action = stringResource(R.string.import_settings)) { import.launch(arrayOf("application/json", "text/plain", "*/*")) } }
     }
     SettingsGroup(stringResource(R.string.app_name)) {
-        item { WmRow(title = stringResource(R.string.version, BuildConfig.VERSION_NAME), subtitle = stringResource(R.string.licence)) }
+        item {
+            // Seven taps on the version find Prism.
+            var taps by remember { mutableStateOf(0) }
+            val haptics = com.wasimaster.wmchroma.ui.kit.rememberHaptics()
+            WmRow(title = stringResource(R.string.version, BuildConfig.VERSION_NAME), subtitle = stringResource(R.string.licence), onClick = {
+                taps++
+                when {
+                    p[S.prismFound] -> if (taps == 1) host.say(context.getString(R.string.prism_already))
+                    taps >= 7 -> { p[S.prismFound] = true; p[S.prism] = true; haptics.confirm(); host.say(context.getString(R.string.prism_found)) }
+                    taps >= 4 -> { haptics.tick(); host.say(context.resources.getQuantityString(R.plurals.prism_closer, 7 - taps, 7 - taps)) }
+                }
+            })
+        }
         item { WmRow(title = stringResource(R.string.credits)) }
     }
 }

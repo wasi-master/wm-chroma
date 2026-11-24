@@ -168,7 +168,7 @@ class Shots {
 
     @Test fun intro() = shot("intro", before = { guidesOn() }, settle = 1500) { AppRoot() }
 
-    @Test fun harmonyGuide() = shot("lab-harmony-guide", before = { guidesOn(); Wiring.store(RuntimeEnvironment.getApplication()).sessionPut("coach_seen", "1"); go("lab/harmony") }) { AppRoot() }
+    @Test fun harmonyGuide() = shot("lab-harmony-guide", before = { guidesOn(); Wiring.store(RuntimeEnvironment.getApplication()).sessionPut("coach_seen", "1"); go("lab/harmony") }, settle = 1500) { AppRoot() }
 
     /** The colour chooser, opened from the base colour chip of a Lab tool. */
     @Test fun chooser() {

@@ -19,8 +19,6 @@
     <string name="grid_name">Colour grid</string>
     <string name="previous_colour">Previous colour, %1$s. Tap to go back to it</string>
     <string name="recent_colours">Recent</string>
-    <string name="nearby_lighter">Lighter and darker</string>
-    <string name="nearby_vivid">More and less vivid</string>
 
     <!-- Capture -->
     <string name="tile_camera">Camera colour</string>

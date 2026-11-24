@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint as AndroidPaint
@@ -120,7 +121,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
     val touch = with(LocalDensity.current) { 28.dp.toPx() }
     val inset = with(LocalDensity.current) { 18.dp.toPx() }
 
-    LabScaffold(name, onBack, guide = MESH_GUIDE, set = true) {
+    LabScaffold(name, onBack, guide = MESH_GUIDE, tour = MESH_TOUR, set = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (n in 3..4) FilterChip(m.cols == n, {
@@ -129,7 +130,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
             }
             val ring = LocalChromaColors.current.surround
             Canvas(
-                Modifier.padding(16.dp).fillMaxWidth().aspectRatio(1f).clip(SquircleShape(24.dp)).background(ring)
+                Modifier.padding(16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("mesh-canvas").clip(SquircleShape(24.dp)).background(ring)
                     .semantics { contentDescription = name }
                     .pointerInput(Unit) {
                         detectTapGestures(

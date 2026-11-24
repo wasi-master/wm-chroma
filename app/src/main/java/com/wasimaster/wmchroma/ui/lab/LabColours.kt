@@ -78,14 +78,31 @@ class LabColours(private val host: AppHost) {
 
     fun usePalette(id: Long, name: String) = use(LabSource.Stored(id, name))
 
+    /** Back at the Lab's list: a set handed over by a Try goes, and the tray (or chosen palette) is back. */
+    fun endHandoff() {
+        if (!handedOver) return
+        handedOver = false
+        use(beforeHandoff ?: LabSource.Stored(host.store.trayId, null))
+    }
+
     private fun use(s: LabSource.Stored) {
+        handedOver = false
         source = s
         host.scope.launch { reload() }
     }
 
-    /** Looks at [cs] for now, leaving the tray as it is. */
-    fun replaceAll(cs: List<Colour>, label: String = host.context.getString(com.wasimaster.wmchroma.R.string.lab_source_loose)) {
+    /** True while the set is one a tool handed to the next for a try; back at the Lab's list it is the tray again. */
+    private var handedOver = false
+    private var beforeHandoff: LabSource.Stored? = null
+
+    /**
+     * Looks at [cs] for now, leaving the tray as it is. A [handoff] (a tool's Try) lasts only
+     * for the tools opened from there: a tool opened from the Lab's list works on the tray.
+     */
+    fun replaceAll(cs: List<Colour>, label: String = host.context.getString(com.wasimaster.wmchroma.R.string.lab_source_loose), handoff: Boolean = false) {
         if (cs.isEmpty()) return
+        if (handoff && !handedOver) beforeHandoff = source as? LabSource.Stored
+        handedOver = handoff
         source = LabSource.Loose(label)
         madeUp = false
         ids.clear(); set.clear(); set.addAll(cs.take(LAB_MAX))

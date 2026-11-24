@@ -81,6 +81,7 @@
 
     <!-- Guided tour -->
     <string name="coach_done">Done</string>
+    <string name="coach_back">Back</string>
     <string name="coach_chips_title">Ways to pick</string>
     <string name="coach_chips_body">A wheel, a square, a spectrum, a grid of ready colours or plain sliders. Scroll the row for more.</string>
     <string name="coach_area_title">Pick here</string>
@@ -95,4 +96,38 @@
     <string name="coach_capture_body">Colours from the camera, a photo, anything on your screen, or your wallpaper.</string>
     <string name="coach_lab_title">The Lab</string>
     <string name="coach_lab_body">Harmonies, scales, themes, gradients, contrast and colour-blindness checks, and games. Each tool explains itself with its ? button.</string>
+
+    <!-- Tool tours -->
+    <string name="coach_lab_base_title">Base colour</string>
+    <string name="coach_lab_base_body">This tool grows from the colour in Pick. Tap to choose another from anywhere.</string>
+    <string name="coach_lab_set_title">Your colours</string>
+    <string name="coach_lab_set_body">The tray, unless you choose a palette from the name. Tap a colour to change it, or + to add one.</string>
+    <string name="coach_lab_help_title">The whole guide</string>
+    <string name="coach_lab_help_body">What this tool is for, how to read it and what to try, whenever you want it.</string>
+    <string name="coach_gen_stripes_title">The palette</string>
+    <string name="coach_gen_stripes_body">Lock a colour to keep it through every roll. Tap a hex to copy it.</string>
+    <string name="coach_gen_rule_title">Rule</string>
+    <string name="coach_gen_rule_body">How the colours relate: one hue in many shades, opposites, neighbours and more. Each comes with a sample.</string>
+    <string name="coach_gen_variety_title">Variety</string>
+    <string name="coach_gen_variety_body">From calm to wild. Letting go rolls a new palette; Undo brings the last one back.</string>
+    <string name="coach_gen_try_title">Try it</string>
+    <string name="coach_gen_try_body">See the palette as a whole Material theme, its colours as primary, secondary and tertiary.</string>
+    <string name="coach_harmony_tabs_title">Harmonies</string>
+    <string name="coach_harmony_tabs_body">Each tab turns the base colour\'s hue round the wheel in a different pattern.</string>
+    <string name="coach_harmony_wheel_title">On the wheel</string>
+    <string name="coach_harmony_wheel_body">A dot\'s angle is its hue and its distance from the middle how vivid it is. The ringed dot is the base.</string>
+    <string name="coach_grad_preview_title">The gradient</string>
+    <string name="coach_grad_preview_body">Drawn as a browser would. For radial and conic ones, drag to move the centre.</string>
+    <string name="coach_grad_stops_title">Stops</string>
+    <string name="coach_grad_stops_body">Drag a stop to move it, tap the bar to add one, tap a stop to change its colour below.</string>
+    <string name="coach_mesh_title">The mesh</string>
+    <string name="coach_mesh_body">Drag a point to bend the colours, tap to choose it, hold to give it any colour.</string>
+    <string name="coach_theme_seed_title">Seed</string>
+    <string name="coach_theme_seed_body">Where the theme starts: the base colour, your colours (one each for primary, secondary and tertiary) or the wallpaper.</string>
+    <string name="coach_theme_style_title">Style</string>
+    <string name="coach_theme_style_body">Material\'s nine ways to spread a seed into a scheme, from quiet to vivid.</string>
+    <string name="coach_play_screen_title">A sample screen</string>
+    <string name="coach_play_screen_body">Your colours on an app. Tap any part to choose who plays it; text that is hard to read is marked.</string>
+    <string name="coach_play_roles_title">Who plays what</string>
+    <string name="coach_play_roles_body">The first guess favours readable text and a vivid primary. Pick a part here, then give it a colour below.</string>
 </resources>

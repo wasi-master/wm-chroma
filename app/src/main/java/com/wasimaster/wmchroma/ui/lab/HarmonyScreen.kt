@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -109,7 +110,7 @@ fun HarmonyScreen(onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     val colours = remember(base, rule) { Harmony.of(base, Rule.of(rule)) }
     val added = stringResource(R.string.added_to_tray)
-    fun tryIn(route: String) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony)); open(route) }
+    fun tryIn(route: String) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony), handoff = true); open(route) }
     val menu = listOf(
         MenuEntry.Sub(stringResource(R.string.try_in), Icons.Outlined.Preview, children = listOf(
             MenuEntry.Item(stringResource(R.string.tool_playground), Icons.Outlined.Smartphone) { tryIn("lab/playground") },
@@ -123,13 +124,13 @@ fun HarmonyScreen(onBack: () -> Unit) {
         MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
     )
     val rules = Rule.entries
-    LabScaffold(stringResource(R.string.tool_harmony), onBack, guide = HARMONY_GUIDE, base = true, menu = menu) {
+    LabScaffold(stringResource(R.string.tool_harmony), onBack, guide = HARMONY_GUIDE, tour = HARMONY_TOUR, base = true, menu = menu) {
         Column(Modifier.fillMaxSize()) {
-            SecondaryScrollableTabRow(rules.indexOfFirst { it.id == rule }.coerceAtLeast(0), edgePadding = 12.dp) {
+            SecondaryScrollableTabRow(rules.indexOfFirst { it.id == rule }.coerceAtLeast(0), Modifier.coachTarget("harmony-tabs"), edgePadding = 12.dp) {
                 for (r in rules) Tab(rule == r.id, { haptics.tick(); rule = r.id }, text = { Text(ruleName(r)) })
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                Wheel(colours, baseIndex = if (Rule.of(rule) != Rule.MONOCHROMATIC) 0 else -1, Modifier.padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f))
+                Wheel(colours, baseIndex = if (Rule.of(rule) != Rule.MONOCHROMATIC) 0 else -1, Modifier.padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("harmony-wheel"))
                 ToolNote(stringResource(R.string.harmony_reading))
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     colours.forEachIndexed { i, c -> HarmonyRow(c, isBase = i == 0 && Rule.of(rule) != Rule.MONOCHROMATIC) }
@@ -183,9 +184,11 @@ private fun HarmonyRow(c: Colour, isBase: Boolean) {
  */
 @Composable
 private fun Wheel(colours: List<Colour>, baseIndex: Int, modifier: Modifier) {
+    // A sweep runs clockwise on screen while hues here run counter-clockwise, so the stops go backwards.
     val ring = remember {
-        (0..36).map { Colour(Space.OKLCH, 0.72, 0.13, it * 10.0).toCompose() }
+        (0..36).map { Colour(Space.OKLCH, 0.72, 0.13, (360.0 - it * 10.0) % 360.0).toCompose() }
     }
+    val grey = remember { Colour(Space.OKLCH, 0.72, 0.0, 0.0).toCompose() }
     val dots = colours.map { it.shown() }
     val hues = colours.map { it.oklch.hueOr(0.0) }
     val chromas = colours.map { it.oklch.c2 }
@@ -197,6 +200,12 @@ private fun Wheel(colours: List<Colour>, baseIndex: Int, modifier: Modifier) {
             val r = size.minDimension / 2
             val ringW = r * 0.14f
             drawCircle(Brush.sweepGradient(ring, center), r - ringW / 2, center, style = Stroke(ringW))
+            // The whole wheel inside the ring, dimmed so the harmony's spokes stand out on it:
+            // grey at the middle, most vivid at the edge, as the dots sit by their chroma.
+            val inner = r - ringW * 1.2f
+            drawCircle(Brush.sweepGradient(ring, center), inner, center)
+            drawCircle(Brush.radialGradient(listOf(grey, grey.copy(alpha = 0f)), center, inner), inner, center)
+            drawCircle(surface.copy(alpha = 0.5f), inner, center)
             for (i in dots.indices) {
                 // Screen angle: hue 0 to the right, counter-clockwise as on a printed wheel.
                 val a = Math.toRadians(-hues[i])

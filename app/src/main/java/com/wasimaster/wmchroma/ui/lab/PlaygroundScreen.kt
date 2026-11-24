@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -115,6 +116,20 @@ fun guessParts(choices: List<Colour>, own: Int = choices.size, dark: Boolean = f
     return mapOf(Part.BACKGROUND to bg, Part.SURFACE to surface, Part.TEXT to text, Part.PRIMARY to pr, Part.ON_PRIMARY to onPr, Part.ACCENT to accent)
 }
 
+/** A pale tint and a deep shade of each colour, for sets with fewer colours than the screen has parts. */
+internal fun kin(colours: List<Colour>): List<Colour> {
+    if (colours.size >= Part.entries.size) return emptyList()
+    return colours.flatMap { c ->
+        val o = c.to(com.wasimaster.wmchroma.engine.Space.OKLCH)
+        val h = if (o.c3.isNaN()) 0.0 else o.c3
+        val ch = o.c2
+        listOf(
+            Colour(com.wasimaster.wmchroma.engine.Space.OKLCH, 0.965, kotlin.math.min(ch * 0.22, 0.03), h).mapped(),
+            Colour(com.wasimaster.wmchroma.engine.Space.OKLCH, 0.24, kotlin.math.min(ch * 0.45, 0.06), h).mapped(),
+        )
+    }
+}
+
 /**
  * The Lab's colours tried on a sample app screen. Each part of the screen takes one colour: a
  * first guess, then whatever the person gives it. The list under the screen says who plays
@@ -125,8 +140,9 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val colours = host.lab.set.toList().ifEmpty { fallbackColours(host.lab.base) }
-    // White and black are always on offer too, for text and backgrounds.
-    val choices = remember(colours) { (colours + listOf(Colour.White, Colour.Black)).distinctBy { Formats.Hex.write(it) } }
+    // White and black are always on offer too, for text and backgrounds; a short set also gets a
+    // pale tint and a deep shade of each of its colours, so six parts are not left to black.
+    val choices = remember(colours) { (colours + kin(colours) + listOf(Colour.White, Colour.Black)).distinctBy { Formats.Hex.write(it) } }
     var dark by rememberSaveable { mutableStateOf(false) }
     var assigned by rememberSaveable(colours.map { Formats.Hex.write(it) }.joinToString(), dark) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selected by rememberSaveable { mutableStateOf(Part.PRIMARY.name) }
@@ -135,7 +151,7 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     fun of(p: Part): Colour = choices[(assigned[p.name] ?: guess[p] ?: 0).coerceIn(0, choices.lastIndex)]
     val parts = Part.entries.associateWith { of(it) }
     val select: (Part) -> Unit = { haptics.tick(); selected = it.name }
-    LabScaffold(stringResource(R.string.tool_playground), onBack, guide = PLAYGROUND_GUIDE, set = true, actions = {
+    LabScaffold(stringResource(R.string.tool_playground), onBack, guide = PLAYGROUND_GUIDE, tour = PLAYGROUND_TOUR, actionCount = 1, set = true, actions = {
         TextButton(onClick = { assigned = emptyMap(); haptics.click() }, enabled = assigned.isNotEmpty()) { Text(stringResource(R.string.playground_auto)) }
     }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
@@ -145,12 +161,12 @@ fun PlaygroundScreen(onBack: () -> Unit) {
                 VerticalDivider(Modifier.height(24.dp))
                 FilterChip(dark, { dark = !dark; haptics.click() }, label = { Text(stringResource(R.string.playground_dark)) })
             }
-            Box(Modifier.padding(16.dp).fillMaxWidth().aspectRatio(0.62f).clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
+            Box(Modifier.padding(16.dp).fillMaxWidth().aspectRatio(0.62f).coachTarget("play-screen").clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
                 if (screen == 0) Shop(parts, Part.valueOf(selected), select) else Profile(parts, Part.valueOf(selected), select)
             }
             ToolHeading(R.string.playground_roles)
             ToolNote(stringResource(if (assigned.isEmpty()) R.string.playground_guessed else R.string.playground_help))
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).coachTarget("play-roles").clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                 for (p in Part.entries) {
                     val on = selected == p.name
                     val c = of(p)

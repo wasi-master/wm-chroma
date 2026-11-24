@@ -101,7 +101,7 @@ private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
 fun LabScreen(open: (String) -> Unit) {
     val host = LocalHost.current
     val today = LocalDate.now().toEpochDay()
-    LaunchedEffect(Unit) { host.lab.load() }
+    LaunchedEffect(Unit) { host.lab.load(); host.lab.endHandoff() }
     TabScaffold(stringResource(R.string.tab_lab), open, actions = { BaseChip() }) {
         LazyVerticalGrid(
             TwoOrMore, Modifier.fillMaxSize(),

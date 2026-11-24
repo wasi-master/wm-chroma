@@ -2,6 +2,7 @@ package com.wasimaster.wmchroma.ui.pickers
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,19 @@ import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.checker
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.runtime.LaunchedEffect
 import kotlin.math.abs
 
 private data class TrackKey(val base: Colour, val channel: Int, val gamut: Gamut, val deep: Boolean)
@@ -61,8 +75,12 @@ private val FINE = floatArrayOf(1f, 0.5f, 0.25f, 0.1f)
  * One coordinate of one space, as a slider whose track shows what each position would look
  * like. [colour] must be in the slider's space. [channel] 3 is alpha.
  *
- * [detents] are values the thumb settles on when it comes within [detentPull] of them, with a
- * tick; [fenceAt] is where the track leaves sRGB, marked with a notch.
+ * [detents] are values the thumb stops at as it passes them, with a tick, until the finger has
+ * gone [detentPull] beyond; every value either side stays reachable, approaching from that side.
+ * With the finger held away from the track for fine movement, there are no detents.
+ *
+ * Tapping the value at the end edits it as a number; [scale] is how the shown number relates to
+ * the stored one (255 for sRGB channels, 100 for percentages).
  *
  * [trackColour] supplies the other coordinates the track is drawn with, when [colour]'s own
  * would make it useless: a hue track for black is black from end to end.
@@ -77,6 +95,7 @@ fun ChannelSlider(
     detents: List<Double> = emptyList(),
     detentPull: Double = 0.0,
     trackColour: Colour = colour,
+    scale: Double = 1.0,
     onChange: (Colour) -> Unit,
     onCommit: (Colour) -> Unit,
 ) {
@@ -109,14 +128,25 @@ fun ChannelSlider(
     val commit by rememberUpdatedState(onCommit)
     val stops by rememberUpdatedState(detents)
 
-    fun at(x: Float, width: Float, inDetent: BooleanArray): Colour {
-        var v = min + (x / width).toDouble().coerceIn(0.0, 1.0) * (max - min)
-        val near = stops.minByOrNull { abs(it - v) }
-        val snapped = near != null && abs(near - v) <= detentPull
-        if (snapped) v = near
-        if (snapped && !inDetent[0]) haptics.detent()
-        inDetent[0] = snapped
-        return latest.with(channel, v)
+    /**
+     * The value for finger position [x]. A detent catches the thumb when the finger crosses it,
+     * and lets go once the finger is [detentPull] past; [hold] carries the caught detent and the
+     * last raw value between moves.
+     */
+    fun at(x: Float, width: Float, hold: DoubleArray, fine: Boolean): Colour {
+        val v = min + (x / width).toDouble().coerceIn(0.0, 1.0) * (max - min)
+        val prev = hold[1]
+        hold[1] = v
+        var out = v
+        if (fine || prev.isNaN()) {
+            hold[0] = Double.NaN
+        } else if (!hold[0].isNaN()) {
+            if (abs(v - hold[0]) <= detentPull) out = hold[0] else hold[0] = Double.NaN
+        } else {
+            val crossed = stops.firstOrNull { d -> (prev < d && d <= v) || (prev > d && d >= v) }
+            if (crossed != null) { hold[0] = crossed; out = crossed; haptics.detent() }
+        }
+        return latest.with(channel, out)
     }
 
     Row(modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -138,9 +168,9 @@ fun ChannelSlider(
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         val w = size.width.toFloat()
-                        val inDetent = booleanArrayOf(false)
+                        val hold = doubleArrayOf(Double.NaN, Double.NaN)
                         pressed = true
-                        var c = at(down.position.x, w, inDetent)
+                        var c = at(down.position.x, w, hold, fine = false)
                         change(c)
                         var moved = false
                         // Fine adjustment: the farther the finger strays from the track, the
@@ -161,7 +191,7 @@ fun ChannelSlider(
                                 val t = (away / step).toInt().coerceIn(0, 3)
                                 if (t != tier) { tier = t; haptics.tick() }
                                 x = (x + delta.x * FINE[tier]).coerceIn(0f, w)
-                                c = at(x, w, inDetent)
+                                c = at(x, w, hold, fine = tier > 0)
                                 change(c)
                             }
                         }
@@ -197,12 +227,51 @@ fun ChannelSlider(
                 colourBubble(Offset(cx, size.height / 2), fill, ((grow - 1f) / 0.15f).coerceIn(0f, 1f), cc.checkerA)
             }
         }
+        ValueField(value, label, Modifier.width(64.dp).padding(start = 8.dp)) { typed ->
+            val n = typed.filter { it.isDigit() || it == '.' || it == '-' || it == ',' }.replace(',', '.').toDoubleOrNull() ?: return@ValueField
+            val unit = if (isAlpha) 100.0 else scale
+            commit(latest.with(channel, (n / unit).coerceIn(min, max)))
+        }
+    }
+}
+
+/** The number at the end of a slider; a tap turns it into a field to type a value into. */
+@Composable
+private fun ValueField(value: String, label: String, modifier: Modifier, onDone: (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface)
+    if (!editing) {
         Text(
             value,
-            Modifier.width(64.dp).padding(start = 8.dp),
-            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-            textAlign = TextAlign.End,
+            modifier.clickable(onClickLabel = label) { editing = true },
+            style = style,
             maxLines = 1,
         )
+        return
     }
+    val number = value.filter { it.isDigit() || it == '.' || it == '-' }
+    var field by remember { mutableStateOf(TextFieldValue(number, TextRange(0, number.length))) }
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    fun finish() { if (editing) { editing = false; onDone(field.text) } }
+    BasicTextField(
+        field, { field = it },
+        modifier
+            .focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) focused = true else if (focused) finish() },
+        textStyle = style,
+        singleLine = true,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { finish() }),
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) { inner() }
+        },
+    )
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }

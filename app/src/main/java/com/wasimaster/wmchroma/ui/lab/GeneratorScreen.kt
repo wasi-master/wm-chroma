@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -109,12 +110,12 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
     val open = LocalOpen.current
     val seed0 = remember { if (daily) LocalDate.now().toEpochDay() * 7919 + 17 else System.nanoTime() }
     val gen = remember { Generator(seed0 + 1) }
-    var rule by rememberSaveable { mutableStateOf<String?>(null) }
+    var rule by rememberSaveable { mutableStateOf<String?>(if (daily) null else Rule.MONOCHROMATIC.id) }
     var variety by rememberSaveable { mutableFloatStateOf(0.5f) }
     var count by rememberSaveable { mutableIntStateOf(5) }
     val slots = remember {
         mutableStateListOf<Slot>().apply {
-            addAll(if (daily) Generator.daily(LocalDate.now().toEpochDay()).map { Slot(it) } else Generator(seed0).next(List(5) { Slot(Colour.White) }))
+            addAll(if (daily) Generator.daily(LocalDate.now().toEpochDay()).map { Slot(it) } else Generator(seed0).next(List(5) { Slot(Colour.White) }, Rule.MONOCHROMATIC))
         }
     }
     val past = remember { ArrayDeque<List<Slot>>() }
@@ -142,7 +143,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
 
     /** Puts these colours in the Lab's set and opens [route] on them. */
     fun tryIn(route: String) {
-        host.lab.replaceAll(slots.map { it.colour }, host.context.getString(R.string.from_generator))
+        host.lab.replaceAll(slots.map { it.colour }, host.context.getString(R.string.from_generator), handoff = true)
         open(when (route) { "lab/theme" -> "lab/theme?from=set"; "lab/mesh" -> "lab/mesh?fresh=true"; else -> route })
     }
     val added = stringResource(R.string.added_to_tray)
@@ -170,12 +171,12 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
         MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
     )
 
-    LabScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, guide = GENERATOR_GUIDE, menu = menu, actions = {
+    LabScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, guide = GENERATOR_GUIDE, tour = GENERATOR_TOUR, actionCount = 2, menu = menu, actions = {
         IconButton(onClick = { past.removeLastOrNull()?.let { future.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
         IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
     }) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.weight(1f).fillMaxWidth().coachTarget("gen-stripes")) {
                 slots.forEachIndexed { i, s ->
                     Stripe(s, Modifier.weight(1f).fillMaxWidth(),
                         onLock = { slots[i] = s.copy(locked = !s.locked); haptics.click() },
@@ -184,7 +185,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                 }
             }
             Row(
-                Modifier.fillMaxWidth().clickable { choosingRule = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().coachTarget("gen-rule").clickable { choosingRule = true }.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -200,7 +201,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                 Text("$count", Modifier.width(28.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 IconButton(onClick = { if (count < 8) { count++; set(gen.next(slots.toList() + Slot(Colour.White), rule?.let { Rule.of(it) }, variety.toDouble()).let { n -> slots.toList() + n.last() }); haptics.tick() } }, enabled = count < 8) { Icon(Icons.Outlined.Add, stringResource(R.string.more_colours)) }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().coachTarget("gen-variety").padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.variety), style = MaterialTheme.typography.labelLarge)
                 Text(stringResource(R.string.gen_calm), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Letting go rolls a new palette at the new variety; Undo brings the last one back.
@@ -211,7 +212,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                 Button(onClick = { roll(); haptics.click() }, Modifier.weight(1f)) {
                     Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
                 }
-                FilledTonalButton(onClick = { tryIn("lab/theme") }) {
+                FilledTonalButton(onClick = { tryIn("lab/theme") }, Modifier.coachTarget("gen-try")) {
                     Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp))
                     Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
                 }

@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -106,10 +107,10 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
     val name = Formats.Hex.write(seedColour).removePrefix("#")
     val saved = stringResource(R.string.theme_saved)
     val title = stringResource(R.string.theme_palette_name, Formats.Hex.write(seedColour))
-    LabScaffold(stringResource(R.string.tool_theme), onBack, guide = THEME_GUIDE, base = true) {
+    LabScaffold(stringResource(R.string.tool_theme), onBack, guide = THEME_GUIDE, tour = THEME_TOUR, base = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp, top = 8.dp)) {
             Text(stringResource(R.string.theme_seed), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ChipRow(Modifier.padding(vertical = 4.dp)) {
+            ChipRow(Modifier.padding(vertical = 4.dp).coachTarget("theme-seed")) {
                 for ((id, label, c) in seeds) FilterChip(
                     from == id, { from = id; haptics.tick() },
                     label = { Text(stringResource(label)) },
@@ -121,7 +122,7 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
                 )
             }
             Text(stringResource(R.string.theme_style), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ChipRow(Modifier.padding(vertical = 4.dp)) {
+            ChipRow(Modifier.padding(vertical = 4.dp).coachTarget("theme-style")) {
                 for (v in Variant.entries) FilterChip(
                     variant == v, { haptics.tick(); variantName = v.name },
                     label = { Text(v.label) },

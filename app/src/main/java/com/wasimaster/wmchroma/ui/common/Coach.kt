@@ -21,13 +21,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,96 +86,143 @@ val MAIN_TOUR = listOf(
     CoachStep("nav-lab", R.string.coach_lab_title, R.string.coach_lab_body),
 )
 
-/** Where each element the tour can point at sits on screen, as the elements report it. */
+/** A tour: [key] is remembered once it has been seen through, so it shows only once. */
+data class Tour(val key: String, val steps: List<CoachStep>)
+
+/** Where each element a tour can point at sits on screen, as the elements report it, and the tour showing. */
 @Stable
 class CoachTargets {
     val bounds = mutableStateMapOf<String, Rect>()
+    var tour by mutableStateOf<Tour?>(null)
 }
 
 val LocalCoach = staticCompositionLocalOf { CoachTargets() }
 
-/** Marks this as an element the tour can point at, under [id]. */
+/** Marks this as an element a tour can point at, under [id], for as long as it is on screen. */
 fun Modifier.coachTarget(id: String): Modifier = composed {
     val coach = LocalCoach.current
+    DisposableEffect(id) { onDispose { coach.bounds.remove(id) } }
     onGloballyPositioned { coach.bounds[id] = it.boundsInRoot() }
 }
 
 /**
- * The first-run tour: the screen dims except for one element at a time, ringed, with a note
- * beside it on what it does. Next moves on, Skip ends it; it shows once, and only while guides
- * are on. Place it last in the root, over everything.
+ * Shows [steps] as a tour the first time this is composed (while guides are on), once the screen
+ * has had a moment to lay out. Leaving the screen ends it, unseen, so it comes back next time.
  */
 @Composable
-fun CoachTour(steps: List<CoachStep> = MAIN_TOUR) {
+fun RequestTour(key: String, steps: List<CoachStep>) {
     val host = LocalHost.current
     val coach = LocalCoach.current
-    var show by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var index by androidx.compose.runtime.remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        if (!host.prefs[S.guides]) return@LaunchedEffect
-        // Give the screen a moment to lay out, so the first element is in place.
-        kotlinx.coroutines.delay(600)
-        show = withContext(Dispatchers.IO) { host.store.sessionGet(KEY) } == null
+    LaunchedEffect(key) {
+        if (!host.prefs[S.guides] || steps.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(650)
+        val seen = withContext(Dispatchers.IO) { host.store.sessionGet(key) } != null
+        if (!seen && coach.tour == null) coach.tour = Tour(key, steps)
     }
-    fun done() { show = false; host.write { host.store.sessionPut(KEY, "1") } }
+    DisposableEffect(key) { onDispose { if (coach.tour?.key == key) coach.tour = null } }
+}
+
+/**
+ * The tour showing, if any: the screen dims except for one element at a time, ringed, with a
+ * note beside it on what it does, and back and forward buttons either side of the count. Skip
+ * ends it. Place it last in the root, over everything.
+ */
+@Composable
+fun CoachOverlay() {
+    val host = LocalHost.current
+    val coach = LocalCoach.current
+    val tour = coach.tour
+    var index by androidx.compose.runtime.remember(tour?.key) { mutableIntStateOf(0) }
+    fun done() { val t = coach.tour ?: return; coach.tour = null; host.write { host.store.sessionPut(t.key, "1") } }
     // Pass over steps whose element is not on screen (the tray turned off, say).
-    val live = steps.filter { coach.bounds[it.target]?.let { b -> b.width > 0 && b.height > 0 } == true }
-    LaunchedEffect(show, live.size) { if (show && live.isEmpty()) done() }
-    AnimatedVisibility(show && live.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-        val step = live[index.coerceIn(0, live.lastIndex)]
-        val target = coach.bounds.getValue(step.target)
+    val live = tour?.steps.orEmpty().filter { coach.bounds[it.target]?.let { b -> b.width > 0 && b.height > 0 } == true }
+    LaunchedEffect(tour, live.isEmpty()) { if (tour != null && live.isEmpty()) { kotlinx.coroutines.delay(300); if (coach.tour == tour) done() } }
+    // The last step shown stays while the overlay fades out.
+    var lastStep by androidx.compose.runtime.remember { mutableStateOf<CoachStep?>(null) }
+    val stepNow = live.getOrNull(index.coerceIn(0, (live.size - 1).coerceAtLeast(0)))
+    if (stepNow != null) lastStep = stepNow
+    AnimatedVisibility(tour != null && live.isNotEmpty(), enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+        val step = stepNow ?: lastStep ?: return@AnimatedVisibility
+        val target = coach.bounds[step.target] ?: return@AnimatedVisibility
         val density = LocalDensity.current
-        val pad = with(density) { 8.dp.toPx() }
-        val hole by animateRectAsState(Rect(target.left - pad, target.top - pad, target.right + pad, target.bottom + pad), tween(280), label = "hole")
-        val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "ring")
-        val ring = MaterialTheme.colorScheme.primary
-        val last = index >= live.lastIndex
-        fun next() { if (last) done() else index++ }
+        val haptics = com.wasimaster.wmchroma.ui.kit.rememberHaptics()
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            val w = with(density) { maxWidth.toPx() }
+            val screenH = with(density) { maxHeight.toPx() }
+            val pad = with(density) { 8.dp.toPx() }
+            val edge = with(density) { 3.dp.toPx() }
+            // Kept inside the screen, so the ring shows whole around full-width elements.
+            val want = Rect(
+                (target.left - pad).coerceAtLeast(edge), (target.top - pad).coerceAtLeast(edge),
+                (target.right + pad).coerceAtMost(w - edge), (target.bottom + pad).coerceAtMost(screenH - edge),
+            )
+            val spring = androidx.compose.animation.core.spring<Rect>(dampingRatio = 0.85f, stiffness = 380f)
+            val hole by animateRectAsState(want, spring, label = "hole")
+            val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "ring")
+            val ring = MaterialTheme.colorScheme.primary
+            val last = index >= live.lastIndex
+            fun next() { haptics.tick(); if (last) done() else index++ }
+            fun back() { if (index > 0) { haptics.tick(); index-- } }
             Canvas(
                 Modifier.fillMaxSize()
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     // Taps anywhere move the tour on; nothing underneath reacts while it shows.
-                    .pointerInput(index) { detectTapGestures { next() } },
+                    .pointerInput(index, live.size) { detectTapGestures { next() } },
             ) {
-                drawRect(Color.Black.copy(alpha = 0.68f))
+                drawRect(Color.Black.copy(alpha = 0.66f))
                 val r = CornerRadius(16.dp.toPx())
                 drawRoundRect(Color.Transparent, hole.topLeft, hole.size, r, blendMode = BlendMode.Clear)
                 drawRoundRect(ring, hole.topLeft, hole.size, r, style = Stroke(3.dp.toPx()))
                 val grow = 10.dp.toPx() * pulse
                 drawRoundRect(
-                    ring.copy(alpha = 0.6f * (1 - pulse)), Offset(hole.left - grow, hole.top - grow), Size(hole.width + 2 * grow, hole.height + 2 * grow),
+                    ring.copy(alpha = 0.5f * (1 - pulse)), Offset(hole.left - grow, hole.top - grow), Size(hole.width + 2 * grow, hole.height + 2 * grow),
                     CornerRadius(16.dp.toPx() + grow), style = Stroke(2.dp.toPx()),
                 )
             }
             // The note goes below the element when it is in the top half of the screen, above it otherwise.
-            val screenH = with(density) { maxHeight.toPx() }
-            val below = hole.center.y < screenH / 2
+            val below = want.center.y < screenH / 2
             val gap = with(density) { 16.dp.toPx() }
             var noteH by androidx.compose.runtime.remember { mutableIntStateOf(0) }
-            val y = if (below) hole.bottom + gap else hole.top - gap - noteH
+            val wantY = (if (below) want.bottom + gap else want.top - gap - noteH).coerceIn(0f, (screenH - noteH).coerceAtLeast(0f))
+            val y by androidx.compose.animation.core.animateFloatAsState(wantY, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f), label = "note")
             Surface(
                 Modifier.padding(horizontal = 20.dp).fillMaxWidth().widthIn(max = 420.dp)
-                    .offset { IntOffset(0, y.roundToInt().coerceAtLeast(0)) }
+                    .offset { IntOffset(0, y.roundToInt()) }
+                    .graphicsLayer { alpha = if (noteH == 0) 0f else 1f }
                     .onGloballyPositioned { noteH = it.size.height }
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 shape = com.wasimaster.wmchroma.ui.kit.SquircleShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 6.dp,
             ) {
-                Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)) {
-                    Text(stringResource(step.title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(step.body), Modifier.padding(top = 4.dp, end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("${index + 1} / ${live.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp).animateContentSize(tween(200))) {
+                    androidx.compose.animation.AnimatedContent(
+                        step,
+                        transitionSpec = { fadeIn(tween(180, delayMillis = 60)) togetherWith fadeOut(tween(120)) using androidx.compose.animation.SizeTransform(clip = false) },
+                        label = "words",
+                    ) { s ->
+                        Column {
+                            Text(stringResource(s.title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(s.body), Modifier.padding(top = 4.dp, end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextButton(onClick = ::done) { Text(stringResource(if (last) R.string.coach_done else R.string.intro_skip)) }
                         Spacer(Modifier.weight(1f))
-                        if (!last) TextButton(onClick = ::done) { Text(stringResource(R.string.intro_skip)) }
-                        Button(onClick = ::next) { Text(stringResource(if (last) R.string.coach_done else R.string.intro_next)) }
+                        IconButton(onClick = ::back, enabled = index > 0) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.coach_back))
+                        }
+                        Text(
+                            "${index + 1} / ${live.size}", Modifier.widthIn(min = 40.dp),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        FilledIconButton(onClick = ::next) {
+                            Icon(if (last) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.ArrowForward, stringResource(if (last) R.string.coach_done else R.string.intro_next))
+                        }
                     }
                 }
             }
         }
     }
 }
-
-private const val KEY = "coach_seen"

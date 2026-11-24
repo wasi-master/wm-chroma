@@ -1,5 +1,8 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
+import com.wasimaster.wmchroma.ui.common.RequestTour
+import com.wasimaster.wmchroma.ui.common.CoachStep
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -104,6 +107,8 @@ fun LabScaffold(
     title: String,
     onBack: () -> Unit,
     guide: Guide? = null,
+    tour: List<CoachStep> = emptyList(),
+    actionCount: Int = 0,
     base: Boolean = false,
     set: Boolean = false,
     menu: List<MenuEntry> = emptyList(),
@@ -115,23 +120,32 @@ fun LabScaffold(
     LaunchedEffect(Unit) { lab.load() }
     var help by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
-    if (guide != null) LaunchedEffect(guide.id) {
-        if (!host.prefs[S.guides]) return@LaunchedEffect
-        val key = "guide_${guide.id}"
-        val seen = withContext(Dispatchers.IO) { host.store.sessionGet(key) } != null
-        if (!seen) { help = true; host.write { host.store.sessionPut(key, "1") } }
-    }
+    // The first time a tool opens, a tour points out its parts; the ? holds the whole guide.
+    if (guide != null) RequestTour("coach_${guide.id}", tour + listOfNotNull(
+        if (base) CoachStep("lab-base", R.string.coach_lab_base_title, R.string.coach_lab_base_body) else null,
+        if (set) CoachStep("lab-set", R.string.coach_lab_set_title, R.string.coach_lab_set_body) else null,
+        CoachStep("lab-help", R.string.coach_lab_help_title, R.string.coach_lab_help_body),
+    ))
+    // The base colour's hex shows when the title leaves room for it; a long title keeps only the swatch.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val titleW = with(density) { measurer.measure(title, titleStyle, maxLines = 1).size.width.toDp() }
+    val icons = actionCount + (if (guide != null) 1 else 0) + (if (menu.isNotEmpty()) 1 else 0)
+    val showHex = titleW + 72.dp + 40.dp * icons + 128.dp <= screenW
     ToolScaffold(title, onBack, actions = {
         actions()
-        if (base) BaseChip()
-        if (guide != null) IconButton(onClick = { help = true }) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.guide_open)) }
+        if (base) BaseChip(Modifier.coachTarget("lab-base"), showHex = showHex)
+        if (guide != null) IconButton(onClick = { help = true }, Modifier.size(40.dp).coachTarget("lab-help")) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.guide_open)) }
         if (menu.isNotEmpty()) Box {
-            IconButton(onClick = { more = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
+            IconButton(onClick = { more = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
             NestedMenu(more, { more = false }, menu)
         }
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(end = 4.dp))
     }) {
         Column(Modifier.fillMaxSize()) {
-            if (set) ColourSetBar()
+            if (set) ColourSetBar(Modifier.coachTarget("lab-set"))
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }
@@ -154,7 +168,7 @@ fun CollectedEffect(prefix: String, onColour: (String, Colour) -> Unit) {
 
 /** The Lab's base colour as a chip: tap to choose another from anywhere. */
 @Composable
-fun BaseChip() {
+fun BaseChip(modifier: Modifier = Modifier, showHex: Boolean = true) {
     val host = LocalHost.current
     val lab = host.lab
     val haptics = rememberHaptics()
@@ -163,14 +177,14 @@ fun BaseChip() {
     val hex = Formats.Hex.write(lab.base)
     val said = stringResource(R.string.lab_base_said, hex)
     Row(
-        Modifier.padding(horizontal = 4.dp).clip(SquircleShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.padding(horizontal = 2.dp).clip(SquircleShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClickLabel = stringResource(R.string.lab_base_change)) { haptics.click(); choosing = true }
-            .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 4.dp, end = if (showHex) 10.dp else 4.dp, top = 4.dp, bottom = 4.dp)
             .semantics { contentDescription = said },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(28.dp).clip(SquircleShape(9.dp)).background(fill).border(1.dp, Color.Black.copy(alpha = 0.12f), SquircleShape(9.dp)))
-        Text(hex, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium))
+        if (showHex) Text(hex, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium))
     }
     val title = stringResource(R.string.lab_base_title)
     if (choosing) ColourChooser(title, lab.base, "lab-base", { choosing = false }) { lab.changeBase(it) }

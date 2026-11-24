@@ -7,6 +7,9 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -112,7 +115,13 @@ fun AppRoot() {
     val haptics = remember(p[S.haptics], p[S.hapticDetents], p[S.hapticDrag], p[S.hapticConfirm], p[S.hapticStrength]) { Looks.haptics(p) }
     val context = LocalContext.current
     val wallpaper = remember(p[S.look]) { if (p[S.look] == "WALLPAPER") com.wasimaster.wmchroma.ui.common.wallpaperSeed(context) else null }
+    // Prism, the secret behind the version number: the seed walks round the hue wheel, a few degrees at a time.
+    val prism = p[S.prism]
+    val prismHue by androidx.compose.runtime.produceState(30.0, prism) {
+        while (prism) { kotlinx.coroutines.delay(600); value = (value + 3.0) % 360.0 }
+    }
     val seed = when {
+        prism -> com.wasimaster.wmchroma.engine.Colour(com.wasimaster.wmchroma.engine.Space.OKLCH, 0.64, 0.14, prismHue).mapped().toArgb()
         p[S.look] == "WALLPAPER" -> wallpaper ?: com.wasimaster.wmchroma.ui.kit.Accent.of(p[S.accent]).argb.toInt()
         else -> host.session.committed.toArgb()
     }
@@ -125,7 +134,7 @@ fun AppRoot() {
         // A wide-colour window has a 10-bit or half-float surface; draw pickers to match it.
         com.wasimaster.wmchroma.ui.pickers.LocalDeepColour provides wide,
     ) {
-        ChromaTheme(Looks.look(p, seed)) {
+        ChromaTheme(Looks.look(p, seed).let { if (prism) it.copy(look = com.wasimaster.wmchroma.ui.kit.Look.ACTIVE, follow = true) else it }) {
             CompositionLocalProvider(
                 LocalHost provides host,
                 LocalHapticSpec provides haptics,
@@ -142,7 +151,8 @@ fun AppRoot() {
                         }
                         DetailSheet()
                         DragOverlay()
-                        com.wasimaster.wmchroma.ui.common.CoachTour()
+                        com.wasimaster.wmchroma.ui.common.RequestTour("coach_seen", com.wasimaster.wmchroma.ui.common.MAIN_TOUR)
+                        com.wasimaster.wmchroma.ui.common.CoachOverlay()
                         // One place for every message and its Undo, above whichever screen is open.
                         SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (p[S.navStyle] == "menu") 56.dp else 112.dp))
                     }
@@ -307,16 +317,23 @@ private fun Graph(nav: NavHostController, start: String) {
         NavHost(
             nav, startDestination = start,
             // Between tabs, a cross-fade: they are places side by side, not deeper and shallower.
+            // Deeper screens come in from the right and go back out to the right, the screen
+            // under them easing the other way; a back gesture plays the same motion in reverse,
+            // so it follows the finger instead of shrinking the screen away.
             enterTransition = {
                 if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeIn(tween(ms))
-                else slideInHorizontally(tween(ms)) { it / 8 } + fadeIn(tween(ms))
+                else slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(ms * 2 / 3, easing = LinearOutSlowInEasing))
             },
             exitTransition = {
                 if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeOut(tween(ms / 2))
-                else fadeOut(tween(ms / 2)) + scaleOut(tween(ms), targetScale = 0.97f)
+                else slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 12 } + fadeOut(tween(ms, easing = FastOutLinearInEasing), targetAlpha = 0.6f)
             },
-            popEnterTransition = { fadeIn(tween(ms)) + scaleIn(tween(ms), initialScale = 0.97f) },
-            popExitTransition = { slideOutHorizontally(tween(ms)) { it / 8 } + fadeOut(tween(ms / 2)) },
+            popEnterTransition = {
+                slideInHorizontally(tween(ms, easing = FastOutSlowInEasing)) { -it / 12 } + fadeIn(tween(ms, easing = LinearOutSlowInEasing), initialAlpha = 0.6f)
+            },
+            popExitTransition = {
+                slideOutHorizontally(tween(ms, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(ms * 2 / 3, delayMillis = ms / 3, easing = FastOutLinearInEasing))
+            },
         ) {
             dest(Tab.PICK.route) { PickScreen(open) }
             dest(Tab.CAPTURE.route) { CaptureScreen(open) }

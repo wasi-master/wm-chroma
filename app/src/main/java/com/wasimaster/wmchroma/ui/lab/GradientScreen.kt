@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -260,17 +261,17 @@ fun GradientScreen(onBack: () -> Unit) {
         MenuEntry.Item(stringResource(R.string.gradient_to_tray), Icons.Outlined.Inventory2) { host.write { host.store.addSwatches(host.store.trayId, g.samples(7)) }; host.say(added) },
         MenuEntry.Item(stringResource(R.string.gradient_stops_to_lab), Icons.Outlined.Science) { lab.replaceAll(stopsSorted.map { it.colour }, host.context.getString(R.string.from_gradient)); host.say(host.context.getString(R.string.lab_set_loaded)) },
     )
-    LabScaffold(name, onBack, guide = GRADIENT_GUIDE, menu = menu) {
+    LabScaffold(name, onBack, guide = GRADIENT_GUIDE, tour = GRADIENT_TOUR, menu = menu) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Preview(g, image, onCentre = { x, y -> update(latest.copy(cx = x, cy = y)) })
-            StopBar(g, selected, onSelect = { selected = it; haptics.tick() },
+            Box(Modifier.coachTarget("grad-preview")) { Preview(g, image, onCentre = { x, y -> update(latest.copy(cx = x, cy = y)) }) }
+            Box(Modifier.coachTarget("grad-stops")) { StopBar(g, selected, onSelect = { selected = it; haptics.tick() },
                 onMove = { i, at -> val s = latest.stops.toMutableList(); if (i in s.indices) { s[i] = s[i].copy(at = at); update(latest.copy(stops = s)) } },
                 onAdd = { at ->
                     if (g.stops.size < 12) {
                         val c = g.copy(repeating = false).colourAt(at)
                         setStops(g.stops + GradientStop(c, at)); selected = g.stops.size; haptics.click()
                     }
-                })
+                }) }
             StopPanel(g, selected, onChoose = { choosing = selected }, onChange = { setStops(it) }, onRemove = {
                 if (g.stops.size > 2) { setStops(g.stops.filterIndexed { i, _ -> i != selected }); selected = 0; haptics.confirm() }
             })

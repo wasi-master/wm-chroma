@@ -209,6 +209,7 @@ fun MemoryGame() {
             for ((i, label) in listOf("H", "S", "V").withIndex()) ChannelSlider(
                 mine, i, label, if (i == 0) "${mine.c1.roundToInt()}°" else "${(mine[i] * 100).roundToInt()}%",
                 trackColour = if (i == 0) mine.with(1, 1.0).with(2, 1.0) else mine,
+                scale = if (i == 0) 1.0 else 100.0,
                 onChange = { if (phase == 1) mine = it }, onCommit = { if (phase == 1) mine = it },
             )
         }
