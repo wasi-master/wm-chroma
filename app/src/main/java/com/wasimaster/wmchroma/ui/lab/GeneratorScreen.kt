@@ -1,5 +1,10 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import android.content.Context
 import android.hardware.Sensor
@@ -176,7 +181,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
         IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
     }) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).fillMaxWidth().coachTarget("gen-stripes")) {
+            PullToRoll(Modifier.weight(1f).fillMaxWidth().coachTarget("gen-stripes"), onRoll = { roll(); haptics.confirm() }) {
                 slots.forEachIndexed { i, s ->
                     Stripe(s, Modifier.weight(1f).fillMaxWidth(),
                         onLock = { slots[i] = s.copy(locked = !s.locked); haptics.click() },
@@ -269,8 +274,8 @@ private fun RuleDialog(current: String?, from: Colour, onDismiss: () -> Unit, on
 }
 
 private val RULE_LABELS = listOf(
-    Rule.COMPLEMENTARY to R.string.r_complementary, Rule.ANALOGOUS to R.string.r_analogous, Rule.TRIADIC to R.string.r_triadic,
-    Rule.SPLIT to R.string.r_split, Rule.TETRADIC to R.string.r_tetradic, Rule.SQUARE to R.string.r_square, Rule.MONOCHROMATIC to R.string.r_monochromatic,
+    Rule.MONOCHROMATIC to R.string.r_monochromatic, Rule.COMPLEMENTARY to R.string.r_complementary, Rule.ANALOGOUS to R.string.r_analogous, Rule.TRIADIC to R.string.r_triadic,
+    Rule.SPLIT to R.string.r_split, Rule.TETRADIC to R.string.r_tetradic, Rule.SQUARE to R.string.r_square,
 )
 
 /** One colour of the palette, filling its band: its hex and name in whichever ink reads on it. */
@@ -327,5 +332,64 @@ fun ShakeListener(enabled: Boolean, onShake: () -> Unit) {
         }
         if (accel != null) sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_UI)
         onDispose { sm?.unregisterListener(listener) }
+    }
+}
+
+/**
+ * The palette, which pulls down like a page being refreshed: past the mark, letting go rolls a
+ * new one. The bands follow the finger with growing resistance and spring back.
+ */
+@Composable
+private fun PullToRoll(modifier: Modifier, onRoll: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val haptics = rememberHaptics()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val mark = with(density) { 88.dp.toPx() }
+    var armed by remember { mutableStateOf(false) }
+    val roll by rememberUpdatedState(onRoll)
+    Box(
+        modifier.pointerInput(Unit) {
+            detectVerticalDragGestures(
+                onDragEnd = {
+                    val go = pull.value >= mark
+                    if (go) roll()
+                    armed = false
+                    scope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f)) }
+                },
+                onDragCancel = { armed = false; scope.launch { pull.animateTo(0f) } },
+            ) { change, dy ->
+                if (dy > 0 || pull.value > 0) {
+                    change.consume()
+                    // Resistance grows as the pull goes on, so it never runs away from the finger.
+                    val give = 1f - (pull.value / (mark * 2.2f)).coerceIn(0f, 0.85f)
+                    val next = (pull.value + dy * give).coerceAtLeast(0f)
+                    scope.launch { pull.snapTo(next) }
+                    val now = next >= mark
+                    if (now != armed) { armed = now; if (now) haptics.detent() else haptics.tick() }
+                }
+            }
+        },
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().graphicsLayer { translationY = pull.value }, content = content)
+        val progress = (pull.value / mark).coerceIn(0f, 1f)
+        if (pull.value > 0f) androidx.compose.material3.Surface(
+            Modifier.align(Alignment.TopCenter).graphicsLayer {
+                translationY = pull.value / 2 - 20.dp.toPx()
+                alpha = progress
+                scaleX = 0.6f + 0.4f * progress; scaleY = scaleX
+            }.size(40.dp),
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = if (armed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 3.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.Refresh, stringResource(R.string.generate),
+                    Modifier.size(22.dp).graphicsLayer { rotationZ = progress * 300f },
+                    tint = if (armed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

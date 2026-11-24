@@ -123,7 +123,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
 
     LabScaffold(name, onBack, guide = MESH_GUIDE, tour = MESH_TOUR, set = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp).coachTarget("mesh-grid"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (n in 3..4) FilterChip(m.cols == n, {
                     if (m.cols != n) { keep(Mesh.grid(n, n, palette)); selected = 0; haptics.click() }
                 }, label = { Text("$n × $n") })
@@ -174,7 +174,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                 }
             }
             ToolNote(stringResource(R.string.mesh_help))
-            ChipRow(Modifier.padding(vertical = 8.dp)) {
+            ChipRow(Modifier.padding(vertical = 8.dp).coachTarget("mesh-colours")) {
                 Box(
                     Modifier.size(44.dp).clip(SquircleShape(12.dp)).border(1.5.dp, MaterialTheme.colorScheme.outline, SquircleShape(12.dp))
                         .clickable(onClickLabel = stringResource(R.string.mesh_any_colour)) { choosing = selected; haptics.click() },
@@ -184,7 +184,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                     Swatch44(c, isCurrent = c == m.colours.getOrNull(selected)) { keep(m.recoloured(selected, c)); haptics.click() }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().coachTarget("mesh-actions").horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val png = withContext(Dispatchers.Default) { meshPng(m) }

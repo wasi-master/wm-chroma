@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -78,9 +79,9 @@ fun ScaleScreen(onBack: () -> Unit) {
     val added = stringResource(R.string.added_to_tray)
     val title = stringResource(R.string.scale_title, Formats.Hex.write(base))
     val kinds = listOf("tailwind" to R.string.scale_tailwind, "tints" to R.string.scale_tints, "shades" to R.string.scale_shades, "tones" to R.string.scale_tones, "contrast" to R.string.scale_contrast)
-    LabScaffold(stringResource(R.string.tool_scale), onBack, guide = SCALE_GUIDE, base = true) {
+    LabScaffold(stringResource(R.string.tool_scale), onBack, guide = SCALE_GUIDE, tour = SCALE_TOUR, base = true) {
         Column(Modifier.fillMaxSize()) {
-            SecondaryScrollableTabRow(kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0), edgePadding = 12.dp) {
+            SecondaryScrollableTabRow(kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0), Modifier.coachTarget("scale-kinds"), edgePadding = 12.dp) {
                 for ((id, label) in kinds) Tab(kind == id, { haptics.tick(); kind = id }, text = { Text(stringResource(label)) })
             }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -99,10 +100,10 @@ fun ScaleScreen(onBack: () -> Unit) {
                 }
             }
             // The rows keep their places as the kind changes, so each step's colour glides to its new value.
-            Column(Modifier.padding(16.dp).clip(SquircleShape(18.dp)).animateContentSize(LocalMotion.current.glide())) {
+            Column(Modifier.padding(16.dp).coachTarget("scale-steps").clip(SquircleShape(18.dp)).animateContentSize(LocalMotion.current.glide())) {
                 for (s in scale) StepRow(s, if (kind == "contrast") (if (onDark) Colour.Black else Colour.White) else null)
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().coachTarget("scale-save").padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = {
                     haptics.confirm()
                     host.write { host.store.createPalette(title, scale.map { it.colour }, names = scale.map { it.name }, kind = Kind.SCALE) }

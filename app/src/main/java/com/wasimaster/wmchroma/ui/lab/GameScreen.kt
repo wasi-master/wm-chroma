@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.measure.Difference
@@ -139,7 +140,7 @@ fun GameScreen(onBack: () -> Unit) {
     var id by rememberSaveable { mutableStateOf<String?>(null) }
     val game = Game.entries.firstOrNull { it.id == id }
     androidx.activity.compose.BackHandler(game != null) { id = null }
-    LabScaffold(stringResource(game?.title ?: R.string.tool_game), onBack = { if (game != null) id = null else onBack() }, guide = GAME_GUIDE) {
+    LabScaffold(stringResource(game?.title ?: R.string.tool_game), onBack = { if (game != null) id = null else onBack() }, guide = GAME_GUIDE, tour = GAME_TOUR) {
         when (game) {
             null -> Hub { id = it.id }
             Game.ORDER -> Column(Modifier.fillMaxSize()) { HueOrderGame() }
@@ -159,16 +160,16 @@ fun GameScreen(onBack: () -> Unit) {
 private fun Hub(open: (Game) -> Unit) {
     val lab = LocalHost.current.lab
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        com.wasimaster.wmchroma.ui.common.TwoOrMore, Modifier.fillMaxSize(),
+        com.wasimaster.wmchroma.ui.common.TwoOrMore, Modifier.fillMaxSize().coachTarget("game-grid"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(Game.entries.size) { i ->
             val g = Game.entries[i]
             val tint = lab.set.getOrNull(i % maxOf(1, lab.set.size)) ?: lab.base
-            androidx.compose.material3.Surface(onClick = { open(g) }, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            androidx.compose.material3.Surface(onClick = { open(g) }, if (i == 0) Modifier.coachTarget("game-card") else Modifier, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(Modifier.padding(14.dp).fillMaxWidth()) {
-                    Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(tint.shown()), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).then(if (i == 0) Modifier.coachTarget("game-tint") else Modifier).clip(SquircleShape(12.dp)).background(tint.shown()), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(g.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(tint.shown()))
                     }
                     Text(stringResource(g.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)

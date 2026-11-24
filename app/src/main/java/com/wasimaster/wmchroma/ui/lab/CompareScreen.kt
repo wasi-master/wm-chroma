@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.hueOr
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -93,28 +94,28 @@ fun CompareScreen(onBack: () -> Unit) {
         val raw = lb.hueOr(0.0) - la.hueOr(0.0)
         ((raw + 540) % 360) - 180
     }
-    LabScaffold(stringResource(R.string.tool_compare), onBack, guide = COMPARE_GUIDE) {
+    LabScaffold(stringResource(R.string.tool_compare), onBack, guide = COMPARE_GUIDE, tour = COMPARE_TOUR) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             ToolNote(stringResource(R.string.compare_note))
             Box(Modifier.padding(16.dp).fillMaxWidth().height(220.dp)) {
-                Row(Modifier.fillMaxWidth().fillMaxHeight().clip(SquircleShape(24.dp))) {
+                Row(Modifier.fillMaxWidth().fillMaxHeight().coachTarget("compare-sides").clip(SquircleShape(24.dp))) {
                     Slot(a, "compare-a", Modifier.weight(1f), onDrop = { aText = Formats.Oklch.write(it) }) { editing = 0 }
                     Slot(b, "compare-b", Modifier.weight(1f), onDrop = { bText = Formats.Oklch.write(it) }) { editing = 1 }
                 }
                 FilledTonalIconButton(onClick = {
                     haptics.click()
                     val t = Formats.Oklch.write(a); aText = Formats.Oklch.write(b); bText = t
-                }, Modifier.align(Alignment.Center)) { Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.swap)) }
+                }, Modifier.align(Alignment.Center).coachTarget("compare-swap")) { Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.swap)) }
             }
             ToolNote(stringResource(R.string.compare_drop))
-            Text(readingText(Difference.reading(d00)), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.headlineSmall)
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(readingText(Difference.reading(d00)), Modifier.padding(horizontal = 16.dp).coachTarget("compare-reading"), style = MaterialTheme.typography.headlineSmall)
+            Column(Modifier.padding(16.dp).coachTarget("compare-de"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Metric("ΔE 2000", d00, highlight = true)
                 Metric("ΔE OK", dOk)
                 Metric("ΔE 76", d76)
             }
             ToolHeading(R.string.compare_where)
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp).coachTarget("compare-where"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Axis(stringResource(R.string.axis_lightness), dl, stringResource(if (dl >= 0) R.string.lighter else R.string.darker))
                 Axis(stringResource(R.string.axis_chroma), dc, stringResource(if (dc >= 0) R.string.more_vivid else R.string.more_muted))
                 if (la.c2 > 0.02 && lb.c2 > 0.02) Axis(stringResource(R.string.axis_hue), dh, Math.round(dh).toInt().let { d -> if (d > 0) "+$d°" else "$d°" })

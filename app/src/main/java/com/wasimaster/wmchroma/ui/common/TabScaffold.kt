@@ -46,6 +46,17 @@ fun Modifier.sharedTitle(key: String): Modifier {
     }
 }
 
+/** The same element on two screens, moving and resizing from one to the other as the screen changes. */
+@Composable
+fun Modifier.sharedPiece(key: String, remeasure: Boolean = false): Modifier {
+    val shared = com.wasimaster.wmsuite.settings.LocalSharedTransition.current ?: return this
+    val scope = LocalNavScope.current ?: return this
+    return with(shared) {
+        if (remeasure) this@sharedPiece.sharedBounds(rememberSharedContentState(key), scope, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds)
+        else this@sharedPiece.sharedElement(rememberSharedContentState(key), scope)
+    }
+}
+
 /** Opens a route inside the app, keeping the current screen underneath; a no-op outside the graph. */
 val LocalOpen = staticCompositionLocalOf<(String) -> Unit> { {} }
 

@@ -71,6 +71,26 @@ class ScreenPickActivity : ComponentActivity() {
 
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askConsent() }
 
+    /** What this screen has already explained, so each explanation shows once. */
+    private val told by lazy { getSharedPreferences("disclosure", MODE_PRIVATE) }
+
+    /**
+     * Says why Android is about to ask for something, before it asks: nobody expects a colour
+     * picker to want notifications or screen sharing. [key] marks it explained once Continue is tapped.
+     */
+    private fun explain(key: String, title: Int, body: Int, onGo: () -> Unit, onNo: () -> Unit) {
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val style = if (night) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        var went = false
+        android.app.AlertDialog.Builder(this, style)
+            .setTitle(title)
+            .setMessage(body)
+            .setPositiveButton(R.string.disclose_continue) { _, _ -> went = true; told.edit().putBoolean(key, true).apply(); onGo() }
+            .setNegativeButton(R.string.disclose_not_now) { _, _ -> }
+            .setOnDismissListener { if (!went) onNo() }
+            .show()
+    }
+
     /** Back from the system page that lets apps draw over others: go on only if it was allowed. */
     private val overlay = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (android.provider.Settings.canDrawOverlays(this)) askConsent()
@@ -81,10 +101,10 @@ class ScreenPickActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
         when {
-            intent.getBooleanExtra(EXTRA_LIVE, false) && !android.provider.Settings.canDrawOverlays(this) -> {
-                Toast.makeText(this, R.string.loupe_need_overlay, Toast.LENGTH_LONG).show()
-                runCatching { overlay.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }.onFailure { finish() }
-            }
+            intent.getBooleanExtra(EXTRA_LIVE, false) && !android.provider.Settings.canDrawOverlays(this) ->
+                explain("overlay", R.string.disclose_overlay_title, R.string.disclose_overlay_body, onGo = {
+                    runCatching { overlay.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }.onFailure { finish() }
+                }, onNo = { finish() })
             intent.getBooleanExtra(EXTRA_LIVE, false) -> askConsent()
             intent.action == ACTION_TAKE -> {
                 ScreenSnapService.grab(this)
@@ -92,9 +112,12 @@ class ScreenPickActivity : ComponentActivity() {
             }
             !intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 37 && canEyedrop() ->
                 runCatching { eyedropper.launch(Intent(ACTION_EYE_DROPPER)) }.onFailure { askConsent() }
-            intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 33 &&
+            // Asked once: after that, without notifications, the picture is taken after a countdown.
+            intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 33 && !told.getBoolean("notify_asked", false) &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
-                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                explain("notify_asked", R.string.disclose_notify_title, R.string.disclose_notify_body, onGo = {
+                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }, onNo = { told.edit().putBoolean("notify_asked", true).apply(); askConsent() })
             else -> askConsent()
         }
     }
@@ -102,6 +125,10 @@ class ScreenPickActivity : ComponentActivity() {
     private fun canEyedrop() = Intent(ACTION_EYE_DROPPER).resolveActivity(packageManager) != null
 
     private fun askConsent() {
+        if (!told.getBoolean("projection", false)) {
+            explain("projection", R.string.disclose_share_title, R.string.disclose_share_body, onGo = { askConsent() }, onNo = { finish() })
+            return
+        }
         val mpm = getSystemService(MediaProjectionManager::class.java)
         // The loupe maps screen positions to the mirrored picture, so it needs the whole screen,
         // not the single app Android 14 also offers.

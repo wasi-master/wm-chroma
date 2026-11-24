@@ -85,7 +85,6 @@ fun ScanScreen(open: (String) -> Unit, onBack: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
     var done by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     val notOurs = stringResource(R.string.scan_not_ours)

@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.data.ColourText
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.Colour
@@ -118,17 +119,17 @@ fun MixScreen(onBack: () -> Unit) {
     var choosing by remember { mutableStateOf<Int?>(null) }
     var targetText by rememberSaveable { mutableStateOf("") }
     val target = ColourText.decode(targetText) ?: host.lab.base
-    LabScaffold(stringResource(R.string.tool_mix), onBack, guide = MIX_GUIDE) {
+    LabScaffold(stringResource(R.string.tool_mix), onBack, guide = MIX_GUIDE, tour = MIX_TOUR) {
         Column(Modifier.fillMaxSize()) {
-            SecondaryTabRow(tab) {
+            SecondaryTabRow(tab, Modifier.coachTarget("mix-tabs")) {
                 Tab(tab == 0, { tab = 0; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_mix)) })
                 Tab(tab == 1, { tab = 1; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_match)) })
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 if (tab == 0) {
                     val result = if (asLight) lightMix(paints) else paintMix(paints)
-                    BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp).coachTarget("mix-result"))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).coachTarget("mix-mode")) {
                         SegmentedButton(!asLight, { asLight = false; haptics.tick() }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.mix_paint)) }
                         SegmentedButton(asLight, { asLight = true; haptics.tick() }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.mix_light)) }
                     }
@@ -136,13 +137,13 @@ fun MixScreen(onBack: () -> Unit) {
                     ToolHeading(R.string.mix_paints)
                     paints.forEachIndexed { i, p ->
                         PaintRow(
-                            p, canRemove = paints.size > 1,
+                            p, canRemove = paints.size > 1, first = i == 0,
                             onChoose = { choosing = i },
                             onParts = { n -> set(latest.mapIndexed { j, q -> if (j == i) q.copy(parts = n.coerceIn(0, MAX_PARTS)) else q }); haptics.tick() },
                             onRemove = { set(latest.filterIndexed { j, _ -> j != i }); haptics.confirm() },
                         )
                     }
-                    if (paints.size < MAX_PAINTS) OutlinedButton(onClick = { choosing = -1 }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    if (paints.size < MAX_PAINTS) OutlinedButton(onClick = { choosing = -1 }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).coachTarget("mix-add")) {
                         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.mix_add), Modifier.padding(start = 8.dp))
                     }
                     if (result != null) UseRow(result)
@@ -191,11 +192,11 @@ private fun BigResult(c: Colour?, modifier: Modifier) {
 
 /** One paint: its colour (tap to change), its name, and − parts + beside it. */
 @Composable
-private fun PaintRow(p: Paint, canRemove: Boolean, onChoose: () -> Unit, onParts: (Int) -> Unit, onRemove: () -> Unit) {
+private fun PaintRow(p: Paint, canRemove: Boolean, first: Boolean, onChoose: () -> Unit, onParts: (Int) -> Unit, onRemove: () -> Unit) {
     val hex = Formats.Hex.write(p.colour)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(p.colour.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)
+            Modifier.size(48.dp).then(if (first) Modifier.coachTarget("mix-paint") else Modifier).clip(CircleShape).background(p.colour.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)
                 .clickable(onClickLabel = stringResource(R.string.mix_paint_colour), onClick = onChoose)
                 .semantics { contentDescription = "${Describe.plain(p.colour)}, $hex" },
         )
@@ -203,9 +204,11 @@ private fun PaintRow(p: Paint, canRemove: Boolean, onChoose: () -> Unit, onParts
             Text(nameOf(p.colour) ?: Describe.plain(p.colour), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             Text(hex, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        FilledTonalIconButton(onClick = { onParts(p.parts - 1) }, enabled = p.parts > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, stringResource(R.string.mix_less)) }
-        Text(pluralStringResource(R.plurals.mix_parts, p.parts, p.parts), Modifier.width(64.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
-        FilledTonalIconButton(onClick = { onParts(p.parts + 1) }, enabled = p.parts < MAX_PARTS, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, stringResource(R.string.mix_more)) }
+        Row(if (first) Modifier.coachTarget("mix-parts") else Modifier, verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(onClick = { onParts(p.parts - 1) }, enabled = p.parts > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, stringResource(R.string.mix_less)) }
+            Text(pluralStringResource(R.plurals.mix_parts, p.parts, p.parts), Modifier.width(64.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+            FilledTonalIconButton(onClick = { onParts(p.parts + 1) }, enabled = p.parts < MAX_PARTS, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, stringResource(R.string.mix_more)) }
+        }
         if (canRemove) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_colour)) } else Spacer(Modifier.width(48.dp))
     }
 }
@@ -217,7 +220,7 @@ private fun UseRow(c: Colour) {
     val haptics = rememberHaptics()
     val added = stringResource(R.string.added_to_tray)
     val sent = stringResource(R.string.sent_to_pick)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().coachTarget("mix-use").padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { haptics.confirm(); host.addToTray(c); host.say(added) }) { Text(stringResource(R.string.add_to_tray_short)) }
         OutlinedButton(onClick = { haptics.confirm(); host.session.commit(c); host.remember(c, Source.TOOL); host.say(sent) }) { Text(stringResource(R.string.tray_use)) }
     }

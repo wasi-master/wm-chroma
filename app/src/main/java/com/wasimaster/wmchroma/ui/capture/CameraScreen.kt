@@ -110,7 +110,6 @@ fun CameraScreen(onBack: () -> Unit, openPick: () -> Unit) {
             }
         }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
 }
 
 @Composable

@@ -272,19 +272,19 @@ fun GradientScreen(onBack: () -> Unit) {
                         setStops(g.stops + GradientStop(c, at)); selected = g.stops.size; haptics.click()
                     }
                 }) }
-            StopPanel(g, selected, onChoose = { choosing = selected }, onChange = { setStops(it) }, onRemove = {
+            Box(Modifier.coachTarget("grad-stop")) { StopPanel(g, selected, onChoose = { choosing = selected }, onChange = { setStops(it) }, onRemove = {
                 if (g.stops.size > 2) { setStops(g.stops.filterIndexed { i, _ -> i != selected }); selected = 0; haptics.confirm() }
-            })
+            }) }
             ToolHeading(R.string.gradient_shape)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).coachTarget("grad-kind")) {
                 val kinds = listOf(GradientKind.LINEAR to R.string.gradient_linear, GradientKind.RADIAL to R.string.gradient_radial, GradientKind.CONIC to R.string.gradient_conic)
                 kinds.forEachIndexed { i, (k, label) ->
                     SegmentedButton(g.kind == k, { update(g.copy(kind = k)); haptics.tick() }, SegmentedButtonDefaults.itemShape(i, kinds.size)) { Text(stringResource(label)) }
                 }
             }
-            Shape(g, ::update)
+            Column(Modifier.coachTarget("grad-shape")) { Shape(g, ::update) }
             ToolHeading(R.string.gradient_space)
-            ChipRow {
+            ChipRow(Modifier.coachTarget("grad-space")) {
                 for (s in SPACES) FilterChip(g.space == s, { update(g.copy(space = s)); haptics.tick() }, label = { Text(if (s == Space.SRGB) stringResource(R.string.gradient_srgb_default) else s.label) })
             }
             if (g.space.hueIndex >= 0) ChipRow(Modifier.padding(top = 4.dp)) {
@@ -294,9 +294,9 @@ fun GradientScreen(onBack: () -> Unit) {
             }
             ToolNote(stringResource(if (g.space == Space.SRGB) R.string.gradient_space_note_srgb else R.string.gradient_space_note_other))
             ToolHeading(R.string.gradient_in_use)
-            Samples(g, image)
+            Box(Modifier.coachTarget("grad-samples")) { Samples(g, image) }
             ToolHeading(R.string.gradient_code)
-            ChipRow {
+            ChipRow(Modifier.coachTarget("grad-code")) {
                 for ((id, label) in listOf("css" to "CSS", "tailwind" to "Tailwind", "compose" to "Compose", "svg" to "SVG")) FilterChip(output == id, { output = id }, label = { Text(label) })
             }
             val code = when (output) { "tailwind" -> g.tailwind() + "\n"; "compose" -> gradientCompose(g); "svg" -> gradientSvg(g); else -> g.css() }

@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.vision.Kind
@@ -75,24 +76,29 @@ fun VisionScreen(onBack: () -> Unit) {
     val colours = host.lab.set.toList()
     val clashes = remember(colours, k) { if (k == Kind.NONE) emptyList() else Vision.confusable(colours, k) }
     val cc = LocalChromaColors.current
-    LabScaffold(stringResource(R.string.tool_vision), onBack, guide = VISION_GUIDE, set = true) {
+    LabScaffold(stringResource(R.string.tool_vision), onBack, guide = VISION_GUIDE, tour = VISION_TOUR, set = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
             // All four kinds at once, two by two, so none hides off the edge.
             val kinds = Kind.entries.filter { it != Kind.NONE }
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp).coachTarget("vision-kinds"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (row in kinds.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (v in row) FilterChip(kind == v.id, { haptics.tick(); kind = v.id }, label = { Text(visionName(v), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
                 }
             }
             ToolNote(stringResource(R.string.vision_note))
-            if (k != Kind.ACHROMA) {
+            if (k != Kind.ACHROMA) Column(Modifier.coachTarget("vision-severity")) {
                 Text(stringResource(R.string.severity_n, (severity * 100).toInt()), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp), valueRange = 0.1f..1f)
             }
-            ToolHeading(R.string.vision_typical)
-            Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() })
-            ToolHeading(R.string.vision_as_seen)
-            Bands(colours.map { Vision.simulate(it, k, severity.toDouble()).toCompose() })
+            Column(Modifier.coachTarget("vision-typical")) {
+                ToolHeading(R.string.vision_typical)
+                Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() })
+            }
+            Column(Modifier.coachTarget("vision-seen")) {
+                ToolHeading(R.string.vision_as_seen)
+                Bands(colours.map { Vision.simulate(it, k, severity.toDouble()).toCompose() })
+            }
+            Column(Modifier.coachTarget("vision-clash")) {
             if (clashes.isEmpty()) {
                 ToolNote(stringResource(R.string.vision_ok))
             } else {
@@ -107,7 +113,8 @@ fun VisionScreen(onBack: () -> Unit) {
                 }
                 ToolNote(stringResource(R.string.vision_clash_help))
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            }
+            Row(Modifier.fillMaxWidth().coachTarget("vision-everywhere").padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.vision_everywhere), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.vision_everywhere_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -127,3 +134,4 @@ private fun Bands(colours: List<androidx.compose.ui.graphics.Color>) {
         for (c in colours) Box(Modifier.weight(1f).height(64.dp).background(c).semantics { contentDescription = "" })
     }
 }
+

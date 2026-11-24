@@ -39,6 +39,7 @@ import com.wasimaster.wmchroma.ui.common.ChipRow
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.height
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.data.Swatch
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -69,18 +70,22 @@ fun ContrastScreen(onBack: () -> Unit) {
     val list = lab.set.take(10)
     val fixed = stringResource(R.string.contrast_fixed)
     val cant = stringResource(R.string.contrast_cant)
-    LabScaffold(stringResource(R.string.tool_contrast), onBack, guide = CONTRAST_GUIDE, set = true) {
+    LabScaffold(stringResource(R.string.tool_contrast), onBack, guide = CONTRAST_GUIDE, tour = CONTRAST_TOUR, set = true) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
             ChipRow {
-                FilterChip(method == "wcag", { method = "wcag"; target = 4.5 }, label = { Text("WCAG 2") })
-                FilterChip(method == "apca", { method = "apca"; target = 60.0 }, label = { Text("APCA") })
+                Row(Modifier.coachTarget("contrast-method"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(method == "wcag", { method = "wcag"; target = 4.5 }, label = { Text("WCAG 2") })
+                    FilterChip(method == "apca", { method = "apca"; target = 60.0 }, label = { Text("APCA") })
+                }
                 VerticalDivider(Modifier.height(24.dp))
                 val targets = if (method == "wcag") listOf(3.0 to "3:1", 4.5 to "4.5:1", 7.0 to "7:1") else listOf(45.0 to "Lc 45", 60.0 to "Lc 60", 75.0 to "Lc 75", 90.0 to "Lc 90")
-                for ((t, label) in targets) FilterChip(target == t, { target = t }, label = { Text(label) })
+                Row(Modifier.coachTarget("contrast-target"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((t, label) in targets) FilterChip(target == t, { target = t }, label = { Text(label) })
+                }
             }
             ToolNote(stringResource(if (method == "wcag") R.string.contrast_note_wcag else R.string.contrast_note_apca))
             if (list.size < 2) { EmptyNote(stringResource(R.string.contrast_need_two)); return@Column }
-            Grid(list, if (method == "wcag") Method.WCAG else Method.APCA, target) { fg, bg -> pick = fg to bg; haptics.click() }
+            Box(Modifier.coachTarget("contrast-grid")) { Grid(list, if (method == "wcag") Method.WCAG else Method.APCA, target) { fg, bg -> pick = fg to bg; haptics.click() } }
             val sel = pick?.takeIf { (f, b) -> f in list.indices && b in list.indices }
             if (sel != null) {
                 val (fi, bi) = sel

@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.sharedPiece
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.ui.common.RequestTour
 import com.wasimaster.wmchroma.ui.common.CoachStep
@@ -177,13 +178,14 @@ fun BaseChip(modifier: Modifier = Modifier, showHex: Boolean = true) {
     val hex = Formats.Hex.write(lab.base)
     val said = stringResource(R.string.lab_base_said, hex)
     Row(
-        modifier.padding(horizontal = 2.dp).clip(SquircleShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        // The chip and its swatch move from the Lab's bar into a tool's, losing the hex there when the title needs the room.
+        modifier.padding(horizontal = 2.dp).sharedPiece("base-chip", remeasure = true).clip(SquircleShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClickLabel = stringResource(R.string.lab_base_change)) { haptics.click(); choosing = true }
             .padding(start = 4.dp, end = if (showHex) 10.dp else 4.dp, top = 4.dp, bottom = 4.dp)
             .semantics { contentDescription = said },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(28.dp).clip(SquircleShape(9.dp)).background(fill).border(1.dp, Color.Black.copy(alpha = 0.12f), SquircleShape(9.dp)))
+        Box(Modifier.sharedPiece("base-swatch").size(28.dp).clip(SquircleShape(9.dp)).background(fill).border(1.dp, Color.Black.copy(alpha = 0.12f), SquircleShape(9.dp)))
         if (showHex) Text(hex, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium))
     }
     val title = stringResource(R.string.lab_base_title)

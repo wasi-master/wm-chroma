@@ -21,10 +21,19 @@ val HARMONY_TOUR = listOf(
 val GRADIENT_TOUR = listOf(
     CoachStep("grad-preview", R.string.coach_grad_preview_title, R.string.coach_grad_preview_body),
     CoachStep("grad-stops", R.string.coach_grad_stops_title, R.string.coach_grad_stops_body),
+    CoachStep("grad-stop", R.string.coach_grad_stop_title, R.string.coach_grad_stop_body),
+    CoachStep("grad-kind", R.string.coach_grad_kind_title, R.string.coach_grad_kind_body),
+    CoachStep("grad-shape", R.string.coach_grad_shape_title, R.string.coach_grad_shape_body),
+    CoachStep("grad-space", R.string.coach_grad_space_title, R.string.coach_grad_space_body),
+    CoachStep("grad-samples", R.string.coach_grad_samples_title, R.string.coach_grad_samples_body),
+    CoachStep("grad-code", R.string.coach_grad_code_title, R.string.coach_grad_code_body),
 )
 
 val MESH_TOUR = listOf(
+    CoachStep("mesh-grid", R.string.coach_mesh_grid_title, R.string.coach_mesh_grid_body),
     CoachStep("mesh-canvas", R.string.coach_mesh_title, R.string.coach_mesh_body),
+    CoachStep("mesh-colours", R.string.coach_mesh_colours_title, R.string.coach_mesh_colours_body),
+    CoachStep("mesh-actions", R.string.coach_mesh_actions_title, R.string.coach_mesh_actions_body),
 )
 
 val THEME_TOUR = listOf(
@@ -35,4 +44,50 @@ val THEME_TOUR = listOf(
 val PLAYGROUND_TOUR = listOf(
     CoachStep("play-screen", R.string.coach_play_screen_title, R.string.coach_play_screen_body),
     CoachStep("play-roles", R.string.coach_play_roles_title, R.string.coach_play_roles_body),
+)
+
+val VISION_TOUR = listOf(
+    CoachStep("vision-kinds", R.string.coach_vision_kinds_title, R.string.coach_vision_kinds_body),
+    CoachStep("vision-severity", R.string.coach_vision_severity_title, R.string.coach_vision_severity_body),
+    CoachStep("vision-typical", R.string.coach_vision_typical_title, R.string.coach_vision_typical_body),
+    CoachStep("vision-seen", R.string.coach_vision_seen_title, R.string.coach_vision_seen_body),
+    CoachStep("vision-clash", R.string.coach_vision_clash_title, R.string.coach_vision_clash_body),
+    CoachStep("vision-everywhere", R.string.coach_vision_everywhere_title, R.string.coach_vision_everywhere_body),
+    CoachStep("vision-phone", R.string.coach_vision_phone_title, R.string.coach_vision_phone_body),
+)
+
+val COMPARE_TOUR = listOf(
+    CoachStep("compare-sides", R.string.coach_compare_sides_title, R.string.coach_compare_sides_body),
+    CoachStep("compare-swap", R.string.coach_compare_swap_title, R.string.coach_compare_swap_body),
+    CoachStep("compare-reading", R.string.coach_compare_reading_title, R.string.coach_compare_reading_body),
+    CoachStep("compare-de", R.string.coach_compare_de_title, R.string.coach_compare_de_body),
+    CoachStep("compare-where", R.string.coach_compare_where_title, R.string.coach_compare_where_body),
+)
+
+val MIX_TOUR = listOf(
+    CoachStep("mix-tabs", R.string.coach_mix_tabs_title, R.string.coach_mix_tabs_body),
+    CoachStep("mix-result", R.string.coach_mix_result_title, R.string.coach_mix_result_body),
+    CoachStep("mix-mode", R.string.coach_mix_mode_title, R.string.coach_mix_mode_body),
+    CoachStep("mix-paint", R.string.coach_mix_paint_title, R.string.coach_mix_paint_body),
+    CoachStep("mix-parts", R.string.coach_mix_parts_title, R.string.coach_mix_parts_body),
+    CoachStep("mix-add", R.string.coach_mix_add_title, R.string.coach_mix_add_body),
+    CoachStep("mix-use", R.string.coach_mix_use_title, R.string.coach_mix_use_body),
+)
+
+val CONTRAST_TOUR = listOf(
+    CoachStep("contrast-method", R.string.coach_contrast_method_title, R.string.coach_contrast_method_body),
+    CoachStep("contrast-target", R.string.coach_contrast_target_title, R.string.coach_contrast_target_body),
+    CoachStep("contrast-grid", R.string.coach_contrast_grid_title, R.string.coach_contrast_grid_body),
+)
+
+val SCALE_TOUR = listOf(
+    CoachStep("scale-kinds", R.string.coach_scale_kinds_title, R.string.coach_scale_kinds_body),
+    CoachStep("scale-steps", R.string.coach_scale_steps_title, R.string.coach_scale_steps_body),
+    CoachStep("scale-save", R.string.coach_scale_save_title, R.string.coach_scale_save_body),
+)
+
+val GAME_TOUR = listOf(
+    CoachStep("game-grid", R.string.coach_game_grid_title, R.string.coach_game_grid_body),
+    CoachStep("game-card", R.string.coach_game_card_title, R.string.coach_game_card_body),
+    CoachStep("game-tint", R.string.coach_game_tint_title, R.string.coach_game_tint_body),
 )
