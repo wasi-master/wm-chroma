@@ -180,8 +180,10 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
         IconButton(onClick = { past.removeLastOrNull()?.let { future.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
         IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
     }) {
-        Column(Modifier.fillMaxSize()) {
-            PullToRoll(Modifier.weight(1f).fillMaxWidth().coachTarget("gen-stripes"), onRoll = { roll(); haptics.confirm() }) {
+        // The bands and the controls under them; with room beside, the controls move to a
+        // column at the side and the bands keep the full height.
+        val stripes: @Composable (Modifier) -> Unit = { m ->
+            PullToRoll(m.coachTarget("gen-stripes"), onRoll = { roll(); haptics.confirm() }) {
                 slots.forEachIndexed { i, s ->
                     Stripe(s, Modifier.weight(1f).fillMaxWidth(),
                         onLock = { slots[i] = s.copy(locked = !s.locked); haptics.click() },
@@ -189,6 +191,8 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                     )
                 }
             }
+        }
+        val controls: @Composable () -> Unit = {
             Row(
                 Modifier.fillMaxWidth().coachTarget("gen-rule").clickable { choosingRule = true }.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -222,6 +226,15 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
                     Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
                 }
             }
+        }
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(sideWidth = 360.dp, main = { stripes(Modifier.fillMaxSize()) }) {
+                Spacer(Modifier.height(8.dp))
+                controls()
+            }
+        } else Column(Modifier.fillMaxSize()) {
+            stripes(Modifier.weight(1f).fillMaxWidth())
+            controls()
         }
     }
     if (saving) SaveToPaletteDialog(slots.map { it.colour }) { saving = false }

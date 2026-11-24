@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -117,7 +118,7 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
     val saved = stringResource(R.string.theme_saved)
     val title = stringResource(R.string.theme_palette_name, Formats.Hex.write(seedColour))
     LabScaffold(stringResource(R.string.tool_theme), onBack, guide = THEME_GUIDE, tour = THEME_TOUR, base = true) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp, top = 8.dp)) {
+        val choices: @Composable () -> Unit = {
             Text(stringResource(R.string.theme_seed), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChipRow(Modifier.padding(vertical = 4.dp).coachTarget("theme-seed")) {
                 for ((id, label, c) in seeds) FilterChip(
@@ -152,6 +153,8 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
             )
             Slider(contrast, { contrast = it }, Modifier.padding(horizontal = 16.dp), valueRange = -1f..1f, steps = 3)
             Preview(shown.toColorScheme())
+        }
+        val roles: @Composable () -> Unit = {
             ToolHeading(R.string.theme_roles)
             Roles(shown)
             ToolHeading(R.string.theme_code)
@@ -173,6 +176,23 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
                 }) { Text(stringResource(R.string.save)) }
             }
             if (SystemColours.supported) PhoneColours(if (fromSet) trio[0].toArgb() else seed, variant, fromSet)
+        }
+        // With room beside it, the choices and the preview make one column, the roles and code another.
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(main = {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp, top = 8.dp)) { choices() }
+            }) {
+                Spacer(Modifier.height(8.dp))
+                roles()
+                Spacer(Modifier.height(32.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp, top = 8.dp)) {
+            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
+                Column {
+                    choices()
+                    roles()
+                }
+            }
         }
     }
 }

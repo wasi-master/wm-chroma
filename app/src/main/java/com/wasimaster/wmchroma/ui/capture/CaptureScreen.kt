@@ -60,7 +60,12 @@ fun CaptureScreen(open: (String) -> Unit) {
     val context = LocalContext.current
     val recent by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(60).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN }.take(24) }
     TabScaffold(stringResource(R.string.tab_capture), open) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // One column of ways in on a phone; side by side wherever two or more fit across.
+        val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan) = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(320.dp), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item { Way(Icons.Outlined.PhotoCamera, R.string.capture_camera, R.string.capture_camera_sum) { haptics.click(); open("capture/camera") } }
             item { Way(Icons.Outlined.PhotoLibrary, R.string.capture_photo, R.string.capture_photo_sum) { haptics.click(); open("capture/photo") } }
             item {
@@ -89,7 +94,7 @@ fun CaptureScreen(open: (String) -> Unit) {
                     }
                 }
             }
-            if (Build.VERSION.SDK_INT >= 33) item {
+            if (Build.VERSION.SDK_INT >= 33) item(span = full) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Screenshot, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.tile_hint), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -105,14 +110,14 @@ fun CaptureScreen(open: (String) -> Unit) {
                 }
             }
             if (recent.isNotEmpty()) {
-                item { Text(stringResource(R.string.capture_recent), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
-                item {
+                item(span = full) { Text(stringResource(R.string.capture_recent), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+                item(span = full) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(recent, key = { it.id }) { h -> MiniSwatch(h.colour) { host.openDetail(h.colour) } }
                     }
                 }
             } else {
-                item { Text(stringResource(R.string.capture_recent_none), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item(span = full) { Text(stringResource(R.string.capture_recent_none), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

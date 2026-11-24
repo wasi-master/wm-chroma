@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -156,8 +158,8 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
     val notWhite = stringResource(R.string.camera_not_white)
     val balanced = stringResource(R.string.camera_balanced)
     val cantLock = stringResource(R.string.camera_cant_lock)
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
+    val viewfinder: @Composable (Modifier) -> Unit = { sizing ->
+        Box(sizing.background(Color.Black)) {
             // The colour-vision preview reaches the viewfinder too. It needs the TextureView mode,
             // which a render effect can draw over; the faster SurfaceView mode is kept otherwise.
             val vision = com.wasimaster.wmchroma.ui.kit.LocalVision.current
@@ -188,29 +190,40 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
                 Icon(if (torch) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff, stringResource(R.string.camera_torch), tint = Color.White)
             }
         }
-        Reading(colour, steady)
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = {
-                val g = reading?.let { CameraMaths.whiteGains(it) }
-                if (g == null || steady < 0.5) { haptics.reject(); host.say(notWhite) } else {
-                    if (host.prefs[S.lockOnWhite] && !locked && CameraLocks.set(controller.cameraControl, true)) locked = true
-                    gains = g; rolling.clear(); haptics.confirm(); host.say(balanced)
-                }
-            }) { Text(stringResource(R.string.camera_white)) }
-            FilledTonalButton(onClick = { haptics.click(); meter.freeze() }) { Text(stringResource(R.string.camera_freeze)) }
-            Spacer(Modifier.weight(1f))
-            val collect = host.collecting
-            Button(enabled = colour != null, onClick = {
-                val c = colour ?: return@Button
-                haptics.confirm()
-                host.remember(c, Source.CAMERA)
-                // Asked for by a Lab tool: the colour goes back there, not to Pick and the tray.
-                if (host.deliver(c)) { onDelivered(); return@Button }
-                host.addToTray(c)
-                host.session.commit(c)
-                openPick()
-            }) { Text(if (collect != null) stringResource(R.string.collect_use_for, collect.label) else stringResource(R.string.camera_use)) }
+    }
+    val actions: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { side ->
+        FilledTonalButton(onClick = {
+            val g = reading?.let { CameraMaths.whiteGains(it) }
+            if (g == null || steady < 0.5) { haptics.reject(); host.say(notWhite) } else {
+                if (host.prefs[S.lockOnWhite] && !locked && CameraLocks.set(controller.cameraControl, true)) locked = true
+                gains = g; rolling.clear(); haptics.confirm(); host.say(balanced)
+            }
+        }) { Text(stringResource(R.string.camera_white)) }
+        FilledTonalButton(onClick = { haptics.click(); meter.freeze() }) { Text(stringResource(R.string.camera_freeze)) }
+        if (!side) Spacer(Modifier.weight(1f))
+        val collect = host.collecting
+        Button(enabled = colour != null, onClick = {
+            val c = colour ?: return@Button
+            haptics.confirm()
+            host.remember(c, Source.CAMERA)
+            // Asked for by a Lab tool: the colour goes back there, not to Pick and the tray.
+            if (host.deliver(c)) { onDelivered(); return@Button }
+            host.addToTray(c)
+            host.session.commit(c)
+            openPick()
+        }) { Text(if (collect != null) stringResource(R.string.collect_use_for, collect.label) else stringResource(R.string.camera_use)) }
+    }
+    // Turned on its side the viewfinder takes the height, the reading and buttons a column beside it.
+    if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) Row(Modifier.fillMaxSize()) {
+        viewfinder(Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(vertical = 8.dp)) {
+            Reading(colour, steady)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { actions(true) }
         }
+    } else Column(Modifier.fillMaxSize()) {
+        viewfinder(Modifier.weight(1f).fillMaxWidth())
+        Reading(colour, steady)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions(false) }
     }
 }
 

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -95,9 +97,8 @@ fun CompareScreen(onBack: () -> Unit) {
         ((raw + 540) % 360) - 180
     }
     LabScaffold(stringResource(R.string.tool_compare), onBack, guide = COMPARE_GUIDE, tour = COMPARE_TOUR) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            ToolNote(stringResource(R.string.compare_note))
-            Box(Modifier.padding(16.dp).fillMaxWidth().height(220.dp)) {
+        val sides: @Composable (Modifier) -> Unit = { sizing ->
+            Box(sizing) {
                 Row(Modifier.fillMaxWidth().fillMaxHeight().coachTarget("compare-sides").clip(SquircleShape(24.dp))) {
                     Slot(a, "compare-a", Modifier.weight(1f), onDrop = { aText = Formats.Oklch.write(it) }) { editing = 0 }
                     Slot(b, "compare-b", Modifier.weight(1f), onDrop = { bText = Formats.Oklch.write(it) }) { editing = 1 }
@@ -107,6 +108,8 @@ fun CompareScreen(onBack: () -> Unit) {
                     val t = Formats.Oklch.write(a); aText = Formats.Oklch.write(b); bText = t
                 }, Modifier.align(Alignment.Center).coachTarget("compare-swap")) { Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.swap)) }
             }
+        }
+        val readings: @Composable () -> Unit = {
             ToolNote(stringResource(R.string.compare_drop))
             Text(readingText(Difference.reading(d00)), Modifier.padding(horizontal = 16.dp).coachTarget("compare-reading"), style = MaterialTheme.typography.headlineSmall)
             Column(Modifier.padding(16.dp).coachTarget("compare-de"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -119,6 +122,26 @@ fun CompareScreen(onBack: () -> Unit) {
                 Axis(stringResource(R.string.axis_lightness), dl, stringResource(if (dl >= 0) R.string.lighter else R.string.darker))
                 Axis(stringResource(R.string.axis_chroma), dc, stringResource(if (dc >= 0) R.string.more_vivid else R.string.more_muted))
                 if (la.c2 > 0.02 && lb.c2 > 0.02) Axis(stringResource(R.string.axis_hue), dh, Math.round(dh).toInt().let { d -> if (d > 0) "+$d°" else "$d°" })
+            }
+        }
+        // With room beside them, the two colours fill one side's height and the readings sit beside.
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(main = {
+                Column(Modifier.fillMaxSize()) {
+                    ToolNote(stringResource(R.string.compare_note))
+                    sides(Modifier.padding(16.dp).fillMaxWidth().weight(1f))
+                }
+            }) {
+                readings()
+                Spacer(Modifier.height(24.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
+                Column {
+                    ToolNote(stringResource(R.string.compare_note))
+                    sides(Modifier.padding(16.dp).fillMaxWidth().height(if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.wide) 320.dp else 220.dp))
+                    readings()
+                }
             }
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -82,7 +83,10 @@ fun LibraryScreen(open: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var creating by rememberSaveable { mutableStateOf(false) }
     val cleared = stringResource(R.string.history_cleared)
+    val short = com.wasimaster.wmchroma.ui.common.LocalRoom.current.short
     TabScaffold(stringResource(R.string.tab_library), open, actions = {
+        // Where the window is short the floating button would sit on the first palettes, so it moves up here.
+        if (tab == 0 && short) IconButton(onClick = { creating = true }) { Icon(Icons.Outlined.Add, stringResource(R.string.new_palette)) }
         IconButton(onClick = { open("library/import") }) { Icon(Icons.Outlined.FileOpen, stringResource(R.string.import_title)) }
         if (tab == 1) IconButton(onClick = { host.change(cleared) { host.store.clearHistory() } }) { Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.history_clear)) }
     }) {
@@ -93,7 +97,7 @@ fun LibraryScreen(open: (String) -> Unit) {
             }
             Box(Modifier.weight(1f)) {
                 if (tab == 0) Palettes(open) else History()
-                if (tab == 0) ExtendedFloatingActionButton(
+                if (tab == 0 && !short) ExtendedFloatingActionButton(
                     onClick = { creating = true },
                     icon = { Icon(Icons.Outlined.Add, null) },
                     text = { Text(stringResource(R.string.new_palette)) },
@@ -118,20 +122,22 @@ private fun Palettes(open: (String) -> Unit) {
     val palettes by rememberQuery(emptyList<Palette>(), query, tag) { it.palettes(tag, query) }
     val tags by rememberQuery(emptyList<String>()) { it.tags() }
     val motion = LocalMotion.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item {
+    // One column on a phone; on a wider window the palettes sit side by side, each still a phone's width.
+    val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan) = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(340.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        item(span = full) {
             OutlinedTextField(
                 query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(stringResource(R.string.library_search)) },
             )
         }
-        if (tags.isNotEmpty()) item {
+        if (tags.isNotEmpty()) item(span = full) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tags) { t -> FilterChip(selected = tag == t, onClick = { tag = if (tag == t) null else t }, label = { Text(t) }) }
             }
         }
-        if (palettes.isEmpty()) item { EmptyNote(stringResource(if (query.isBlank() && tag == null) R.string.palettes_empty else R.string.palettes_none), Modifier.height(240.dp)) }
-        items(palettes, key = { it.id }) { p ->
+        if (palettes.isEmpty()) item(span = full) { EmptyNote(stringResource(if (query.isBlank() && tag == null) R.string.palettes_empty else R.string.palettes_none), Modifier.height(240.dp)) }
+        gridItems(palettes, key = { it.id }) { p ->
             PaletteRow(p, Modifier.animateItem(fadeInSpec = motion.fadeIn(), placementSpec = motion.glide(), fadeOutSpec = motion.fadeOut())) { open("palette/${p.id}") }
         }
     }
@@ -172,7 +178,9 @@ private fun History() {
     val added = stringResource(R.string.added_to_tray)
     val haptics = rememberHaptics()
     val days = items.groupBy { DateUtils.formatDateTime(context, it.ts, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    // On a tablet the day's rows stop at a width that still reads as one list.
+    val gutter = com.wasimaster.wmchroma.ui.common.sideGutter(com.wasimaster.wmchroma.ui.common.LocalRoom.current.width, 720.dp)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 24.dp)) {
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { FilterChip(source == null, { source = null }, label = { Text(stringResource(R.string.source_all)) }) }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -129,8 +131,8 @@ fun HarmonyScreen(onBack: () -> Unit) {
             SecondaryScrollableTabRow(rules.indexOfFirst { it.id == rule }.coerceAtLeast(0), Modifier.coachTarget("harmony-tabs"), edgePadding = 12.dp) {
                 for (r in rules) Tab(rule == r.id, { haptics.tick(); rule = r.id }, text = { Text(ruleName(r)) })
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                Wheel(colours, baseIndex = if (Rule.of(rule) != Rule.MONOCHROMATIC) 0 else -1, Modifier.padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("harmony-wheel"))
+            val baseIndex = if (Rule.of(rule) != Rule.MONOCHROMATIC) 0 else -1
+            val details: @Composable () -> Unit = {
                 ToolNote(stringResource(R.string.harmony_reading))
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     colours.forEachIndexed { i, c -> HarmonyRow(c, isBase = i == 0 && Rule.of(rule) != Rule.MONOCHROMATIC) }
@@ -143,6 +145,20 @@ fun HarmonyScreen(onBack: () -> Unit) {
                         Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp)); Text(stringResource(R.string.tool_theme), Modifier.padding(start = 6.dp))
                     }
                 }
+            }
+            // With room beside it, the wheel fills the height on one side and the colours list beside it.
+            if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+                com.wasimaster.wmchroma.ui.common.SidePanes(Modifier.weight(1f), main = {
+                    Wheel(colours, baseIndex, Modifier.align(Alignment.Center).padding(24.dp).aspectRatio(1f).coachTarget("harmony-wheel"))
+                }) {
+                    Spacer(Modifier.height(8.dp))
+                    details()
+                    Spacer(Modifier.height(24.dp))
+                }
+            } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                // Upright on a tablet the wheel stops growing, leaving the colours in view under it.
+                Wheel(colours, baseIndex, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 520.dp).padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("harmony-wheel"))
+                com.wasimaster.wmchroma.ui.common.Centred { Column { details() } }
             }
         }
     }

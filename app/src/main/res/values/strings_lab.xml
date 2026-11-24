@@ -65,6 +65,7 @@
     <string name="contrast_note_apca">APCA lightness contrast. Lc 60 suits body text, Lc 75 small text, Lc 45 large headings.</string>
     <string name="contrast_need_two">Add at least two colours to the tray or choose a palette</string>
     <string name="contrast_pair">The pair you picked</string>
+    <string name="contrast_pick_pair">Tap a square in the grid to see that pair here and fix it</string>
     <string name="contrast_fix_text">Fix the text</string>
     <string name="contrast_fix_bg">Fix the background</string>
     <string name="contrast_fixed">Lightness changed to pass</string>

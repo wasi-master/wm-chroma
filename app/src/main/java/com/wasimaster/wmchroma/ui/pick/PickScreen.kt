@@ -11,6 +11,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.clickable
@@ -147,8 +150,36 @@ fun PickScreen(open: (String) -> Unit) {
         val list = rememberLazyListState()
         // Once the big swatch has scrolled away, a slim bar keeps the colour being edited in view.
         val headerGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+        val room = com.wasimaster.wmchroma.ui.common.LocalRoom.current
+        // With room beside it, the picker stands on its own on the start side, sized to the
+        // height, and the colour, its sliders and its values scroll beside it.
+        if (room.split) {
+            Row(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                    // The chips row above the area takes ~64dp with its padding, and 16dp is kept
+                    // under it; the area fits what is left and the sliders scroll up from below.
+                    val areaMax = (maxHeight - 80.dp).coerceAtLeast(140.dp)
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { Editor(areaMax) }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item("header") { Header(session.colour, onEdit = { entering = true }) }
+                    item("recent") { Recent() }
+                    items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
+                    item("formats") {
+                        Spacer(Modifier.height(16.dp))
+                        Text(stringResource(R.string.formats), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    itemsIndexed(formats, key = { _, f -> "format-" + f.label }) { i, f ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        FormatRow(f.label, f.write(session.colour, formatOptions(p)))
+                    }
+                }
+            }
+            return@TabScaffold
+        }
         Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        // Upright on a tablet or an open foldable, the column stops at a width that still reads as one piece.
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = com.wasimaster.wmchroma.ui.common.sideGutter(room.width, 720.dp), end = com.wasimaster.wmchroma.ui.common.sideGutter(room.width, 720.dp), bottom = 24.dp)) {
             item("header") { Header(session.colour, onEdit = { entering = true }) }
             item("editor") { Column { Editor() } }
             item("recent") { Recent() }
@@ -454,9 +485,9 @@ internal enum class Picker(val id: String, @androidx.annotation.StringRes val la
 }
 
 @Composable
-private fun Editor() {
+private fun Editor(areaMaxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
     val session = LocalHost.current.session
-    PickerPanel(session.colour, session.committed, session.hue, onHue = { session.hue = it }, onPreview = { session.preview(it) }, onCommit = { session.commit(it) }, tour = true)
+    PickerPanel(session.colour, session.committed, session.hue, onHue = { session.hue = it }, onPreview = { session.preview(it) }, onCommit = { session.commit(it) }, tour = true, areaMaxHeight = areaMaxHeight)
 }
 
 /**
@@ -474,6 +505,7 @@ fun PickerPanel(
     onCommit: (Colour) -> Unit,
     aspect: Float = 1.2f,
     tour: Boolean = false,
+    areaMaxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
 ) {
     val host = LocalHost.current
     val p = host.prefs
@@ -486,7 +518,9 @@ fun PickerPanel(
         }
     }
     // Every picker's area has the same shape, so switching between them moves nothing below.
-    val area = Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(aspect).then(if (tour) Modifier.coachTarget("pick-area") else Modifier)
+    // Where height is short (a phone on its side), the area is held to [areaMaxHeight] and centred.
+    val area = (if (areaMaxHeight == androidx.compose.ui.unit.Dp.Unspecified) Modifier else Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = areaMaxHeight * aspect + 32.dp))
+        .padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(aspect).then(if (tour) Modifier.coachTarget("pick-area") else Modifier)
     val plane = picker.plane
     when {
         plane != null -> PlaneView(

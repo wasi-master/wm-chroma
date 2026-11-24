@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import com.wasimaster.wmchroma.ui.common.fitHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -262,8 +264,9 @@ fun GradientScreen(onBack: () -> Unit) {
         MenuEntry.Item(stringResource(R.string.gradient_stops_to_lab), Icons.Outlined.Science) { lab.replaceAll(stopsSorted.map { it.colour }, host.context.getString(R.string.from_gradient)); host.say(host.context.getString(R.string.lab_set_loaded)) },
     )
     LabScaffold(name, onBack, guide = GRADIENT_GUIDE, tour = GRADIENT_TOUR, menu = menu) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Box(Modifier.coachTarget("grad-preview")) { Preview(g, image, onCentre = { x, y -> update(latest.copy(cx = x, cy = y)) }) }
+        // The gradient and its stops; with room beside them, the settings and code scroll at the side.
+        val picture: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { previewMax ->
+            Box(Modifier.fitHeight(previewMax, 1.4f).coachTarget("grad-preview")) { Preview(g, image, onCentre = { x, y -> update(latest.copy(cx = x, cy = y)) }) }
             Box(Modifier.coachTarget("grad-stops")) { StopBar(g, selected, onSelect = { selected = it; haptics.tick() },
                 onMove = { i, at -> val s = latest.stops.toMutableList(); if (i in s.indices) { s[i] = s[i].copy(at = at); update(latest.copy(stops = s)) } },
                 onAdd = { at ->
@@ -275,6 +278,8 @@ fun GradientScreen(onBack: () -> Unit) {
             Box(Modifier.coachTarget("grad-stop")) { StopPanel(g, selected, onChoose = { choosing = selected }, onChange = { setStops(it) }, onRemove = {
                 if (g.stops.size > 2) { setStops(g.stops.filterIndexed { i, _ -> i != selected }); selected = 0; haptics.confirm() }
             }) }
+        }
+        val settings: @Composable () -> Unit = {
             ToolHeading(R.string.gradient_shape)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).coachTarget("grad-kind")) {
                 val kinds = listOf(GradientKind.LINEAR to R.string.gradient_linear, GradientKind.RADIAL to R.string.gradient_radial, GradientKind.CONIC to R.string.gradient_conic)
@@ -316,6 +321,21 @@ fun GradientScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(main = {
+                // The stop bar and the stop's own row take ~150dp under the preview.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val fit = (maxHeight - 150.dp).coerceAtLeast(120.dp)
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { picture(fit) }
+                }
+            }) {
+                settings()
+                Spacer(Modifier.height(32.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            picture(if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.wide) 480.dp else androidx.compose.ui.unit.Dp.Unspecified)
+            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { settings() } }
         }
     }
     val which = choosing

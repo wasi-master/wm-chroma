@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -122,15 +125,17 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
     val inset = with(LocalDensity.current) { 18.dp.toPx() }
 
     LabScaffold(name, onBack, guide = MESH_GUIDE, tour = MESH_TOUR, set = true) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        val grid: @Composable () -> Unit = {
             Row(Modifier.padding(horizontal = 16.dp).coachTarget("mesh-grid"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (n in 3..4) FilterChip(m.cols == n, {
                     if (m.cols != n) { keep(Mesh.grid(n, n, palette)); selected = 0; haptics.click() }
                 }, label = { Text("$n × $n") })
             }
+        }
+        val canvas: @Composable (Modifier) -> Unit = { sizing ->
             val ring = LocalChromaColors.current.surround
             Canvas(
-                Modifier.padding(16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("mesh-canvas").clip(SquircleShape(24.dp)).background(ring)
+                sizing.coachTarget("mesh-canvas").clip(SquircleShape(24.dp)).background(ring)
                     .semantics { contentDescription = name }
                     .pointerInput(Unit) {
                         detectTapGestures(
@@ -173,6 +178,8 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                     drawCircle(Color.White, r, at, style = Stroke(if (i == selected) 4.dp.toPx() else 2.dp.toPx()))
                 }
             }
+        }
+        val rest: @Composable () -> Unit = {
             ToolNote(stringResource(R.string.mesh_help))
             ChipRow(Modifier.padding(vertical = 8.dp).coachTarget("mesh-colours")) {
                 Box(
@@ -195,6 +202,20 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                 OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, m.colours)); haptics.click() }) { Text(stringResource(R.string.mesh_straighten)) }
                 OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, palette)); haptics.click() }) { Text(stringResource(R.string.mesh_from_lab)) }
             }
+        }
+        // With room beside it, the mesh fills the height on one side, out of any scroll so a drag
+        // on it is never taken for one, and its colours and actions sit beside it.
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(main = { canvas(Modifier.align(Alignment.Center).padding(16.dp).aspectRatio(1f)) }) {
+                Spacer(Modifier.height(8.dp))
+                grid()
+                rest()
+                Spacer(Modifier.height(32.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            grid()
+            canvas(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).padding(16.dp).fillMaxWidth().aspectRatio(1f))
+            rest()
         }
     }
     val which = choosing

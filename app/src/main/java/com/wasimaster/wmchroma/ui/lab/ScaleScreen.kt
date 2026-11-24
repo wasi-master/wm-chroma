@@ -84,7 +84,8 @@ fun ScaleScreen(onBack: () -> Unit) {
             SecondaryScrollableTabRow(kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0), Modifier.coachTarget("scale-kinds"), edgePadding = 12.dp) {
                 for ((id, label) in kinds) Tab(kind == id, { haptics.tick(); kind = id }, text = { Text(stringResource(label)) })
             }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        // On a tablet the steps stop at a width that still reads as one list.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column {
             when (kind) {
                 "tailwind" -> ToolNote(stringResource(R.string.scale_note_tailwind))
                 "contrast" -> {
@@ -111,7 +112,7 @@ fun ScaleScreen(onBack: () -> Unit) {
                 }) { Text(stringResource(R.string.save_as_palette)) }
                 OutlinedButton(onClick = { host.write { host.store.addSwatches(host.store.trayId, scale.map { it.colour }) }; host.say(added) }) { Text(stringResource(R.string.add_all_to_tray)) }
             }
-        }
+        } } }
         }
     }
 }

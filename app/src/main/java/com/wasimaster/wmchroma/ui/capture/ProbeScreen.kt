@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -155,11 +157,13 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
         if (autoFind) { finding = true; findPalette(state, count); finding = false }
     }
     val added = stringResource(R.string.added_to_tray)
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth().background(LocalChromaColors.current.surround)) {
+    val picture: @Composable (Modifier) -> Unit = { sizing ->
+        Box(sizing.background(LocalChromaColors.current.surround)) {
             Probe(state, Modifier.fillMaxSize())
             if (finding) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
+    }
+    val controls: @Composable () -> Unit = {
         val collect = host.collecting
         Text(
             if (collect != null) stringResource(R.string.collect_tap_pin, collect.label) else stringResource(R.string.probe_help),
@@ -179,7 +183,7 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
             )
         }
         extra()
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(onClick = {
                 round++
                 scope.launch { finding = true; findPalette(state, count); finding = false }
@@ -193,6 +197,14 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
             }) { Text(stringResource(R.string.to_tray)) }
             Button(enabled = state.pins.isNotEmpty(), onClick = { saving = true }) { Text(stringResource(R.string.save)) }
         }
+    }
+    // With room beside it, the picture takes the full height and its pins and buttons sit beside it.
+    if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+        picture(Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())) { controls() }
+    } else Column(Modifier.fillMaxSize()) {
+        picture(Modifier.weight(1f).fillMaxWidth())
+        controls()
     }
     if (saving) {
         val cs = state.colours

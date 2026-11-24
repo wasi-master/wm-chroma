@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +72,8 @@ fun ContrastScreen(onBack: () -> Unit) {
     val fixed = stringResource(R.string.contrast_fixed)
     val cant = stringResource(R.string.contrast_cant)
     LabScaffold(stringResource(R.string.tool_contrast), onBack, guide = CONTRAST_GUIDE, tour = CONTRAST_TOUR, set = true) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+        val grid: @Composable () -> Unit = {
+            Column {
             ChipRow {
                 Row(Modifier.coachTarget("contrast-method"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(method == "wcag", { method = "wcag"; target = 4.5 }, label = { Text("WCAG 2") })
@@ -86,6 +88,9 @@ fun ContrastScreen(onBack: () -> Unit) {
             ToolNote(stringResource(if (method == "wcag") R.string.contrast_note_wcag else R.string.contrast_note_apca))
             if (list.size < 2) { EmptyNote(stringResource(R.string.contrast_need_two)); return@Column }
             Box(Modifier.coachTarget("contrast-grid")) { Grid(list, if (method == "wcag") Method.WCAG else Method.APCA, target) { fg, bg -> pick = fg to bg; haptics.click() } }
+            }
+        }
+        val pair: @Composable () -> Unit = {
             val sel = pick?.takeIf { (f, b) -> f in list.indices && b in list.indices }
             if (sel != null) {
                 val (fi, bi) = sel
@@ -104,6 +109,19 @@ fun ContrastScreen(onBack: () -> Unit) {
                     }) { Text(stringResource(R.string.contrast_fix_bg)) }
                 }
             }
+        }
+        // With room beside it, the grid takes one side and the pair picked from it the other.
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split && list.size >= 2) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(sideFraction = 0.4f, main = {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { grid() }
+            }) {
+                Spacer(Modifier.height(8.dp))
+                pair()
+                if (pick == null) com.wasimaster.wmchroma.ui.common.EmptyNote(stringResource(R.string.contrast_pick_pair))
+                Spacer(Modifier.height(24.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+            com.wasimaster.wmchroma.ui.common.Centred(max = 840.dp) { Column { grid(); pair() } }
         }
     }
 }

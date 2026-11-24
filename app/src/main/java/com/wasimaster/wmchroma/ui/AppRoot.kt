@@ -3,6 +3,17 @@ package com.wasimaster.wmchroma.ui
 import androidx.compose.foundation.background
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -35,6 +46,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalDrawerSheet
@@ -149,7 +161,9 @@ fun AppRoot() {
                 com.wasimaster.wmchroma.ui.common.LocalCoach provides androidx.compose.runtime.remember { com.wasimaster.wmchroma.ui.common.CoachTargets() },
             ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    Box(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                      val room = com.wasimaster.wmchroma.ui.common.Room(maxWidth, maxHeight)
+                      CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalRoom provides room) {
                         SharedTransitionLayout {
                             CompositionLocalProvider(LocalSharedTransition provides this) {
                                 Shell()
@@ -160,7 +174,10 @@ fun AppRoot() {
                         com.wasimaster.wmchroma.ui.common.RequestTour("coach_seen", com.wasimaster.wmchroma.ui.common.MAIN_TOUR)
                         com.wasimaster.wmchroma.ui.common.CoachOverlay()
                         // One place for every message and its Undo, above whichever screen is open.
-                        SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (p[S.navStyle] == "menu") 56.dp else 112.dp))
+                        // Above the tray and the bar; with the tabs in a rail only the tray is under it.
+                        val clear = if (p[S.navStyle] == "menu" || room.wide) 56.dp else 112.dp
+                        SnackbarHost(host.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = clear).widthIn(max = 600.dp))
+                      }
                     }
                 }
             }
@@ -217,19 +234,51 @@ private fun Shell() {
     val menuMode = p[S.navStyle] == "menu"
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val room = com.wasimaster.wmchroma.ui.common.LocalRoom.current
+    // On a phone the tabs sit in a bar along the bottom; turned on its side, unfolded or on a
+    // tablet, height is the scarcer side, so they move to a rail down the start edge instead.
+    val rail = room.wide && !menuMode
+    val labels = p[S.barLabels]
+    val labelled: (Boolean) -> Boolean = { selected -> !(labels == "never" || (labels == "selected" && !selected)) }
     val body: @Composable () -> Unit = {
       Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize()) {
+          val railShown = rail && onTab
+          AnimatedVisibility(railShown, enter = expandHorizontally(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkHorizontally(motion.glide()) + fadeOut(motion.fadeOut())) {
+              // The rail's colour reaches under a camera cutout on its side, its items clear of it.
+              NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)) {
+                  // Centred down the side, where a thumb holding a phone sideways or a tablet finds it.
+                  Spacer(Modifier.weight(1f))
+                  for (t in tabs) {
+                      val selected = route == t.route
+                      NavigationRailItem(
+                          selected = selected,
+                          onClick = { if (!selected) nav.goTab(t.route) },
+                          modifier = Modifier.coachTarget("nav-${t.id}").padding(vertical = if (room.short) 0.dp else 4.dp),
+                          icon = { Icon(t.icon(), contentDescription = if (labelled(selected)) null else stringResource(t.label)) },
+                          label = if (labelled(selected)) ({ Text(stringResource(t.label)) }) else null,
+                      )
+                  }
+                  Spacer(Modifier.weight(1f))
+              }
+          }
+          // Turned on its side, the camera cutout and a 3-button bar sit at the sides: keep every
+          // screen clear of them (the start side is the rail's while it shows). The bars inside
+          // consume these, so they are not counted twice.
+          Column(
+              Modifier.weight(1f).fillMaxHeight()
+                  .then(if (railShown) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier)
+                  .windowInsetsPadding(WindowInsets.safeDrawing.only(if (railShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)),
+          ) {
             Box(Modifier.weight(1f)) {
-                // Tabs in a drawer run down the side, so changing tab moves up and down.
-                Graph(nav, start, tabs, vertical = menuMode)
+                // Tabs in a rail or a drawer run down the side, so changing tab moves up and down.
+                Graph(nav, start, tabs, vertical = rail || menuMode)
             }
             VisionBanner()
             AnimatedVisibility(onTab && p[S.tray], enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
                 Tray()
             }
-            AnimatedVisibility(onTab && !menuMode, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
-                val labels = p[S.barLabels]
+            AnimatedVisibility(onTab && !menuMode && !rail, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
                 // The short bar: 64dp against the standard bar's 80, the icon above a small label.
                 ShortNavigationBar {
                     for (t in tabs) {
@@ -238,14 +287,15 @@ private fun Shell() {
                             selected = selected,
                             onClick = { if (!selected) nav.goTab(t.route) },
                             modifier = Modifier.coachTarget("nav-${t.id}"),
-                            icon = { Icon(t.icon(), contentDescription = if (labels == "never" || (labels == "selected" && !selected)) stringResource(t.label) else null) },
-                            label = if (labels == "never" || (labels == "selected" && !selected)) null else ({ Text(stringResource(t.label)) }),
+                            icon = { Icon(t.icon(), contentDescription = if (labelled(selected)) null else stringResource(t.label)) },
+                            label = if (labelled(selected)) ({ Text(stringResource(t.label)) }) else null,
                         )
                     }
                 }
             }
-            // The menu takes no room, but the gesture bar still needs its inset.
-            if (menuMode && onTab) Spacer(Modifier.navigationBarsPadding())
+            // With no bar, the gesture bar still needs its inset.
+            if ((menuMode || rail) && onTab) Spacer(Modifier.navigationBarsPadding())
+          }
         }
         com.wasimaster.wmchroma.ui.tray.TrayRemoveZone(Modifier.align(Alignment.BottomCenter))
       }

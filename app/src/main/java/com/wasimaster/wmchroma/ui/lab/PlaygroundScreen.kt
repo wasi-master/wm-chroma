@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -154,16 +157,20 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     LabScaffold(stringResource(R.string.tool_playground), onBack, guide = PLAYGROUND_GUIDE, tour = PLAYGROUND_TOUR, actionCount = 1, set = true, actions = {
         TextButton(onClick = { assigned = emptyMap(); haptics.click() }, enabled = assigned.isNotEmpty()) { Text(stringResource(R.string.playground_auto)) }
     }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+        val chips: @Composable () -> Unit = {
             ChipRow {
                 FilterChip(screen == 0, { screen = 0 }, label = { Text(stringResource(R.string.playground_shop)) })
                 FilterChip(screen == 1, { screen = 1 }, label = { Text(stringResource(R.string.playground_profile)) })
                 VerticalDivider(Modifier.height(24.dp))
                 FilterChip(dark, { dark = !dark; haptics.click() }, label = { Text(stringResource(R.string.playground_dark)) })
             }
-            Box(Modifier.padding(16.dp).fillMaxWidth().aspectRatio(0.62f).coachTarget("play-screen").clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
+        }
+        val mock: @Composable (Modifier) -> Unit = { sizing ->
+            Box(sizing.coachTarget("play-screen").clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
                 if (screen == 0) Shop(parts, Part.valueOf(selected), select) else Profile(parts, Part.valueOf(selected), select)
             }
+        }
+        val roles: @Composable () -> Unit = {
             ToolHeading(R.string.playground_roles)
             ToolNote(stringResource(if (assigned.isEmpty()) R.string.playground_guessed else R.string.playground_help))
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).coachTarget("play-roles").clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -193,6 +200,32 @@ fun PlaygroundScreen(onBack: () -> Unit) {
                     )
                 }
             }
+        }
+        // With room beside it, the phone stands the full height on one side and its roles sit beside.
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(main = {
+                Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
+                    chips()
+                    // Drawn at a phone's size and scaled down to the height there is, so the mock
+                    // keeps a phone's proportions of text to frame instead of cramming its words.
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        val w = 328.dp; val h = w / 0.62f
+                        val k = minOf(maxWidth / w, maxHeight / h, 1f)
+                        Box(Modifier.size(w * k, h * k)) {
+                            mock(Modifier.requiredSize(w, h).graphicsLayer { scaleX = k; scaleY = k })
+                        }
+                    }
+                }
+            }) {
+                Spacer(Modifier.height(8.dp))
+                roles()
+                Spacer(Modifier.height(24.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+            chips()
+            // Upright on a tablet the phone keeps a phone's size, so its roles stay in view below.
+            mock(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).padding(16.dp).fillMaxWidth().aspectRatio(0.62f))
+            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { roles() } }
         }
     }
 }

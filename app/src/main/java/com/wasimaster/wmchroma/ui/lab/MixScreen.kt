@@ -125,15 +125,14 @@ fun MixScreen(onBack: () -> Unit) {
                 Tab(tab == 0, { tab = 0; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_mix)) })
                 Tab(tab == 1, { tab = 1; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_match)) })
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                if (tab == 0) {
-                    val result = if (asLight) lightMix(paints) else paintMix(paints)
-                    BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp).coachTarget("mix-result"))
+            val result = if (asLight) lightMix(paints) else paintMix(paints)
+            val modeRow: @Composable () -> Unit = {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).coachTarget("mix-mode")) {
                         SegmentedButton(!asLight, { asLight = false; haptics.tick() }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.mix_paint)) }
                         SegmentedButton(asLight, { asLight = true; haptics.tick() }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.mix_light)) }
                     }
-                    ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
+            }
+            val paintRows: @Composable () -> Unit = {
                     ToolHeading(R.string.mix_paints)
                     paints.forEachIndexed { i, p ->
                         PaintRow(
@@ -147,10 +146,35 @@ fun MixScreen(onBack: () -> Unit) {
                         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.mix_add), Modifier.padding(start = 8.dp))
                     }
                     if (result != null) UseRow(result)
-                } else {
+            }
+            val match: @Composable () -> Unit = {
                     Match(paints, target, onTarget = { choosing = -2 }, onUse = { parts ->
                         set(latest.mapIndexed { j, q -> q.copy(parts = parts.getOrElse(j) { q.parts }) }); tab = 0; haptics.confirm()
                     })
+            }
+            // With room beside it, the mix fills one side and the paints that make it sit beside.
+            if (tab == 0 && com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+                com.wasimaster.wmchroma.ui.common.SidePanes(Modifier.weight(1f), main = {
+                    Column(Modifier.fillMaxSize()) {
+                        BigResult(result, Modifier.padding(16.dp).fillMaxWidth().weight(1f).coachTarget("mix-result"))
+                        modeRow()
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }) {
+                    ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
+                    paintRows()
+                    Spacer(Modifier.height(32.dp))
+                }
+            } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
+                    Column {
+                        if (tab == 0) {
+                            BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp).coachTarget("mix-result"))
+                            modeRow()
+                            ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
+                            paintRows()
+                        } else match()
+                    }
                 }
             }
         }

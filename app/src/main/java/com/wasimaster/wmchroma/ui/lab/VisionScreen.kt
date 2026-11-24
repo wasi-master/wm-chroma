@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +90,7 @@ fun VisionScreen(onBack: () -> Unit) {
     val clashes = remember(colours, k) { if (k == Kind.NONE) emptyList() else Vision.confusable(colours, k) }
     val cc = LocalChromaColors.current
     LabScaffold(stringResource(R.string.tool_vision), onBack, guide = VISION_GUIDE, tour = VISION_TOUR, set = true) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+        val controls: @Composable () -> Unit = {
             // All four kinds at once, two by two, so none hides off the edge.
             val kinds = Kind.entries.filter { it != Kind.NONE }
             Column(Modifier.padding(horizontal = 16.dp).coachTarget("vision-kinds"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -101,6 +103,8 @@ fun VisionScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.severity_n, (severity * 100).toInt()), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp), valueRange = 0.1f..1f)
             }
+        }
+        val bands: @Composable () -> Unit = {
             Column(Modifier.coachTarget("vision-typical")) {
                 ToolHeading(R.string.vision_typical)
                 Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() })
@@ -125,6 +129,8 @@ fun VisionScreen(onBack: () -> Unit) {
                 ToolNote(stringResource(R.string.vision_clash_help))
             }
             }
+        }
+        val everywhere: @Composable () -> Unit = {
             Row(Modifier.fillMaxWidth().coachTarget("vision-everywhere").padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.vision_everywhere), style = MaterialTheme.typography.titleSmall)
@@ -134,6 +140,17 @@ fun VisionScreen(onBack: () -> Unit) {
                 Switch(on, { host.prefs[S.vision] = if (it) kind else "none"; haptics.click() })
             }
             PhoneRow(kind)
+        }
+        // With room beside them, the kind and its settings sit on one side and what they show on the other.
+        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+            com.wasimaster.wmchroma.ui.common.SidePanes(main = {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { controls(); everywhere() }
+            }) {
+                bands()
+                Spacer(Modifier.height(24.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
+            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { controls(); bands(); everywhere() } }
         }
     }
 }

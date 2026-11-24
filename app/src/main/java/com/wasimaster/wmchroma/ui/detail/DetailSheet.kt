@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -148,6 +149,8 @@ private fun Sheet(t: DetailTarget, maxH: androidx.compose.ui.unit.Dp) {
     val title = stringResource(R.string.detail_title)
     Column(
         Modifier
+            // A sheet stops at 640dp, as Material's do: past that it reads as a strip, not a sheet.
+            .widthIn(max = 640.dp)
             .fillMaxWidth()
             .heightIn(max = maxH)
             .offset { IntOffset(0, offset.value.roundToInt()) }

@@ -101,8 +101,11 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
     var text by remember(current) { mutableStateOf(Formats.Hex.write(current)) }
     var tab by rememberSaveable { mutableStateOf(0) }
     val use = { haptics.confirm(); onPick(current); onDismiss() }
+    // On a phone on its side the sheet cannot hold a fixed-height body under its header, so the
+    // whole of it scrolls as one and the picker keeps to a height that leaves the header in view.
+    val short = com.wasimaster.wmchroma.ui.common.LocalRoom.current.short
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Column(Modifier.fillMaxWidth().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(bottom = 16.dp)) {
             Text(title, Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Swatch(current, Modifier.size(56.dp), SquircleShape(16.dp), label = Describe.plain(current))
@@ -123,7 +126,7 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                     Tab(tab == i, { tab = i; haptics.tick() }, text = { Text(stringResource(label)) })
                 }
             }
-            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 560.dp).verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+            Column(Modifier.fillMaxWidth().then(if (short) Modifier else Modifier.heightIn(min = 320.dp, max = 560.dp).verticalScroll(rememberScrollState())).padding(top = 12.dp)) {
                 val choose: (Colour) -> Unit = { c ->
                     current = c; haptics.click()
                     c.to(Space.HSV).c1.takeUnless { it.isNaN() }?.let { hue = it }
@@ -131,7 +134,7 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                 when (tab) {
                     0 -> {
                         var settled by remember { mutableStateOf(current) }
-                        com.wasimaster.wmchroma.ui.pick.PickerPanel(current, settled, hue, onHue = { hue = it }, onPreview = { current = it }, onCommit = { current = it; settled = it }, aspect = 1.5f)
+                        com.wasimaster.wmchroma.ui.pick.PickerPanel(current, settled, hue, onHue = { hue = it }, onPreview = { current = it }, onCommit = { current = it; settled = it }, aspect = 1.5f, areaMaxHeight = if (short) 180.dp else androidx.compose.ui.unit.Dp.Unspecified)
                     }
                     1 -> SavedPart(current, choose)
                     else -> CapturePart(current, choose, title, key, onLeave = onDismiss)
