@@ -1,0 +1,26 @@
+Categories:
+  - Graphics
+  - Development
+License: MIT
+AuthorName: Wasi Master
+SourceCode: https://github.com/wasi-master/wm-chroma
+IssueTracker: https://github.com/wasi-master/wm-chroma/issues
+
+AutoName: WM Chroma
+
+RepoType: git
+Repo: https://github.com/wasi-master/wm-chroma.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    subdir: app
+    submodules: true
+    gradle:
+      - yes
+
+AutoUpdateMode: Version v%v
+UpdateCheckMode: Tags ^v.*$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

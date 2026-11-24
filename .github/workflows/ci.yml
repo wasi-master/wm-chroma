@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      # Every test, the screenshot stills included.
+      - run: ./gradlew unitTests
+      # Release with R8, as the stores get it, unsigned without the key.
+      - run: ./gradlew :app:assembleRelease
+      - name: Store listings within Play's limits
+        run: |
+          for d in fastlane/metadata/android/en-US fastlane/play/metadata/android/en-US; do
+            test "$(tr -d '\n' < $d/title.txt | wc -m)" -le 30
+            test "$(tr -d '\n' < $d/short_description.txt | wc -m)" -le 80
+            test "$(wc -m < $d/full_description.txt)" -le 4000
+          done
+          test "$(ls fastlane/play/metadata/android/en-US/images/phoneScreenshots | wc -l)" -le 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stills
+          path: app/build/outputs/roborazzi
+          retention-days: 7

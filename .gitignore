@@ -12,3 +12,6 @@ captures/
 *.log
 # The colour-name source is downloaded by tools/gen_color_names.py; only the packed asset is kept.
 tools/.cache/
+# The Play upload key for fastlane; never committed.
+fastlane/play-service-account.json
+fastlane/report.xml

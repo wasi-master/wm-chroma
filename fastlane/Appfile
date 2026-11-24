@@ -1,0 +1,5 @@
+# The Play service-account key never lives in the repo. Locally it sits at the
+# git-ignored default path below; CI points WMCHROMA_PLAY_JSON_KEY at a file
+# written from a secret.
+json_key_file(ENV["WMCHROMA_PLAY_JSON_KEY"] || "fastlane/play-service-account.json")
+package_name("com.wasimaster.wmchroma")

@@ -1,0 +1,61 @@
+name: 🐛 Bug Report
+description: Something in WM Chroma does not work as it should
+title: "[BUG]: "
+labels: ["bug"]
+assignees: ["wasi-master"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please check the open and closed issues first, in case it is already known.
+
+  - type: input
+    id: app-version
+    attributes:
+      label: Version
+      description: Shown in Settings › About, and where you got it (Google Play, F-Droid or the releases page)
+      placeholder: "0.1.0 from F-Droid"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: "Pixel 8, Android 16"
+    validations:
+      required: true
+
+  - type: textarea
+    id: bug-description
+    attributes:
+      label: What happened
+      description: What happened, and what you expected to happen instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open '...'
+        2. Tap '...'
+        3. See '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: colours
+    attributes:
+      label: Colours involved
+      description: If it is about a wrong value, the colour you started from and what you saw (hex, oklch() or whatever the app showed)
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-information
+    attributes:
+      label: Anything else
+      description: Screenshots, a palette file, or whether Shizuku or root was on

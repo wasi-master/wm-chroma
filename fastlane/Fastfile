@@ -1,0 +1,67 @@
+# Play and F-Droid read different metadata trees.
+#
+# F-Droid scans `fastlane/metadata/android/<locale>/` out of the source repo and
+# cannot be pointed elsewhere, so that tree is F-Droid's, with all sixteen phone
+# slides and eight tablet slides. Play takes at most eight phone screenshots, so
+# its tree is `fastlane/play/metadata/android/`, with its own text and images.
+# play/slides.py writes the images for both.
+
+opt_out_usage
+
+default_platform(:android)
+
+PLAY_METADATA_PATH = File.expand_path("play/metadata/android", __dir__)
+LISTINGS = {
+  "Play" => File.join(PLAY_METADATA_PATH, "en-US"),
+  "F-Droid" => File.expand_path("metadata/android/en-US", __dir__),
+}.freeze
+
+# Play rejects an over-length listing rather than truncating it, and the error
+# names neither the field nor the limit. Both trees are checked.
+LISTING_LIMITS = { "title.txt" => 30, "short_description.txt" => 80, "full_description.txt" => 4000 }.freeze
+
+def ensure_listing_limits!
+  LISTINGS.each do |label, dir|
+    LISTING_LIMITS.each do |name, limit|
+      path = File.join(dir, name)
+      UI.user_error!("#{label} listing is missing #{name} (#{path})") unless File.exist?(path)
+      length = File.read(path, encoding: "UTF-8").strip.length
+      UI.user_error!("#{label} #{name} is #{length} characters; the limit is #{limit}") if length > limit
+    end
+  end
+  shots = Dir[File.join(LISTINGS["Play"], "images/phoneScreenshots/*.png")].length
+  UI.user_error!("Play takes at most 8 phone screenshots; its tree has #{shots}") if shots > 8
+end
+
+platform :android do
+  desc "Check both listings against Play's limits"
+  lane :check do
+    ensure_listing_limits!
+  end
+
+  desc "Upload Play's store text and images, without a build"
+  lane :listing do
+    ensure_listing_limits!
+    upload_to_play_store(
+      metadata_path: PLAY_METADATA_PATH,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      sync_image_upload: true,
+    )
+  end
+
+  desc "Build the release bundle and send it to Play's internal track"
+  lane :internal do
+    ensure_listing_limits!
+    gradle(task: ":app:bundleRelease")
+    upload_to_play_store(
+      track: "internal",
+      metadata_path: PLAY_METADATA_PATH,
+      aab: lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH],
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+end
