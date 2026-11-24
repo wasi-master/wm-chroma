@@ -41,7 +41,7 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Store: palettes, tray, swatches, tags, history, gradients, reference libraries, session | built | Framework SQLite; tests on sqlite-jdbc |
 | Undo for deletes, reorders, contrast fixes | built | Snackbar with Undo, time from settings |
 | Library: palettes, tags, search, pin, sort, reorder, duplicate | built | |
-| History by day and source | built | |
+| History by day and source | built | Swipe right to add to the tray, left to remove |
 | Tray on every screen; drag swatches between tray, editor, palettes and tools | built | Long-press then move; drop targets in compare, mixer, gradient stops |
 | Colour detail sheet: every format, names, reference matches, contrast, scale, harmonies, similar | built | Slides in; the shared-element flight from the swatch is deferred |
 | Folders | deferred | Tags cover grouping for now |
@@ -51,28 +51,36 @@ Everything below marked built compiles in the release build with R8, passes `./g
 
 | Feature | Status | Notes |
 |---|---|---|
+| Pick: split swatch for colours outside sRGB, the right half showing what hex and rgb() will give | built | |
+| Pick: hue detents at harmony partners of the colour before the drag and at hues already in the tray | built | Joins the even steps from settings; hues within 2° count once |
 | Pick: OKLCH, HSV, HSL and LCH planes with gamut edge, detents, sliders, entry, paste chip, undo/redo | verified | Dragging the plane and hue slider in the release build: 3.7% janky frames, none missing vsync. The screen is a lazy list so rows below the fold are not laid out during a drag |
 | Capture tab | built | |
-| Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | |
+| Photo palette: photo picker (no permission), pins on main colours, drag with loupe, save with the photo | built | A slider sets how many colours to find, 3 to 8, and finds them again on release |
+| Wallpaper colours: the wallpaper's own colours and, from Android 12, the system palettes made from it, saved as a palette in one tap | built | |
+| Colour-vision preview on the camera's live picture | built | Shader on linear light from Android 13; a matrix on encoded values below that |
 | Camera meter: averaged reading, steadiness ring, exposure and white-balance hold, white card, torch, freeze to pins | verified | Reading, name, steadiness ring, exposure hold (reports Held) and freeze with Find palette seen on the phone. White card and torch not tried |
 | Screen picker: Android 17 eyedropper from the tile; MediaProjection snapshot below 17; wait-and-notify mode from inside the app | built | Needs the phone: consent flow and protected-content check |
 | Lab: generator, harmonies, scales, contrast grid, colour vision, compare | built | Harmonies seen on the phone |
 | Lab: gradient editor (linear, radial, sweep; 7 spaces; CSS, Compose, SVG, PNG) | built | |
 | Lab: mixer (paint beside light) | built | |
+| Lab: mixer recipe, the amounts of the chosen paints that come closest to the editor's colour | built | Every whole-part combination is tried, up to 10 parts each for four paints |
+| Lab: mesh gradient, 3 by 3 or 4 by 4 points to drag and recolour, PNG out | built | Catmull-Rom through the points, colours in OKLab, drawn as a fine triangle mesh |
 | Lab: Material 3 theme (9 variants, 4 contrast levels, Compose, XML, Flutter, JSON) | built | |
-| Lab: playground (two sample screens, failing text marked in place) | built | |
-| Lab: hue-order game, three levels, best score kept | built | |
+| Lab: playground (two sample screens, failing text marked in place, light and dark) | built | |
+| Lab: games, hue order and guess the hex, three levels each, best score kept | built | Wrong answers in guess the hex sit about 20, 10 or 5 ΔE 2000 from the right one |
 | Import: ASE, ACO, GPL, Procreate, design tokens, CSS and text, share codes; as palettes or as a reference library | built | Readers fuzzed with truncated and corrupted files |
-| Export: CSS, CSS OKLCH, SCSS, Tailwind 3 and 4, Compose, Android XML, SwiftUI, Flutter, tokens, SVG, hex list; ASE, ACO, GPL, Procreate; PNG sheet | built | Wide-gamut colours keep their gamut where the target can say it |
+| Export: CSS, CSS OKLCH, SCSS, Tailwind 3 and 4, Compose, Android XML, SwiftUI, Flutter, tokens, SVG, hex list; ASE, ACO, GPL, Procreate; PNG and PDF sheets | built | Colour values are picked out in the code preview. Wide-gamut colours keep their gamut where the target can say it |
 | Share: `wmchroma:` code and QR; QR scanner | built | Scanner needs the phone |
+| `wmchroma:` links open the app from any QR reader or message, into import, where the palette is shown before it is saved | built | |
+| Share one colour as an image card with its name, hex, rgb() and oklch() | built | |
 | Backup and restore of the whole library and settings | built | Restore adds, never replaces |
 
 ## System entry points
 
 | Feature | Status | Notes |
 |---|---|---|
-| Quick Settings tiles: pick from screen, copy colour | built | Adding a tile needs the system's consent dialog, left to the phone's owner |
-| Widgets: last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions. Placing one needs the launcher, left to the phone's owner |
+| Quick Settings tiles: pick from screen, camera colour, copy colour | built | Adding a tile needs the system's consent dialog, left to the phone's owner |
+| Widgets: today's palette (tap a colour to copy it), last colour (with copy), palette | built | Plain RemoteViews, redrawn when the library or the editor changes. No Glance, so no WorkManager and none of its permissions. Placing one needs the launcher, left to the phone's owner |
 | Text selection "Open in WM Chroma", share targets for text, pictures and palette files | verified | Text action checked by sending the selection intent from adb: the colour opens in the editor from any tab. Share targets not tried |
 
 ## Deferred
@@ -80,7 +88,6 @@ Everything below marked built compiles in the release build with R8, passes `./g
 | Feature | Reason |
 |---|---|
 | Live screen loupe that follows a drag | Needs a phone to judge whether it can run without freezing the screen it samples |
-| Mesh gradients | Left for a later release; the gradient editor covers linear, radial and sweep |
 | HCT plane | HCT is offered as sliders |
 | Pantone and RAL data | Licensed; people can import their own lists as reference libraries |
 | ICC-accurate CMYK | Needs printer profiles; CMYK is labelled approximate |
