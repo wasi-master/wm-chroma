@@ -31,6 +31,7 @@ class InboundActivity : ComponentActivity() {
             i.action == Intent.ACTION_SEND && i.type?.startsWith("image/") == true -> image(stream(i))
             i.action == Intent.ACTION_SEND && stream(i) != null -> file(stream(i)!!)
             i.action == Intent.ACTION_VIEW && i.data?.scheme == "wmchroma" -> code(i.dataString.orEmpty())
+            i.action == Intent.ACTION_VIEW && i.data?.host == "wmchroma.pages.dev" -> code(i.dataString.orEmpty())
             i.action == Intent.ACTION_VIEW && i.data != null -> file(i.data!!)
             i.action == Intent.ACTION_SEND -> text(i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())
             else -> finish()
@@ -67,6 +68,8 @@ class InboundActivity : ComponentActivity() {
     }
 
     private fun text(t: String) {
+        // A shared palette link or code goes to import whole, not read as loose colours.
+        if (com.wasimaster.wmchroma.formats.ShareCode.mentions(t)) { code(t); return }
         val found = Parse.all(t).map { it.colour }.distinctBy { Formats.Hex.write(it) }
         when {
             found.isEmpty() -> {

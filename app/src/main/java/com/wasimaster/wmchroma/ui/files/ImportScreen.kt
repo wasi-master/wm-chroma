@@ -104,7 +104,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
             val b = if (head.contains(Backup.FORMAT)) withContext(Dispatchers.Default) { Backup.read(String(bytes, Charsets.UTF_8)) } else null
             backup = b
             if (b != null) { found.clear(); chosen.clear(); problem = null; return@launch }
-            val code = if (head.trimStart().startsWith("wmchroma:")) ShareCode.decode(String(bytes, Charsets.UTF_8).trim()) else null
+            val code = if (ShareCode.mentions(head)) ShareCode.decode(String(bytes, Charsets.UTF_8).trim()) else null
             show(if (code != null) ReadResult.Ok(listOf(code)) else withContext(Dispatchers.Default) { PaletteFiles.read(bytes, name) })
         }
     }

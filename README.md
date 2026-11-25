@@ -66,7 +66,7 @@ The big swatch keeps the colour before beside the new one; tap the old side to g
 
 ### Library
 
-Palettes with tags, search, pins and your own order, and a history of every colour by day and by where it came from. Deleting, reordering and contrast fixes can all be undone. Open a palette to share it as a `wmchroma:` code or QR, export it, or send it to the Lab.
+Palettes with tags, search, pins and your own order, and a history of every colour by day and by where it came from. Deleting, reordering and contrast fixes can all be undone. Open a palette to share it as a link or QR (the page at wmchroma.pages.dev shows it to anyone without the app, and the colours stay in the link), export it, or send it to the Lab.
 
 Export to CSS (with `oklch()` if you like), SCSS, Tailwind 3 and 4, Jetpack Compose, Android XML, SwiftUI, Flutter, design tokens, SVG and a plain hex list, or as ASE, ACO, GPL and Procreate swatch files, or a PNG or PDF sheet. Import any of those, or CSS and plain text with colours in it, as palettes or as a reference library to match against. A backup is one file with everything in it, and restoring one adds to what you have.
 
@@ -161,4 +161,4 @@ The first renders the app's screens to `app/build/play-shots/`; the second frame
 
 ## Licence
 
-MIT. Colour names come from [meodai/color-names](https://github.com/meodai/color-names) (MIT); Material colour from material-color-utilities (Apache 2.0); QR codes are read with ZXing (Apache 2.0); icons are Material Symbols (Apache 2.0).
+MIT. Colour names come from [meodai/color-names](https://github.com/meodai/color-names) (MIT); Material colour from material-color-utilities (Apache 2.0); QR codes are read with ZXing (Apache 2.0); icons are Material Symbols (Apache 2.0), and the export formats' marks come from Simple Icons (CC0).

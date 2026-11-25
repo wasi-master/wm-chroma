@@ -79,8 +79,12 @@ class FormatsTest {
     @Test fun shareCodeRoundTripKeepsWideGamut() {
         val p3 = Colour(Space.DISPLAY_P3, 1.0, 0.1, 0.1)
         val code = ShareCode.encode("Wide & bright", sample.colours + p3)
-        assertTrue(code.startsWith("wmchroma:1/"))
+        assertTrue(code.startsWith("https://wmchroma.pages.dev/p#1/"))
         val back = ShareCode.decode("Look at this: $code !")!!
+        val old = ShareCode.decode(ShareCode.encodeCode("Wide & bright", sample.colours))!!
+        assertEquals(hexes(sample), hexes(old))
+        assertEquals("Wide & bright", ShareCode.decode("wmchroma.pages.dev/p/#" + code.substringAfter('#'))!!.name)
+        assertTrue(ShareCode.mentions(code) && !ShareCode.mentions("pages.dev"))
         assertEquals("Wide & bright", back.name)
         assertEquals(hexes(sample), hexes(back).take(5))
         assertTrue(com.wasimaster.wmchroma.engine.deltaEOk(p3, back.colours.last()) < 1e-3)

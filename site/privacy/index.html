@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Privacy policy · WM Chroma</title>
+<meta name="description" content="What WM Chroma collects (nothing), why it asks for each permission, and what a shared palette link carries.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #f7f6f3; --fg: #1b1b1a; --muted: #62615d; --line: #e3e1dc; --accent: #3a6df0; font-family: "Google Sans Flex", "Google Sans", Roboto, system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121211; --fg: #ecebe7; --muted: #a3a19b; --line: #2e2d2a; --accent: #9db7ff; } }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  main { max-width: 640px; margin: 0 auto; padding: 56px 24px 72px; }
+  header a { display: inline-flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 600; }
+  h1 { font-size: 34px; margin: 28px 0 4px; }
+  h2 { font-size: 20px; margin: 36px 0 8px; }
+  p, li, td { color: var(--muted); line-height: 1.6; }
+  td { vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); }
+  td:first-child { color: var(--fg); white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; }
+  code { font-size: .92em; }
+  a { color: var(--accent); }
+  .date { margin-top: 0; }
+</style>
+</head>
+<body>
+<main>
+  <header><a href="/"><img src="/icon.svg" width="28" height="28" alt="">WM Chroma</a></header>
+  <h1>Privacy policy</h1>
+  <p class="date">Last updated 25 November 2026.</p>
+
+  <p>WM Chroma is a colour picker and palette app for Android. It has no account to make and no server of ours that your data passes through. The developer does not collect, receive or sell anything about you.</p>
+
+  <h2>No internet access</h2>
+  <p>The app does not hold Android's internet permission, so it cannot send anything anywhere. It has no analytics, no crash reporting, no advertising and no Google Play Services, ML Kit or tracking library. Your colours, palettes, history and settings stay on your device.</p>
+
+  <h2>Permissions</h2>
+  <p>Each permission is asked for when you first use the feature that needs it, and the app explains why before Android asks.</p>
+  <table>
+    <tr><td>Camera</td><td>The camera colour meter and the QR scanner. Frames are read on the device and are not saved unless you save a colour from them.</td></tr>
+    <tr><td>Notifications and screen capture</td><td>The screen picker and the live loupe. Android shows a notification while the screen is captured, and the capture stays on the device.</td></tr>
+    <tr><td>Display over other apps</td><td>The live loupe, which floats over whatever app is open.</td></tr>
+    <tr><td>Vibrate</td><td>Small taps on sliders and confirmations.</td></tr>
+    <tr><td>Write secure settings</td><td>Never granted on install. Only the System page grants it, through Shizuku or root, for phone colours and the whole-phone colour filter.</td></tr>
+  </table>
+
+  <h2>Shared palette links</h2>
+  <p>When you share a palette as a link or QR code, the colours are written into the link after the <code>#</code>. Browsers never send that part to a server, so the page at wmchroma.pages.dev draws the palette without receiving it. Nothing about a shared palette is stored anywhere but in the link you send.</p>
+
+  <h2>Other WM apps</h2>
+  <p>If WM Keyboard or another WM app is installed, WM Chroma can exchange colours and palettes with it on the device. It only does so with apps signed by the developer's published certificates, and the exchange never leaves the phone.</p>
+
+  <h2>Children</h2>
+  <p>WM Chroma collects nothing from anyone, children included.</p>
+
+  <h2>Changes and contact</h2>
+  <p>Changes to this policy are published on this page with a new date. Questions go to the <a href="https://github.com/wasi-master/wm-chroma/issues">issue tracker on GitHub</a>.</p>
+</main>
+</body>
+</html>

@@ -9,7 +9,12 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /**
- * A palette as one short line, for a QR code or a message: `wmchroma:1/Name/c96b4a,e3c9a0`.
+ * A palette as one short line, for a QR code or a message:
+ * `https://wmchroma.pages.dev/p#1/Name/c96b4a,e3c9a0`. The page there shows the palette to
+ * anyone without the app and opens it in WM Chroma for those with it; the palette rides in the
+ * fragment, which a browser never sends, so no server sees it. The older `wmchroma:1/...` form
+ * is still read.
+ *
  * Each colour is six hex digits (eight with alpha), or, when it lies outside sRGB, `o` and its
  * OKLCH coordinates joined by `_`, so a wide-gamut colour survives the trip. Swatch names are
  * left out to keep the code small enough to scan.
@@ -17,10 +22,25 @@ import java.util.Locale
 object ShareCode {
     const val PREFIX = "wmchroma:"
 
-    fun encode(name: String, colours: List<Colour>): String {
-        val body = colours.take(64).joinToString(",") { token(it) }
-        return "${PREFIX}1/${URLEncoder.encode(name.take(60), "UTF-8").replace("+", "%20")}/$body"
+    /** The web page that shows a shared palette; the code follows the `#`. */
+    const val WEB = "https://wmchroma.pages.dev/p#"
+
+    /** Where the code starts in a link to [WEB], with or without its scheme or a slash before the `#`. */
+    private val WEB_MARK = Regex("""wmchroma\.pages\.dev/p/?#""")
+
+    /** The palette as a link to the web page. */
+    fun encode(name: String, colours: List<Colour>): String = WEB + body(name, colours)
+
+    /** The palette as a `wmchroma:` code, for apps that will not open web links. */
+    fun encodeCode(name: String, colours: List<Colour>): String = PREFIX + body(name, colours)
+
+    private fun body(name: String, colours: List<Colour>): String {
+        val list = colours.take(64).joinToString(",") { token(it) }
+        return "1/${URLEncoder.encode(name.take(60), "UTF-8").replace("+", "%20")}/$list"
     }
+
+    /** True when [text] holds a share code or link somewhere in it. */
+    fun mentions(text: String): Boolean = text.contains(PREFIX) || WEB_MARK.containsMatchIn(text)
 
     private fun token(c: Colour): String {
         val argb = c.toArgb()
@@ -40,9 +60,14 @@ object ShareCode {
 
     /** The palette in a code, or null when [text] is not one. Accepts the code anywhere in the text. */
     fun decode(text: String): PaletteFile? {
+        val web = WEB_MARK.find(text)
         val at = text.indexOf(PREFIX)
-        if (at < 0) return null
-        val code = text.substring(at + PREFIX.length).takeWhile { !it.isWhitespace() }
+        val start = when {
+            web != null && (at < 0 || web.range.first < at) -> web.range.last + 1
+            at >= 0 -> at + PREFIX.length
+            else -> return null
+        }
+        val code = text.substring(start).takeWhile { !it.isWhitespace() }
         val parts = code.split('/')
         if (parts.size < 3 || parts[0] != "1") return null
         val name = runCatching { URLDecoder.decode(parts[1], "UTF-8") }.getOrDefault("Shared").take(Limits.MAX_NAME)

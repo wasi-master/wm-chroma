@@ -102,6 +102,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="wmchroma" />
             </intent-filter>
+            <!-- The same codes as web links: the page at /p shows the palette in a browser, and
+                 with the app installed the link opens here instead. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="wmchroma.pages.dev" />
+                <data android:path="/p" />
+                <data android:path="/p/" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
