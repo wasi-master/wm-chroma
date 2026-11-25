@@ -188,13 +188,9 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
                 round++
                 scope.launch { finding = true; findPalette(state, count); finding = false }
             }) { Text(stringResource(R.string.find_palette)) }
-            FilledTonalButton(enabled = state.pins.isNotEmpty(), onClick = {
-                val cs = state.colours
-                haptics.confirm()
-                host.write { host.store.addSwatches(host.store.trayId, cs) }
-                cs.forEach { host.remember(it, source) }
-                host.say(added)
-            }) { Text(stringResource(R.string.to_tray)) }
+            com.wasimaster.wmchroma.ui.common.TrayButton({ state.colours }, after = { cs -> haptics.confirm(); cs.forEach { host.remember(it, source) } }) { click ->
+                FilledTonalButton(enabled = state.pins.isNotEmpty(), onClick = click) { Text(stringResource(R.string.to_tray)) }
+            }
             Button(enabled = state.pins.isNotEmpty(), onClick = { saving = true }) { Text(stringResource(R.string.save)) }
         }
     }

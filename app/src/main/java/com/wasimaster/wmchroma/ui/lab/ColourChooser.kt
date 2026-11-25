@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.background
@@ -99,7 +100,10 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
     var current by remember { mutableStateOf(initial) }
     var hue by remember { mutableDoubleStateOf(initial.to(Space.HSV).c1.takeUnless { it.isNaN() } ?: 0.0) }
     var text by remember(current) { mutableStateOf(Formats.Hex.write(current)) }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    // Pick, Saved and Capture sit side by side: a swipe moves between them as the tabs do.
+    val pager = androidx.compose.foundation.pager.rememberPagerState { 3 }
+    val tab = pager.currentPage
+    val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
     val use = { haptics.confirm(); onPick(current); onDismiss() }
     // On a phone on its side the sheet cannot hold a fixed-height body under its header, so the
     // whole of it scrolls as one and the picker keeps to a height that leaves the header in view.
@@ -121,17 +125,18 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                 )
                 Button(onClick = use) { Text(stringResource(R.string.chooser_use)) }
             }
-            SecondaryTabRow(tab) {
+            SecondaryTabRow(tab, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
                 for ((i, label) in listOf(R.string.chooser_tab_pick, R.string.chooser_tab_saved, R.string.chooser_tab_capture).withIndex()) {
-                    Tab(tab == i, { tab = i; haptics.tick() }, text = { Text(stringResource(label)) })
+                    Tab(tab == i, { pagerScope.launch { pager.animateScrollToPage(i) }; haptics.tick() }, text = { Text(stringResource(label)) })
                 }
             }
+            val choose: (Colour) -> Unit = { c ->
+                current = c; haptics.click()
+                c.to(Space.HSV).c1.takeUnless { it.isNaN() }?.let { hue = it }
+            }
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, beyondViewportPageCount = 2) { page ->
             Column(Modifier.fillMaxWidth().then(if (short) Modifier else Modifier.heightIn(min = 320.dp, max = 560.dp).verticalScroll(rememberScrollState())).padding(top = 12.dp)) {
-                val choose: (Colour) -> Unit = { c ->
-                    current = c; haptics.click()
-                    c.to(Space.HSV).c1.takeUnless { it.isNaN() }?.let { hue = it }
-                }
-                when (tab) {
+                when (page) {
                     0 -> {
                         var settled by remember { mutableStateOf(current) }
                         com.wasimaster.wmchroma.ui.pick.PickerPanel(current, settled, hue, onHue = { hue = it }, onPreview = { current = it }, onCommit = { current = it; settled = it }, aspect = 1.5f, areaMaxHeight = if (short) 180.dp else androidx.compose.ui.unit.Dp.Unspecified)
@@ -139,6 +144,7 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                     1 -> SavedPart(current, choose)
                     else -> CapturePart(current, choose, title, key, onLeave = onDismiss)
                 }
+            }
             }
         }
     }

@@ -14,7 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.ArrowBack
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Menu
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Settings
 
@@ -46,6 +50,20 @@ fun Modifier.sharedTitle(key: String): Modifier {
     }
 }
 
+/**
+ * The same thing drawn differently on two screens: the bounds move and scale from one to the
+ * other while the two looks crossfade, so a small swatch can grow into a full band.
+ */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedMorph(key: String): Modifier {
+    val shared = com.wasimaster.wmsuite.settings.LocalSharedTransition.current ?: return this
+    val scope = LocalNavScope.current ?: return this
+    return with(shared) {
+        this@sharedMorph.sharedBounds(rememberSharedContentState(key), scope, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds())
+    }
+}
+
 /** The same element on two screens, moving and resizing from one to the other as the screen changes. */
 @Composable
 fun Modifier.sharedPiece(key: String, remeasure: Boolean = false): Modifier {
@@ -66,45 +84,82 @@ val LocalNavMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** How tall a tab's top bar is: shorter than Material's 64dp, since every tab has little in it. */
 val TAB_BAR_HEIGHT = 52.dp
 
-/** A tab's frame: its name, its own actions, and the gear to settings. */
+/**
+ * A tab's frame: its name, its own actions, and the gear to settings. With [selecting] set
+ * (things chosen with a long press, say) the bar turns into that mode's bar: a close button,
+ * the count as its title and only the given actions, the gear stepping aside.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabScaffold(
     title: String,
     open: (String) -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    selecting: Selecting? = null,
     content: @Composable () -> Unit,
 ) {
     val menu = LocalNavMenu.current
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
+    val on = selecting != null
+    val bar by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, motion.snap(), label = "bar")
+    // The last count shown, so the title does not go blank while the bar turns back.
+    var lastTitle by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    if (selecting != null) lastTitle = selecting.title
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = { if (menu != null) IconButton(onClick = menu, modifier = Modifier.coachTarget("nav-lab")) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) } },
+            title = {
+                androidx.compose.animation.AnimatedContent(
+                    if (on) lastTitle else title,
+                    transitionSpec = { androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) },
+                    label = "title",
+                ) { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+            },
+            navigationIcon = {
+                androidx.compose.animation.AnimatedContent(on, transitionSpec = { androidx.compose.animation.scaleIn(initialScale = 0.6f) + androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "nav") { sel ->
+                    when {
+                        sel -> IconButton(onClick = { selecting?.onClose?.invoke() }) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
+                        menu != null -> IconButton(onClick = menu, modifier = Modifier.coachTarget("nav-lab")) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) }
+                        else -> {}
+                    }
+                }
+            },
             expandedHeight = TAB_BAR_HEIGHT,
             actions = {
-                actions()
-                IconButton(onClick = { open("settings") }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+                if (selecting != null) selecting.actions(this) else {
+                    actions()
+                    IconButton(onClick = { open("settings") }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+                }
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = bar),
         )
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
 }
 
-/** A tool's frame inside a tab: a back arrow, a title and actions. */
+/** The bar of a tab while things are chosen: what it says, how to stop, and what can be done. */
+class Selecting(val title: String, val onClose: () -> Unit, val actions: @Composable RowScope.() -> Unit)
+
+/**
+ * A tool's frame inside a tab: a back arrow, a title and actions. The title flies in from
+ * whatever shares [titleKey] on the screen it was opened from; [titleSlot] draws it some other
+ * way (as a field to rename it in, say), given the modifier that makes it fly.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolScaffold(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    titleKey: String? = LocalRoute.current,
+    titleSlot: (@Composable (Modifier) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                val route = LocalRoute.current
-                Text(title, if (route != null) Modifier.sharedTitle(route) else Modifier, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val m = if (titleKey != null) Modifier.sharedTitle(titleKey) else Modifier
+                if (titleSlot != null) titleSlot(m)
+                else Text(title, m, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } },
             actions = actions,

@@ -227,8 +227,10 @@ private fun Body(t: DetailTarget) {
             OutlinedButton(onClick = { host.copy(Formats.Hex.write(c, o)); haptics.confirm() }) {
                 Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.copy))
             }
-            OutlinedButton(onClick = { host.addToTray(c); haptics.click(); host.say(added) }) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.tray_add_short))
+            com.wasimaster.wmchroma.ui.common.TrayButton({ listOf(c) }, after = { haptics.click() }) { click ->
+                OutlinedButton(onClick = click) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.tray_add_short))
+                }
             }
             OutlinedButton(onClick = { saving = true }) {
                 Icon(Icons.Outlined.LibraryAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.save))

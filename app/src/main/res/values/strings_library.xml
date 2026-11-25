@@ -49,6 +49,21 @@
     <string name="pin">Pin to the top</string>
     <string name="unpin">Unpin</string>
     <string name="tags">Tags</string>
+    <string name="tags_add">Add a tag</string>
+    <string name="tags_edit">Edit tags</string>
+    <string name="tags_new">New tag</string>
+    <string name="tags_yours">Tags you have used</string>
+    <string name="tags_note">Tags group palettes. Tap one in the library to show only the palettes that have it.</string>
+    <string name="select_all">Select all</string>
+    <string name="select_day">Select day</string>
+    <string name="deselect_day">Clear day</string>
+    <string name="palette_moved">Moved in the palette</string>
+    <string name="reorder_help">Drag a colour by its handle to move it. Swipe it away or tap the bin to take it out.</string>
+    <string name="swatch_rename">Name this colour</string>
+    <string name="merge_palettes">Merge into a new palette</string>
+    <string name="merged_name">%1$s and %2$d more</string>
+    <string name="palettes_merged">Merged into a new palette</string>
+    <string name="palette_add_colour">Add a colour</string>
     <string name="tags_hint">work, brand, autumn</string>
     <string name="reorder">Reorder</string>
     <string name="sort_hue">Sort by hue</string>
@@ -57,13 +72,29 @@
     <string name="sort_name">Sort by name</string>
     <string name="palette_sorted">Sorted</string>
     <string name="palette_deleted">Deleted the palette</string>
-    <string name="palette_empty">This palette is empty. Add the colour you are editing with +, or drag colours here from the tray.</string>
+    <string name="palette_empty">This palette is empty. Add a colour with +, or drag colours here from the tray.</string>
     <string name="palette_empty_short">Empty</string>
     <string name="palette_add_current">Add the colour in the editor</string>
     <string name="drop_here">Drop to add it here</string>
     <string name="removed">Removed</string>
     <string name="export_code">Export as code</string>
     <string name="import_title">Import</string>
+    <plurals name="selected_n">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="palettes_deleted_n">
+        <item quantity="one">Deleted %d palette</item>
+        <item quantity="other">Deleted %d palettes</item>
+    </plurals>
+    <plurals name="history_removed_n">
+        <item quantity="one">Removed %d colour from history</item>
+        <item quantity="other">Removed %d colours from history</item>
+    </plurals>
+    <plurals name="pages_n">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
     <plurals name="colours_n">
         <item quantity="one">%d colour</item>
         <item quantity="other">%d colours</item>

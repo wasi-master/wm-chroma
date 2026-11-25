@@ -14,6 +14,7 @@ import com.wasimaster.wmchroma.ui.kit.shown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +48,7 @@ import com.wasimaster.wmchroma.data.Swatch
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.make.Generator
 import com.wasimaster.wmchroma.ui.LocalHost
-import com.wasimaster.wmchroma.ui.common.ColourStrip
+import com.wasimaster.wmchroma.ui.common.sharedMorph
 import com.wasimaster.wmchroma.ui.common.TabScaffold
 import com.wasimaster.wmchroma.ui.common.TwoOrMore
 import com.wasimaster.wmchroma.ui.common.sharedTitle
@@ -93,6 +94,12 @@ private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
     ),
 )
 
+/** Today's palette's own key for its shared title, apart from the Generator tile's. */
+const val DAILY_ROUTE = "lab/daily"
+
+/** The shared key of today's [i]th colour, in the Lab's card and in the Generator's bands. */
+fun dailyKey(i: Int) = "daily-colour-$i"
+
 /**
  * The Lab: the colours its tools work on at the top (its own, apart from Pick's), today's
  * palette, then the tools as cards in four groups.
@@ -120,9 +127,14 @@ fun LabScreen(open: (String) -> Unit) {
                 val daily = Generator.daily(today)
                 Surface(shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { open("lab/generate?daily=true") }) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.daily_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.daily_title), Modifier.sharedTitle(DAILY_ROUTE), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.daily_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ColourStrip(daily, Modifier.padding(top = 8.dp).fillMaxWidth().height(40.dp).clip(SquircleShape(12.dp)))
+                        // Each colour grows into its band on the Generator, so it is its own shared piece.
+                        Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(40.dp).clip(SquircleShape(12.dp))) {
+                            daily.forEachIndexed { i, c ->
+                                com.wasimaster.wmchroma.ui.kit.Swatch(c, Modifier.weight(1f).fillMaxHeight().sharedMorph(dailyKey(i)), androidx.compose.ui.graphics.RectangleShape)
+                            }
+                        }
                     }
                 }
             }

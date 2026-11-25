@@ -122,7 +122,7 @@ fun HarmonyScreen(onBack: () -> Unit) {
         )),
         MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony)); host.say(host.context.getString(R.string.lab_set_loaded)) },
         MenuEntry.Divider,
-        MenuEntry.Item(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2) { haptics.confirm(); host.write { host.store.addSwatches(host.store.trayId, colours) }; host.say(added) },
+        com.wasimaster.wmchroma.ui.common.trayMenu({ colours }, after = { haptics.confirm() }),
         MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
     )
     val rules = Rule.entries
@@ -187,7 +187,7 @@ private fun HarmonyRow(c: Colour, isBase: Boolean) {
             NestedMenu(menu, { menu = false }, listOfNotNull(
                 if (!isBase) MenuEntry.Item(stringResource(R.string.lab_set_make_base), Icons.Outlined.Adjust) { host.lab.changeBase(c) } else null,
                 MenuEntry.Item(stringResource(R.string.tray_use), Icons.Outlined.Colorize) { host.session.commit(c); host.remember(c, Source.TOOL); host.say(inPick) },
-                MenuEntry.Item(stringResource(R.string.add_to_tray_short), Icons.Outlined.Inventory2) { host.addToTray(c) },
+                com.wasimaster.wmchroma.ui.common.trayMenu({ listOf(c) }, label = stringResource(R.string.add_to_tray_short)),
                 MenuEntry.Item(stringResource(R.string.copy), Icons.Outlined.ContentCopy) { host.copy(hex) },
             ))
         }

@@ -1,6 +1,17 @@
 package com.wasimaster.wmchroma.ui.common
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -52,16 +63,30 @@ fun NestedMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<MenuEntry
     val path = remember { mutableStateListOf<MenuEntry.Sub>() }
     var forward by remember { mutableStateOf(true) }
     LaunchedEffect(expanded) { if (!expanded) path.clear() }
+    val width = remember(expanded) { MenuWidth() }
+    val group = path.lastOrNull()?.label.orEmpty()
+    val goal = width.natural[group]
+    LaunchedEffect(width, goal) {
+        val g = goal?.toFloat() ?: return@LaunchedEffect
+        // The first group shows at its own width; a change of group eases between widths.
+        if (width.now.value <= 0f) width.now.snapTo(g)
+        else width.now.animateTo(g, androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
+    }
     DropdownMenu(expanded, onDismissRequest = onDismiss, modifier = modifier) {
         AnimatedContent(
             path.lastOrNull(),
+            // The menu is as wide as the animation is at, asked and laid out alike, so a narrower
+            // group closes in smoothly instead of the menu snapping and the rows sliding about.
+            modifier = Modifier.then(FollowWidth(width)),
             transitionSpec = {
                 val deeper = forward
-                (slideInHorizontally { if (deeper) it / 3 else -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { if (deeper) -it / 3 else it / 3 } + fadeOut())
+                ((slideInHorizontally { if (deeper) it / 3 else -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { if (deeper) -it / 3 else it / 3 } + fadeOut()))
+                    .using(SizeTransform(clip = true))
             },
             label = "menu",
         ) { sub ->
-            Column {
+            // Says how wide its widest row wants to be; every row fills whatever width it is given.
+            Column(Modifier.then(ReportWidth(width, sub?.label.orEmpty())).width(IntrinsicSize.Max)) {
                 if (sub != null) {
                     DropdownMenuItem(
                         text = { Text(sub.label, fontWeight = FontWeight.SemiBold) },
@@ -89,4 +114,51 @@ fun NestedMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<MenuEntry
             }
         }
     }
+}
+
+/** The width a [NestedMenu] is drawn at, and how wide each of its groups would like to be. */
+private class MenuWidth {
+    val now = androidx.compose.animation.core.Animatable(0f)
+    val natural = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+}
+
+/**
+ * Notes how wide a group's rows would like to be, from their own measure of themselves, so the
+ * menu can ease to it.
+ */
+private class ReportWidth(private val w: MenuWidth, private val group: String) : LayoutModifier {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val want = measurable.maxIntrinsicWidth(Constraints.Infinity)
+        if (w.natural[group] != want) w.natural[group] = want
+        val p = measurable.measure(constraints)
+        return layout(p.width, p.height) { p.place(0, 0) }
+    }
+
+    override fun equals(other: Any?) = other is ReportWidth && other.w === w && other.group == group
+    override fun hashCode() = w.hashCode() * 31 + group.hashCode()
+}
+
+/**
+ * Lays the menu's content out at the animated width, and gives the same answer when the
+ * drop-down asks how wide its content wants to be: it sizes itself from that question, and
+ * answered with the end width it jumped there on the first frame while the rows slid about.
+ */
+private class FollowWidth(private val w: MenuWidth) : LayoutModifier {
+    private fun now(): Int = w.now.value.roundToInt()
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val n = now().coerceIn(constraints.minWidth, constraints.maxWidth)
+        val c = if (now() > 0) constraints.copy(minWidth = n, maxWidth = n) else constraints
+        val p = measurable.measure(c)
+        return layout(p.width, p.height) { p.place(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        now().takeIf { it > 0 } ?: measurable.maxIntrinsicWidth(height)
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        now().takeIf { it > 0 } ?: measurable.minIntrinsicWidth(height)
+
+    override fun equals(other: Any?) = other is FollowWidth && other.w === w
+    override fun hashCode() = w.hashCode()
 }

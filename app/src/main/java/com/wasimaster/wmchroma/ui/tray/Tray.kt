@@ -203,18 +203,23 @@ private fun TraySwatch(s: Swatch, index: Int, count: Int, onMove: (Int) -> Unit,
 private fun leftEdge(id: String, drag: com.wasimaster.wmchroma.ui.kit.DragState): Float = drag.boundsOf(id)?.left ?: 0f
 
 /**
- * While a tray colour is carried, a zone over the bottom bar takes it out of the tray. Place it
- * last in the shell, over everything it covers.
+ * While a tray colour, or a colour from the palette being edited, is carried, a zone over the
+ * bottom of the screen takes it out. Place it last in the shell, over everything it covers.
  */
 @Composable
 fun TrayRemoveZone(modifier: Modifier = Modifier) {
     val host = LocalHost.current
     val drag = LocalDrag.current
     val motion = LocalMotion.current
-    val removed = stringResource(R.string.tray_removed)
-    val carrying = drag.dragging?.let { it.paletteId == host.store.trayId && it.swatchId != null } == true
+    val trayRemoved = stringResource(R.string.tray_removed)
+    val removed = stringResource(R.string.removed)
+    val takes: (DragOrigin) -> Boolean = { it.swatchId != null && (it.paletteId == host.store.trayId || it.removable) }
+    val carried = drag.dragging?.takeIf(takes)
+    // Kept while the zone slides away, so its words do not change on the way out.
+    var fromTray by remember { mutableStateOf(true) }
+    if (carried != null) fromTray = carried.paletteId == host.store.trayId
     androidx.compose.animation.AnimatedVisibility(
-        carrying, modifier,
+        carried != null, modifier,
         enter = androidx.compose.animation.fadeIn(motion.fadeIn()) + androidx.compose.animation.slideInVertically(motion.glide()) { it },
         exit = androidx.compose.animation.fadeOut(motion.fadeOut()) + androidx.compose.animation.slideOutVertically(motion.glide()) { it },
     ) {
@@ -223,15 +228,15 @@ fun TrayRemoveZone(modifier: Modifier = Modifier) {
         val ink = if (over) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer
         Row(
             Modifier.fillMaxWidth().height(72.dp).background(bg).navigationBarsPadding()
-                .dropTarget("tray-remove", accept = { it.paletteId == host.store.trayId && it.swatchId != null }) { o, _ ->
+                .dropTarget("tray-remove", accept = takes, priority = 10) { o, _ ->
                     val id = o.swatchId ?: return@dropTarget
-                    host.change(removed) { host.store.deleteSwatch(id) }
+                    host.change(if (o.paletteId == host.store.trayId) trayRemoved else removed) { host.store.deleteSwatch(id) }
                 },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(Icons.Outlined.Delete, null, tint = ink)
-            Text(stringResource(R.string.tray_drop_remove), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, color = ink)
+            Text(stringResource(if (fromTray) R.string.tray_drop_remove else R.string.palette_drop_remove), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, color = ink)
         }
     }
 }

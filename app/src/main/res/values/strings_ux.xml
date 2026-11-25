@@ -23,6 +23,7 @@
     <string name="tray_moved">Moved in the tray</string>
     <string name="tray_use">Edit in Pick</string>
     <string name="tray_drop_remove">Drop here to take it out of the tray</string>
+    <string name="palette_drop_remove">Drop here to take it out of the palette</string>
     <string name="move_left">Move left</string>
     <string name="move_right">Move right</string>
     <string name="arrange">Arrange</string>

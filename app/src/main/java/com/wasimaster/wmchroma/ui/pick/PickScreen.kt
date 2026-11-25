@@ -264,11 +264,15 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
             leaving.value = null
         }
         LaunchedEffect(colour) { shown[0] = colour }
-        val k = t.value
+        // The effect above starts only after this frame is drawn, so on the frame the pick lands
+        // the handover's start is worked out here: without it that one frame would show the end
+        // state, then jump back to the start and play, as if the two colours swapped.
+        val pending = old != lastOld[0]
+        val k = if (pending && old != null && old == shown[0] && !motion.still) 0f else t.value
         val sliver = 30.dp; val full = 132.dp
         fun lerp(a: androidx.compose.ui.unit.Dp, b: androidx.compose.ui.unit.Dp) = a + (b - a) * k
         Box(Modifier.size(width = full, height = 104.dp).coachTarget("pick-swatch").clip(SquircleShape(22.dp))) {
-            val out = leaving.value?.takeIf { k < 1f && it != old }
+            val out = (if (pending) lastOld[0] else leaving.value)?.takeIf { k < 1f && it != old }
             if (out != null) Box(Modifier.offset(x = lerp(0.dp, -sliver)).width(sliver).fillMaxHeight().background(out.shown()))
             if (old != null) Box(
                 Modifier.offset(x = lerp(sliver, 0.dp)).width(lerp(full - sliver, sliver)).fillMaxHeight().background(old.shown())

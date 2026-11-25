@@ -114,7 +114,11 @@ fun MixScreen(onBack: () -> Unit) {
     val paints = remember(saved) { decode(saved) }
     val latest by rememberUpdatedState(paints)
     fun set(ps: List<Paint>) { saved = encode(ps) }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    // Mix and Match sit side by side: a swipe moves between them as the tabs do.
+    val pager = androidx.compose.foundation.pager.rememberPagerState { 2 }
+    val tab = pager.currentPage
+    val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+    fun goTab(i: Int) { pagerScope.launch { pager.animateScrollToPage(i) } }
     var asLight by rememberSaveable { mutableStateOf(false) }
     var choosing by remember { mutableStateOf<Int?>(null) }
     var targetText by rememberSaveable { mutableStateOf("") }
@@ -122,8 +126,8 @@ fun MixScreen(onBack: () -> Unit) {
     LabScaffold(stringResource(R.string.tool_mix), onBack, guide = MIX_GUIDE, tour = MIX_TOUR) {
         Column(Modifier.fillMaxSize()) {
             SecondaryTabRow(tab, Modifier.coachTarget("mix-tabs")) {
-                Tab(tab == 0, { tab = 0; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_mix)) })
-                Tab(tab == 1, { tab = 1; haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_match)) })
+                Tab(tab == 0, { goTab(0); haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_mix)) })
+                Tab(tab == 1, { goTab(1); haptics.tick() }, text = { Text(stringResource(R.string.mix_tab_match)) })
             }
             val result = if (asLight) lightMix(paints) else paintMix(paints)
             val modeRow: @Composable () -> Unit = {
@@ -149,12 +153,14 @@ fun MixScreen(onBack: () -> Unit) {
             }
             val match: @Composable () -> Unit = {
                     Match(paints, target, onTarget = { choosing = -2 }, onUse = { parts ->
-                        set(latest.mapIndexed { j, q -> q.copy(parts = parts.getOrElse(j) { q.parts }) }); tab = 0; haptics.confirm()
+                        set(latest.mapIndexed { j, q -> q.copy(parts = parts.getOrElse(j) { q.parts }) }); goTab(0); haptics.confirm()
                     })
             }
+            val split = com.wasimaster.wmchroma.ui.common.LocalRoom.current.split
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
             // With room beside it, the mix fills one side and the paints that make it sit beside.
-            if (tab == 0 && com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
-                com.wasimaster.wmchroma.ui.common.SidePanes(Modifier.weight(1f), main = {
+            if (page == 0 && split) {
+                com.wasimaster.wmchroma.ui.common.SidePanes(Modifier.fillMaxSize(), main = {
                     Column(Modifier.fillMaxSize()) {
                         BigResult(result, Modifier.padding(16.dp).fillMaxWidth().weight(1f).coachTarget("mix-result"))
                         modeRow()
@@ -165,10 +171,10 @@ fun MixScreen(onBack: () -> Unit) {
                     paintRows()
                     Spacer(Modifier.height(32.dp))
                 }
-            } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
                     Column {
-                        if (tab == 0) {
+                        if (page == 0) {
                             BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp).coachTarget("mix-result"))
                             modeRow()
                             ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
@@ -176,6 +182,7 @@ fun MixScreen(onBack: () -> Unit) {
                         } else match()
                     }
                 }
+            }
             }
         }
     }
@@ -245,7 +252,9 @@ private fun UseRow(c: Colour) {
     val added = stringResource(R.string.added_to_tray)
     val sent = stringResource(R.string.sent_to_pick)
     Row(Modifier.fillMaxWidth().coachTarget("mix-use").padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { haptics.confirm(); host.addToTray(c); host.say(added) }) { Text(stringResource(R.string.add_to_tray_short)) }
+        com.wasimaster.wmchroma.ui.common.TrayButton({ listOf(c) }, after = { haptics.confirm() }) { click ->
+            FilledTonalButton(onClick = click) { Text(stringResource(R.string.add_to_tray_short)) }
+        }
         OutlinedButton(onClick = { haptics.confirm(); host.session.commit(c); host.remember(c, Source.TOOL); host.say(sent) }) { Text(stringResource(R.string.tray_use)) }
     }
 }

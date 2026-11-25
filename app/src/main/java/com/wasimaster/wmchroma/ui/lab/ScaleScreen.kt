@@ -110,7 +110,9 @@ fun ScaleScreen(onBack: () -> Unit) {
                     host.write { host.store.createPalette(title, scale.map { it.colour }, names = scale.map { it.name }, kind = Kind.SCALE) }
                     host.say(saved)
                 }) { Text(stringResource(R.string.save_as_palette)) }
-                OutlinedButton(onClick = { host.write { host.store.addSwatches(host.store.trayId, scale.map { it.colour }) }; host.say(added) }) { Text(stringResource(R.string.add_all_to_tray)) }
+                com.wasimaster.wmchroma.ui.common.TrayButton({ scale.map { it.colour } }, names = { scale.map { it.name } }) { click ->
+                    OutlinedButton(onClick = click) { Text(stringResource(R.string.add_all_to_tray)) }
+                }
             }
         } } }
         }

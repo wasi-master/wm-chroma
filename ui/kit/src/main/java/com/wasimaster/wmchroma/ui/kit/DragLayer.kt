@@ -38,11 +38,14 @@ import com.wasimaster.wmchroma.engine.Colour
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Where a dragged swatch came from, so a target can tell a move from a copy. */
-data class DragOrigin(val colour: Colour, val swatchId: Long? = null, val paletteId: Long? = null)
+/**
+ * Where a dragged swatch came from, so a target can tell a move from a copy. [removable] lets
+ * the remove zone take it out of its palette, as it always can for the tray.
+ */
+data class DragOrigin(val colour: Colour, val swatchId: Long? = null, val paletteId: Long? = null, val removable: Boolean = false)
 
 /** A place a swatch can be dropped: its bounds in the root, and what to do with what lands. */
-class DropTarget(val id: String, var bounds: Rect, var accept: (DragOrigin) -> Boolean, var onDrop: (DragOrigin, Offset) -> Unit)
+class DropTarget(val id: String, var bounds: Rect, var accept: (DragOrigin) -> Boolean, var onDrop: (DragOrigin, Offset) -> Unit, val priority: Int = 0)
 
 /**
  * One drag at a time, across every screen: the swatch under the finger, where it is, and the
@@ -57,6 +60,10 @@ class DragState {
         internal set
     var hovering by mutableStateOf<String?>(null)
         private set
+
+    /** How big the swatch was where it was picked up, in pixels, and where in it the finger took it. */
+    internal var size by mutableStateOf(androidx.compose.ui.geometry.Size.Zero)
+    internal var grab by mutableStateOf(Offset.Zero)
     internal val targets = mutableStateMapOf<String, DropTarget>()
 
     /** Where the drop target [id] sits in the root, once it has been laid out. */
@@ -68,7 +75,9 @@ class DragState {
     var settling by mutableStateOf(false)
         internal set
 
-    internal fun start(o: DragOrigin, at: Offset) {
+    internal fun start(o: DragOrigin, at: Offset, size: androidx.compose.ui.geometry.Size = androidx.compose.ui.geometry.Size.Zero, grab: Offset = Offset.Zero) {
+        this.size = size
+        this.grab = grab
         dragging = o
         pointer = at
         home = at
@@ -78,7 +87,8 @@ class DragState {
     internal fun move(to: Offset): Boolean {
         pointer = to
         val o = dragging ?: return false
-        val over = targets.values.firstOrNull { it.bounds.contains(to) && it.accept(o) }?.id
+        // A target drawn over others (a remove zone over a grid) says so with a higher priority.
+        val over = targets.values.filter { it.bounds.contains(to) && it.accept(o) }.maxByOrNull { it.priority }?.id
         val changed = over != hovering
         hovering = over
         return changed && over != null
@@ -113,11 +123,12 @@ fun Modifier.dragSource(origin: () -> DragOrigin, onTap: (() -> Unit)? = null, o
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
     var topLeft by remember { mutableStateOf(Offset.Zero) }
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
     val make by rememberUpdatedState(origin)
     this
-        .onGloballyPositioned { topLeft = it.positionInRoot() }
+        .onGloballyPositioned { topLeft = it.positionInRoot(); bounds = androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()) }
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -128,7 +139,7 @@ fun Modifier.dragSource(origin: () -> DragOrigin, onTap: (() -> Unit)? = null, o
                     return@awaitEachGesture
                 }
                 haptics.lift()
-                drag.start(make(), topLeft + long.position)
+                drag.start(make(), topLeft + long.position, bounds, long.position)
                 var moved = false
                 while (true) {
                     val ev = awaitPointerEvent()
@@ -159,7 +170,7 @@ fun Modifier.dragSource(origin: () -> DragOrigin, onTap: (() -> Unit)? = null, o
 }
 
 /** Makes this a place swatches can be dropped. [accept] can turn some away (the palette they came from, say). */
-fun Modifier.dropTarget(id: String, accept: (DragOrigin) -> Boolean = { true }, onDrop: (DragOrigin, Offset) -> Unit): Modifier = composed {
+fun Modifier.dropTarget(id: String, accept: (DragOrigin) -> Boolean = { true }, priority: Int = 0, onDrop: (DragOrigin, Offset) -> Unit): Modifier = composed {
     val drag = LocalDrag.current
     val take by rememberUpdatedState(onDrop)
     val ok by rememberUpdatedState(accept)
@@ -169,33 +180,49 @@ fun Modifier.dropTarget(id: String, accept: (DragOrigin) -> Boolean = { true }, 
     onGloballyPositioned { c ->
         val b = c.boundsInRoot()
         val t = drag.targets[id]
-        if (t == null) drag.targets[id] = DropTarget(id, b, { ok(it) }, { o, at -> take(o, at) }) else t.bounds = b
+        if (t == null) drag.targets[id] = DropTarget(id, b, { ok(it) }, { o, at -> take(o, at) }, priority) else t.bounds = b
     }
 }
 
-/** The swatch under the finger, drawn above every screen. Place it last in the root. */
+/**
+ * The swatch under the finger, drawn above every screen, the size it was where it was picked up
+ * (up to a limit, so a big band does not cover the screen) and held where the finger took it.
+ * Place it last in the root.
+ */
 @Composable
 fun DragOverlay() {
     val drag = LocalDrag.current
     val motion = LocalMotion.current
+    val density = LocalDensity.current
     val o = drag.dragging
     val lift = remember { Animatable(1f) }
-    LaunchedEffect(o != null) { if (o != null) { lift.snapTo(0.8f); lift.animateTo(1.12f, motion.lively()) } }
-    val size = 56.dp
-    val half = with(LocalDensity.current) { (size / 2).toPx() }
+    LaunchedEffect(o != null) { if (o != null) { lift.snapTo(0.92f); lift.animateTo(1.06f, motion.lively()) } }
     val colour = o?.colour ?: if (drag.settling) lastColour.value else null
     if (o != null) lastColour.value = o.colour
     colour ?: return
     val at = if (o != null) drag.pointer else drag.returning.value
+    val fallback = with(density) { 56.dp.toPx() }
+    val max = with(density) { 180.dp.toPx() }
+    val src = drag.size.takeIf { it.width > 0f && it.height > 0f } ?: androidx.compose.ui.geometry.Size(fallback, fallback)
+    // Shrunk to fit the limit, keeping its shape; the grab point shrinks with it.
+    val k = minOf(1f, max / maxOf(src.width, src.height))
+    val w = src.width * k
+    val h = src.height * k
+    val grab = if (drag.size.width > 0f) drag.grab * k else Offset(w / 2, h * 1.1f)
+    val corner = with(density) { (minOf(w, h) * 0.18f).toDp().coerceIn(8.dp, 20.dp) }
     Box(
         Modifier
-            .offset { IntOffset((at.x - half).roundToInt(), (at.y - half * 2.2f).roundToInt()) }
-            .size(size)
-            .graphicsLayer { alpha = if (o == null) 0.85f else 1f }
-            .scale(if (o != null) lift.value else 1f)
-            .shadow(8.dp, SquircleShape(16.dp)),
+            .offset { IntOffset((at.x - grab.x).roundToInt(), (at.y - grab.y).roundToInt()) }
+            .size(with(density) { w.toDp() }, with(density) { h.toDp() })
+            .graphicsLayer {
+                alpha = if (o == null) 0.85f else 1f
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(grab.x / w, grab.y / h)
+                val sc = if (o != null) lift.value else 1f
+                scaleX = sc; scaleY = sc
+            }
+            .shadow(10.dp, SquircleShape(corner)),
     ) {
-        Swatch(colour, Modifier.size(size), SquircleShape(16.dp))
+        Swatch(colour, Modifier.matchParentSize(), SquircleShape(corner))
     }
 }
 
