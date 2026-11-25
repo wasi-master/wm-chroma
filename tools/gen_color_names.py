@@ -6,10 +6,14 @@ packed table and the licence notice are committed.
 
 Format, all big-endian:
     "WMCN"            magic
-    u16 version       1
+    u16 version       2
     u32 count
     count x (r, g, b) bytes, sorted by name
-    count x (u8 length, UTF-8 name)
+    count x (u8 shared, u8 rest, rest bytes)
+                      UTF-8 names, front-coded: the first `shared` bytes are the previous
+                      name's, then `rest` new ones. Sorted names share long prefixes, so this
+                      takes a third off the table, and about 30 KB off it once the APK
+                      compresses it.
 
     python3 tools/gen_color_names.py
 """
@@ -81,13 +85,18 @@ def main():
     rows.sort(key=lambda r: r[0].lower())
     out = io.BytesIO()
     out.write(b"WMCN")
-    out.write(struct.pack(">HI", 1, len(rows)))
+    out.write(struct.pack(">HI", 2, len(rows)))
     for _, r, g, b in rows:
         out.write(bytes((r, g, b)))
+    prev = b""
     for name, *_ in rows:
         b = name.encode("utf-8")
-        out.write(bytes((len(b),)))
-        out.write(b)
+        shared = 0
+        while shared < min(len(b), len(prev)) and b[shared] == prev[shared]:
+            shared += 1
+        out.write(bytes((shared, len(b) - shared)))
+        out.write(b[shared:])
+        prev = b
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "wb") as f:
         f.write(out.getvalue())

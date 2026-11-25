@@ -74,15 +74,20 @@ class Names private constructor(private val names: Array<String>, private val rg
             val buf = ByteBuffer.wrap(bytes)
             val magic = ByteArray(4).also { buf.get(it) }
             require(String(magic, Charsets.US_ASCII) == "WMCN")
-            require(buf.short.toInt() == 1)
+            require(buf.short.toInt() == 2)
             val count = buf.int
             require(count in 0..200_000 && buf.remaining() >= count * 3)
             val rgb = IntArray(count) { 0xFF000000.toInt() or ((buf.get().toInt() and 0xFF) shl 16) or ((buf.get().toInt() and 0xFF) shl 8) or (buf.get().toInt() and 0xFF) }
+            // Front-coded: each name keeps [shared] bytes of the one before it and adds [rest].
+            val last = ByteArray(255)
+            var lastLen = 0
             val names = Array(count) {
-                val len = buf.get().toInt() and 0xFF
-                require(buf.remaining() >= len)
-                val b = ByteArray(len).also { buf.get(it) }
-                String(b, Charsets.UTF_8)
+                val shared = buf.get().toInt() and 0xFF
+                val rest = buf.get().toInt() and 0xFF
+                require(shared <= lastLen && shared + rest <= 255 && buf.remaining() >= rest)
+                buf.get(last, shared, rest)
+                lastLen = shared + rest
+                String(last, 0, lastLen, Charsets.UTF_8)
             }
             return from(names.indices.map { names[it] to rgb[it] })
         }
