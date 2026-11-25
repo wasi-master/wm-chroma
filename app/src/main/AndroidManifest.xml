@@ -168,6 +168,26 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
         </receiver>
 
+        <receiver
+            android:name=".widget.GeneratorProvider"
+            android:exported="false"
+            android:label="@string/widget_generate">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_generate" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.OddOneOutProvider"
+            android:exported="false"
+            android:label="@string/game_odd">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_odd" />
+        </receiver>
+
         <service
             android:name=".tiles.PickTileService"
             android:exported="true"

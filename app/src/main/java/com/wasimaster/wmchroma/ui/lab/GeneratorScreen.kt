@@ -87,6 +87,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Smartphone
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
 import com.wasimaster.wmchroma.ui.common.formatOptions
 import com.wasimaster.wmchroma.ui.common.rememberNames
+import com.wasimaster.wmchroma.ui.common.sharedMorph
 import com.wasimaster.wmchroma.ui.kit.DragOrigin
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.contentOn
@@ -108,19 +109,23 @@ import kotlin.math.sqrt
  * Every roll is a step Undo can walk back, so choosing a rule rolls at once.
  */
 @Composable
-fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
+/**
+ * [start] and [startRule], when given, are the palette to open on, such as the one on the
+ * generator widget; otherwise it opens on today's palette ([daily]) or a fresh one.
+ */
+fun GeneratorScreen(daily: Boolean, onBack: () -> Unit, start: List<Colour>? = null, startRule: String? = null) {
     val host = LocalHost.current
     val p = host.prefs
     val haptics = rememberHaptics()
     val open = LocalOpen.current
     val seed0 = remember { if (daily) LocalDate.now().toEpochDay() * 7919 + 17 else System.nanoTime() }
     val gen = remember { Generator(seed0 + 1) }
-    var rule by rememberSaveable { mutableStateOf<String?>(if (daily) null else Rule.MONOCHROMATIC.id) }
+    var rule by rememberSaveable { mutableStateOf<String?>(if (start != null) startRule else if (daily) null else Rule.MONOCHROMATIC.id) }
     var variety by rememberSaveable { mutableFloatStateOf(0.5f) }
     var count by rememberSaveable { mutableIntStateOf(5) }
     val slots = remember {
         mutableStateListOf<Slot>().apply {
-            addAll(if (daily) Generator.daily(LocalDate.now().toEpochDay()).map { Slot(it) } else Generator(seed0).next(List(5) { Slot(Colour.White) }, Rule.MONOCHROMATIC))
+            addAll(if (!start.isNullOrEmpty()) start.map { Slot(it) } else if (daily) Generator.daily(LocalDate.now().toEpochDay()).map { Slot(it) } else Generator(seed0).next(List(5) { Slot(Colour.White) }, Rule.MONOCHROMATIC))
         }
     }
     val past = remember { ArrayDeque<List<Slot>>() }
@@ -162,79 +167,72 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit) {
         )),
         MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(slots.map { it.colour }, host.context.getString(R.string.from_generator)); host.say(host.context.getString(R.string.lab_set_loaded)) },
         MenuEntry.Divider,
-        MenuEntry.Sub(stringResource(R.string.add_all_to_tray), Icons.Outlined.Inventory2, children = listOf(
-            MenuEntry.Item(stringResource(R.string.tray_at_end), Icons.Outlined.VerticalAlignBottom) { host.write { host.store.addSwatches(host.store.trayId, slots.map { it.colour }) }; host.say(added) },
-            MenuEntry.Item(stringResource(R.string.tray_at_start), Icons.Outlined.VerticalAlignTop) {
-                val cs = slots.map { it.colour }
-                host.write { cs.forEachIndexed { i, c -> host.store.addSwatch(host.store.trayId, c, at = i) } }; host.say(added)
-            },
-            MenuEntry.Item(stringResource(R.string.tray_replace), Icons.Outlined.FindReplace) {
-                val cs = slots.map { it.colour }
-                host.change(host.context.getString(R.string.tray_replaced)) { host.store.replaceSwatches(host.store.trayId, cs) }
-            },
-        )),
+        com.wasimaster.wmchroma.ui.common.trayMenu({ slots.map { it.colour } }),
         MenuEntry.Item(stringResource(R.string.save_as_palette), Icons.Outlined.LibraryAdd) { saving = true },
     )
 
-    LabScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, guide = GENERATOR_GUIDE, tour = GENERATOR_TOUR, actionCount = 2, menu = menu, actions = {
-        IconButton(onClick = { past.removeLastOrNull()?.let { future.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
-        IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
-    }) {
-        // The bands and the controls under them; with room beside, the controls move to a
-        // column at the side and the bands keep the full height.
-        val stripes: @Composable (Modifier) -> Unit = { m ->
-            PullToRoll(m.coachTarget("gen-stripes"), onRoll = { roll(); haptics.confirm() }) {
-                slots.forEachIndexed { i, s ->
-                    Stripe(s, Modifier.weight(1f).fillMaxWidth(),
-                        onLock = { slots[i] = s.copy(locked = !s.locked); haptics.click() },
-                        onRemove = if (slots.size > 2) ({ set(slots.toList().filterIndexed { j, _ -> j != i }); count = slots.size }) else null,
-                    )
+    // Today's palette flies its title in from its own card, not from the Generator tile's.
+    androidx.compose.runtime.CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalRoute provides if (daily) DAILY_ROUTE else com.wasimaster.wmchroma.ui.common.LocalRoute.current) {
+        LabScaffold(stringResource(if (daily) R.string.daily_title else R.string.tool_generate), onBack, guide = GENERATOR_GUIDE, tour = GENERATOR_TOUR, actionCount = 2, menu = menu, actions = {
+            IconButton(onClick = { past.removeLastOrNull()?.let { future.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
+            IconButton(onClick = { future.removeLastOrNull()?.let { past.addLast(slots.toList()); slots.clear(); slots.addAll(it) }; canUndo = past.isNotEmpty(); canRedo = future.isNotEmpty() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
+        }) {
+            // The bands and the controls under them; with room beside, the controls move to a
+            // column at the side and the bands keep the full height.
+            val stripes: @Composable (Modifier) -> Unit = { m ->
+                PullToRoll(m.coachTarget("gen-stripes"), onRoll = { roll(); haptics.confirm() }) {
+                    slots.forEachIndexed { i, s ->
+                        Stripe(s, Modifier.weight(1f).fillMaxWidth().then(if (daily) Modifier.sharedMorph(dailyKey(i)) else Modifier),
+                            onLock = { slots[i] = s.copy(locked = !s.locked); haptics.click() },
+                            onRemove = if (slots.size > 2) ({ set(slots.toList().filterIndexed { j, _ -> j != i }); count = slots.size }) else null,
+                        )
+                    }
                 }
             }
-        }
-        val controls: @Composable () -> Unit = {
-            Row(
-                Modifier.fillMaxWidth().coachTarget("gen-rule").clickable { choosingRule = true }.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.gen_rule), style = MaterialTheme.typography.labelLarge)
-                    Text(stringResource(rule?.let { id -> RULE_LABELS.first { it.first.id == id }.second } ?: R.string.rule_any), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            val controls: @Composable () -> Unit = {
+                Row(
+                    Modifier.fillMaxWidth().coachTarget("gen-rule").clickable { choosingRule = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.gen_rule), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(rule?.let { id -> RULE_LABELS.first { it.first.id == id }.second } ?: R.string.rule_any), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.gen_colours), style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { if (count > 2) { count--; set(slots.take(count)); haptics.tick() } }, enabled = count > 2) { Icon(Icons.Outlined.Remove, stringResource(R.string.fewer)) }
-                Text("$count", Modifier.width(28.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                IconButton(onClick = { if (count < 8) { count++; set(gen.next(slots.toList() + Slot(Colour.White), rule?.let { Rule.of(it) }, variety.toDouble()).let { n -> slots.toList() + n.last() }); haptics.tick() } }, enabled = count < 8) { Icon(Icons.Outlined.Add, stringResource(R.string.more_colours)) }
-            }
-            Row(Modifier.fillMaxWidth().coachTarget("gen-variety").padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.variety), style = MaterialTheme.typography.labelLarge)
-                Text(stringResource(R.string.gen_calm), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Letting go rolls a new palette at the new variety; Undo brings the last one back.
-                Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 8.dp), onValueChangeFinished = { roll(); haptics.click() })
-                Text(stringResource(R.string.gen_wild), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { roll(); haptics.click() }, Modifier.weight(1f)) {
-                    Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.gen_colours), style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { if (count > 2) { count--; set(slots.take(count)); haptics.tick() } }, enabled = count > 2) { Icon(Icons.Outlined.Remove, stringResource(R.string.fewer)) }
+                    Text("$count", Modifier.width(28.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    IconButton(onClick = { if (count < 8) { count++; set(gen.next(slots.toList() + Slot(Colour.White), rule?.let { Rule.of(it) }, variety.toDouble()).let { n -> slots.toList() + n.last() }); haptics.tick() } }, enabled = count < 8) { Icon(Icons.Outlined.Add, stringResource(R.string.more_colours)) }
                 }
-                FilledTonalButton(onClick = { tryIn("lab/theme") }, Modifier.coachTarget("gen-try")) {
-                    Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp))
-                    Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
+                Row(Modifier.fillMaxWidth().coachTarget("gen-variety").padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.variety), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.gen_calm), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Letting go rolls a new palette at the new variety; Undo brings the last one back.
+                    Slider(variety, { variety = it }, Modifier.weight(1f).padding(horizontal = 8.dp), onValueChangeFinished = { roll(); haptics.click() })
+                    Text(stringResource(R.string.gen_wild), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { roll(); haptics.click() }, Modifier.weight(1f)) {
+                        Text(stringResource(if (shakeOn) R.string.generate_or_shake else R.string.generate))
+                    }
+                    FilledTonalButton(onClick = { tryIn("lab/theme") }, Modifier.coachTarget("gen-try")) {
+                        Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp))
+                        Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
+                    }
                 }
             }
-        }
-        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
-            com.wasimaster.wmchroma.ui.common.SidePanes(sideWidth = 360.dp, main = { stripes(Modifier.fillMaxSize()) }) {
-                Spacer(Modifier.height(8.dp))
+            if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
+                com.wasimaster.wmchroma.ui.common.SidePanes(sideWidth = 360.dp, main = { stripes(Modifier.fillMaxSize()) }) {
+                    Spacer(Modifier.height(8.dp))
+                    controls()
+                }
+            } else Column(Modifier.fillMaxSize()) {
+                stripes(Modifier.weight(1f).fillMaxWidth())
                 controls()
             }
-        } else Column(Modifier.fillMaxSize()) {
-            stripes(Modifier.weight(1f).fillMaxWidth())
-            controls()
         }
     }
     if (saving) SaveToPaletteDialog(slots.map { it.colour }) { saving = false }
@@ -286,7 +284,7 @@ private fun RuleDialog(current: String?, from: Colour, onDismiss: () -> Unit, on
     )
 }
 
-private val RULE_LABELS = listOf(
+internal val RULE_LABELS = listOf(
     Rule.MONOCHROMATIC to R.string.r_monochromatic, Rule.COMPLEMENTARY to R.string.r_complementary, Rule.ANALOGOUS to R.string.r_analogous, Rule.TRIADIC to R.string.r_triadic,
     Rule.SPLIT to R.string.r_split, Rule.TETRADIC to R.string.r_tetradic, Rule.SQUARE to R.string.r_square,
 )

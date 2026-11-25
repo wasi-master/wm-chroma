@@ -62,6 +62,11 @@
     <string name="widget_today_sum">A new palette each day; tap a colour to copy it</string>
     <string name="widget_today_title">Today\'s palette</string>
     <string name="widget_today_copy">Copy %1$s</string>
+    <string name="widget_generate">Palette generator</string>
+    <string name="widget_generate_sum">A new palette at a tap; tap a colour to copy it</string>
+    <string name="widget_shuffle">New palette</string>
+    <string name="widget_odd_sum">Spot the square that is not quite the same, right on your home screen</string>
+    <string name="widget_odd_cell">Square %1$d</string>
 
     <!-- Diagnostics -->
     <string name="diag_ramps">Smooth ramps</string>

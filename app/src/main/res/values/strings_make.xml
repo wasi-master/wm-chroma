@@ -45,4 +45,10 @@
     <string name="widget_palette">Palette</string>
     <string name="widget_palette_sum">Your pinned palette, or your newest</string>
     <string name="widget_no_palette">Save a palette to see it here</string>
+    <!-- Sample content in the widget picker's previews. Royal Blue is the list's name for #4169e1. -->
+    <string name="widget_preview_hex" translatable="false">#4169e1</string>
+    <string name="widget_preview_colour_name">Royal Blue</string>
+    <string name="widget_preview_palette_name">Harbour</string>
+    <string name="widget_preview_level">Level 4</string>
+    <string name="widget_preview_best">Best 9</string>
 </resources>

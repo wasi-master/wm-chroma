@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.AnimatedVisibility
@@ -120,6 +121,8 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Style
 import com.wasimaster.wmsuite.settings.LocalReduceMotion
 import com.wasimaster.wmsuite.settings.LocalSharedTransition
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 
 /** The app: theme from settings and the session, then the tabs and the navigation graph. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -133,15 +136,31 @@ fun AppRoot() {
     val haptics = remember(p[S.haptics], p[S.hapticDetents], p[S.hapticDrag], p[S.hapticConfirm], p[S.hapticStrength]) { Looks.haptics(p) }
     val context = LocalContext.current
     val wallpaper = remember(p[S.look]) { if (p[S.look] == "WALLPAPER") com.wasimaster.wmchroma.ui.common.wallpaperSeed(context) else null }
-    // Prism, the secret behind the version number: the seed walks round the hue wheel, a few degrees at a time.
+    // Prism, the secret behind the version number: the seed walks round the hue wheel. Every step
+    // re-themes the whole app, and the theme glides there, so the steps are few and wide (the glide
+    // fills the gap), and none is taken while a colour is being dragged: a step mid-drag would
+    // rebuild every screen on every frame of it.
     val prism = p[S.prism]
+    // When the screen was last touched: Prism steps only once it has been left alone a while.
+    val lastTouch = remember { longArrayOf(0L) }
     val prismHue by androidx.compose.runtime.produceState(30.0, prism) {
-        while (prism) { kotlinx.coroutines.delay(600); value = (value + 3.0) % 360.0 }
+        while (prism) {
+            kotlinx.coroutines.delay(6000)
+            while (android.os.SystemClock.uptimeMillis() - lastTouch[0] < 2500) kotlinx.coroutines.delay(500)
+            androidx.compose.runtime.snapshotFlow { host.session.colour == host.session.committed }.first { it }
+            value = (value + 24.0) % 360.0
+        }
+    }
+    // The theme follows the colour in Pick once it has settled: re-theming rebuilds every screen
+    // and glides there, so a run of quick taps on the wheel waits and pays for it once.
+    val settled by androidx.compose.runtime.produceState(host.session.committed.toArgb()) {
+        androidx.compose.runtime.snapshotFlow { host.session.committed.toArgb() }
+            .collectLatest { argb -> if (argb != value) { kotlinx.coroutines.delay(450); value = argb } }
     }
     val seed = when {
         prism -> com.wasimaster.wmchroma.engine.Colour(com.wasimaster.wmchroma.engine.Space.OKLCH, 0.64, 0.14, prismHue).mapped().toArgb()
         p[S.look] == "WALLPAPER" -> wallpaper ?: com.wasimaster.wmchroma.ui.kit.Accent.of(p[S.accent]).argb.toInt()
-        else -> host.session.committed.toArgb()
+        else -> settled
     }
     val activity = remember(context) { generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull() }
     val wantWide = p[S.wideGamut] == "auto"
@@ -160,7 +179,16 @@ fun AppRoot() {
                 LocalDrag provides host.drag,
                 com.wasimaster.wmchroma.ui.common.LocalCoach provides androidx.compose.runtime.remember { com.wasimaster.wmchroma.ui.common.CoachTargets() },
             ) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                Surface(
+                    Modifier.fillMaxSize().then(
+                        if (prism) Modifier.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); lastTouch[0] = android.os.SystemClock.uptimeMillis() }
+                            }
+                        } else Modifier,
+                    ),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                       val room = com.wasimaster.wmchroma.ui.common.Room(maxWidth, maxHeight)
                       CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalRoom provides room) {
@@ -482,7 +510,18 @@ private fun Graph(nav: NavHostController, start: String, tabs: List<Tab>, vertic
             dest("capture/photo") { com.wasimaster.wmchroma.ui.capture.PhotoScreen(back) }
             dest("capture/camera") { com.wasimaster.wmchroma.ui.capture.CameraScreen(back, openPick = { nav.goTab(Tab.PICK.route) }) }
             dest("capture/snapshot") { com.wasimaster.wmchroma.ui.capture.SnapshotScreen(back) }
-            dest("lab/generate?daily={daily}", arguments = listOf(androidx.navigation.navArgument("daily") { defaultValue = "false" })) { e -> com.wasimaster.wmchroma.ui.lab.GeneratorScreen(e.arguments?.getString("daily") == "true", back) }
+            dest(
+                "lab/generate?daily={daily}&colours={colours}&rule={rule}",
+                arguments = listOf(
+                    androidx.navigation.navArgument("daily") { defaultValue = "false" },
+                    androidx.navigation.navArgument("colours") { nullable = true; defaultValue = null },
+                    androidx.navigation.navArgument("rule") { nullable = true; defaultValue = null },
+                ),
+            ) { e ->
+                // colours: hex values without '#', comma-separated, as the generator widget sends them.
+                val start = e.arguments?.getString("colours")?.split(',')?.mapNotNull { com.wasimaster.wmchroma.engine.parse.Parse.colour("#$it") }?.takeIf { it.isNotEmpty() }
+                com.wasimaster.wmchroma.ui.lab.GeneratorScreen(e.arguments?.getString("daily") == "true", back, start, e.arguments?.getString("rule"))
+            }
             dest("lab/harmony") { com.wasimaster.wmchroma.ui.lab.HarmonyScreen(back) }
             dest("lab/scale") { com.wasimaster.wmchroma.ui.lab.ScaleScreen(back) }
             dest("lab/contrast") { com.wasimaster.wmchroma.ui.lab.ContrastScreen(back) }

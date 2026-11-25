@@ -30,22 +30,23 @@ import com.wasimaster.wmchroma.ui.common.formatOptions
 import kotlinx.coroutines.launch
 
 /*
- * The two home-screen widgets, as plain RemoteViews. No Glance, so no WorkManager, and so none
- * of the wake-lock, boot and network-state permissions WorkManager brings with it.
+ * The home-screen widgets, as plain RemoteViews; the generator and game widgets are in
+ * PlayWidgets.kt. No Glance, so no WorkManager, and so none of the wake-lock, boot and
+ * network-state permissions WorkManager brings with it.
  */
 
 private const val ACTION_COPY = "com.wasimaster.wmchroma.widget.COPY"
 
-private fun inkOn(c: Colour): Int = if (c.oklch.c1 > 0.66) 0xFF111316.toInt() else 0xFFFAFBFC.toInt()
+internal fun inkOn(c: Colour): Int = if (c.oklch.c1 > 0.66) 0xFF111316.toInt() else 0xFFFAFBFC.toInt()
 
-private fun openApp(context: Context, request: Int, extra: String, value: String): PendingIntent = PendingIntent.getActivity(
+internal fun openApp(context: Context, request: Int, extra: String, value: String): PendingIntent = PendingIntent.getActivity(
     context, request,
     Intent(context, MainActivity::class.java).putExtra(extra, value).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 )
 
 /** The widget's size in pixels, from what the launcher reports, capped to keep the bitmap small. */
-private fun sizeOf(context: Context, options: Bundle?, fallbackW: Int, fallbackH: Int): Pair<Int, Int> {
+internal fun sizeOf(context: Context, options: Bundle?, fallbackW: Int, fallbackH: Int): Pair<Int, Int> {
     val d = context.resources.displayMetrics.density
     val w = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)?.takeIf { it > 0 } ?: fallbackW
     val h = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)?.takeIf { it > 0 } ?: fallbackH
@@ -54,7 +55,7 @@ private fun sizeOf(context: Context, options: Bundle?, fallbackW: Int, fallbackH
 }
 
 /** Colour bands in a rounded rectangle; [bottomRound] false leaves the lower corners square. */
-private fun bands(colours: List<Int>, w: Int, h: Int, radius: Float, bottomRound: Boolean = true): Bitmap {
+internal fun bands(colours: List<Int>, w: Int, h: Int, radius: Float, bottomRound: Boolean = true): Bitmap {
     val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(b)
     val r = floatArrayOf(radius, radius, radius, radius, if (bottomRound) radius else 0f, if (bottomRound) radius else 0f, if (bottomRound) radius else 0f, if (bottomRound) radius else 0f)
