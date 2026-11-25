@@ -62,6 +62,29 @@ import com.wasimaster.wmchroma.ui.common.shareText
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.lab.ToolNote
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Image
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PictureAsPdf
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tag
 
 /** The palette with [id] (the tray when it is the tray's id) as a file's palette. */
 @Composable
@@ -86,17 +109,60 @@ private sealed interface Target {
 
 private val FILE_TARGETS = listOf(FileFormat.ASE, FileFormat.ACO, FileFormat.GPL, FileFormat.PROCREATE)
 
+/** The kinds of export, each a short list: one row of choices at a time instead of eighteen. */
+private enum class Group(val label: Int) { WEB(R.string.export_group_web), APPS(R.string.export_group_apps), DATA(R.string.export_group_data), FILES(R.string.export_group_files), SHEETS(R.string.export_group_sheets) }
+
+private fun groupOf(t: Target): Group = when (t) {
+    is Target.Code -> when (t.f) {
+        CodeFormat.CSS, CodeFormat.CSS_OKLCH, CodeFormat.SCSS, CodeFormat.TAILWIND3, CodeFormat.TAILWIND4 -> Group.WEB
+        CodeFormat.COMPOSE, CodeFormat.ANDROID_XML, CodeFormat.SWIFTUI, CodeFormat.FLUTTER -> Group.APPS
+        else -> Group.DATA
+    }
+    is Target.File -> Group.FILES
+    Target.Png, Target.Pdf -> Group.SHEETS
+}
+
+/** A mark for each target: the tool's own where it has one, so the row reads at a glance. */
+private fun iconOf(t: Target): ImageVector = when (t) {
+    is Target.Code -> when (t.f) {
+        CodeFormat.CSS -> BrandIcons.Css3
+        CodeFormat.CSS_OKLCH -> BrandIcons.Css
+        CodeFormat.SCSS -> BrandIcons.Sass
+        CodeFormat.TAILWIND3, CodeFormat.TAILWIND4 -> BrandIcons.Tailwind
+        CodeFormat.COMPOSE -> BrandIcons.Compose
+        CodeFormat.ANDROID_XML -> BrandIcons.Android
+        CodeFormat.SWIFTUI -> BrandIcons.Swift
+        CodeFormat.FLUTTER -> BrandIcons.Flutter
+        CodeFormat.TOKENS -> BrandIcons.Json
+        CodeFormat.SVG -> BrandIcons.Svg
+        CodeFormat.TEXT -> Icons.Outlined.Tag
+    }
+    is Target.File -> when (t.f) {
+        FileFormat.ASE -> BrandIcons.Illustrator
+        FileFormat.ACO -> BrandIcons.Photoshop
+        FileFormat.GPL -> BrandIcons.Gimp
+        else -> Icons.Outlined.Brush
+    }
+    Target.Png -> Icons.Outlined.Image
+    Target.Pdf -> Icons.Outlined.PictureAsPdf
+}
+
 /** Code to paste and files to hand over, with what they will contain shown before they go. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
     val context = LocalContext.current
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
     val id = paletteId ?: host.store.trayId
     val p = rememberPaletteFile(id)
     var targetId by rememberSaveable { mutableStateOf("css") }
     val targets: List<Pair<String, Target>> = CodeFormat.entries.map { it.id to Target.Code(it) } + FILE_TARGETS.map { "file-" + it.id to Target.File(it) } + listOf("png" to Target.Png, "pdf" to Target.Pdf)
     val target = targets.firstOrNull { it.first == targetId }?.second ?: Target.Code(CodeFormat.CSS)
+    val group = groupOf(target)
+    // The last choice in each group, so going back to a group finds what was chosen there.
+    val lastIn = remember { mutableStateMapOf<String, String>() }
     val saved = stringResource(R.string.file_saved)
     val failed = stringResource(R.string.save_failed)
     val copied = stringResource(R.string.copied)
@@ -123,15 +189,37 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
         }
         Column(Modifier.fillMaxSize()) {
             ColourStrip(p.colours, Modifier.padding(16.dp).fillMaxWidth().height(40.dp).clip(SquircleShape(12.dp)))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((tid, t) in targets) {
-                    val label = when (t) { is Target.Code -> t.f.label; is Target.File -> t.f.label; Target.Png -> stringResource(R.string.export_png); Target.Pdf -> stringResource(R.string.export_pdf) }
-                    FilterChip(targetId == tid, { haptics.tick(); targetId = tid }, label = { Text(label) })
+            val groups = Group.entries
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                groups.forEachIndexed { i, g ->
+                    SegmentedButton(
+                        g == group,
+                        {
+                            haptics.tick()
+                            lastIn[group.name] = targetId
+                            targetId = lastIn[g.name] ?: targets.first { groupOf(it.second) == g }.first
+                        },
+                        SegmentedButtonDefaults.itemShape(i, groups.size),
+                        icon = {},
+                        // Five across a phone: the smaller label keeps "Sheets" whole.
+                        label = { Text(stringResource(g.label), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) },
+                    )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp).clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                if (code != null) {
-                    SelectionContainer {
+            AnimatedContent(group, transitionSpec = { fadeIn(motion.fadeIn()) togetherWith fadeOut(motion.fadeOut()) using SizeTransform(clip = false) }, label = "formats") { g ->
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((tid, t) in targets.filter { groupOf(it.second) == g }) {
+                        val label = when (t) { is Target.Code -> t.f.label; is Target.File -> t.f.label; Target.Png -> stringResource(R.string.export_png); Target.Pdf -> stringResource(R.string.export_pdf) }
+                        FilterChip(
+                            targetId == tid, { haptics.tick(); targetId = tid }, label = { Text(label) },
+                            leadingIcon = { Icon(iconOf(t), null, Modifier.size(FilterChipDefaults.IconSize)) },
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                when {
+                    code != null -> SelectionContainer {
                         val colours = com.wasimaster.wmchroma.ui.common.codeColours()
                         Text(
                             remember(code, colours) { com.wasimaster.wmchroma.ui.common.highlight(code, colours) },
@@ -139,15 +227,9 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
                     }
-                } else {
-                    Text(
-                        stringResource(
-                            when (target) {
-                                is Target.Png -> R.string.export_png_sum
-                                is Target.Pdf -> R.string.export_pdf_sum
-                                else -> R.string.export_file_sum
-                            },
-                        ),
+                    target == Target.Png || target == Target.Pdf -> SheetPreview(p, pdf = target == Target.Pdf)
+                    else -> Text(
+                        stringResource(R.string.export_file_sum),
                         Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -158,6 +240,66 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                 OutlinedButton(onClick = { saver(file()) }) { Text(stringResource(R.string.save_file)) }
             }
         }
+    }
+}
+
+/**
+ * The swatch sheet as it will be sent: the PNG itself, or every page of the PDF drawn by the
+ * phone's own PDF renderer, one under the other on a grey desk.
+ */
+@Composable
+private fun SheetPreview(p: PaletteFile, pdf: Boolean) {
+    val context = LocalContext.current
+    val pages by androidx.compose.runtime.produceState<List<androidx.compose.ui.graphics.ImageBitmap>?>(null, p, pdf) {
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                if (!pdf) pngSheet(p).let { b -> listOf(android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size).asImageBitmap()) }
+                else renderPdf(context, pdfSheet(p))
+            }.getOrNull()
+        }
+    }
+    val list = pages
+    if (list == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        return
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (pdf) Text(
+            LocalContext.current.resources.getQuantityString(R.plurals.pages_n, list.size, list.size),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        for (img in list) Image(
+            img, null,
+            Modifier.widthIn(max = 520.dp).fillMaxWidth().aspectRatio(img.width.toFloat() / img.height)
+                .shadow(2.dp, SquircleShape(if (pdf) 4.dp else 12.dp)).background(Color.White),
+            contentScale = ContentScale.Fit,
+        )
+    }
+}
+
+/** Every page of a PDF as a picture about a phone's width across. */
+private fun renderPdf(context: android.content.Context, bytes: ByteArray): List<androidx.compose.ui.graphics.ImageBitmap> {
+    val f = java.io.File(context.cacheDir, "sheet-preview.pdf").apply { writeBytes(bytes) }
+    try {
+        android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            android.graphics.pdf.PdfRenderer(fd).use { r ->
+                return (0 until minOf(r.pageCount, 12)).map { i ->
+                    r.openPage(i).use { pg ->
+                        val scale = 1080f / pg.width
+                        val bmp = Bitmap.createBitmap(1080, (pg.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(android.graphics.Color.WHITE)
+                        pg.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bmp.asImageBitmap()
+                    }
+                }
+            }
+        }
+    } finally {
+        f.delete()
     }
 }
 
@@ -194,7 +336,10 @@ fun ShareScreen(paletteId: Long?, onBack: () -> Unit) {
             SelectionContainer {
                 Text(code, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
             }
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            androidx.compose.material3.TextButton(onClick = { haptics.confirm(); host.copy(ShareCode.encodeCode(p.name, p.colours), p.name); host.say(copied) }) {
+                Text(stringResource(R.string.share_copy_code))
+            }
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 Button(onClick = { haptics.confirm(); host.copy(code, p.name); host.say(copied) }) { Text(stringResource(R.string.copy)) }
                 FilledTonalButton(onClick = { shareText(context, code, p.name) }) { Text(stringResource(R.string.share)) }
                 if (qr != null) OutlinedButton(onClick = {

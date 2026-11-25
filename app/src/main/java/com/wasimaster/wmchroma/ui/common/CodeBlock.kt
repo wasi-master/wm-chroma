@@ -111,14 +111,14 @@ fun CodeBlock(code: String, modifier: Modifier = Modifier, maxHeight: Dp = 280.d
     val colours = codeColours()
     val text = remember(code, colours) { highlight(code, colours) }
     Box(modifier.fillMaxWidth().heightIn(max = maxHeight).clip(SquircleShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        SelectionContainer {
-            Text(
-                text,
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (onCopy != null) 52.dp else 12.dp),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                softWrap = false,
-            )
-        }
+        // No selection container: it re-measured the whole block on every frame the page
+        // scrolled. The copy button takes it all.
+        Text(
+            text,
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (onCopy != null) 52.dp else 12.dp),
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            softWrap = false,
+        )
         if (onCopy != null) FilledTonalIconButton(onClick = onCopy, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(36.dp)) {
             Icon(Icons.Outlined.ContentCopy, stringResource(R.string.copy), Modifier.size(18.dp))
         }

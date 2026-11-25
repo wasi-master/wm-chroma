@@ -31,6 +31,11 @@
     <string name="export_title">Export</string>
     <string name="export_png">PNG swatch sheet</string>
     <string name="export_png_sum">A picture of the palette with each colour\'s name and hex value, to share anywhere.</string>
+    <string name="export_group_web">Web</string>
+    <string name="export_group_apps">Apps</string>
+    <string name="export_group_data">Data</string>
+    <string name="export_group_files">Files</string>
+    <string name="export_group_sheets">Sheets</string>
     <string name="export_file_sum">A palette file for design apps. Share it to the app, or save it where that app can open it.</string>
     <string name="save_file">Save file</string>
     <string name="file_saved">File saved</string>
@@ -38,8 +43,9 @@
 
     <string name="share_title">Share</string>
     <string name="share_qr">QR code of the palette</string>
-    <string name="share_note">Scan this with WM Chroma on another phone, or send the code. It holds the colours and the palette\'s name, and works offline.</string>
-    <string name="share_first_64">Only the first 64 colours fit in a code.</string>
+    <string name="share_note">Any camera can scan this. The link opens the palette in WM Chroma, or shows it on a web page where the app is not installed. The colours ride in the link itself, so no server keeps them.</string>
+    <string name="share_first_64">Only the first 64 colours fit in a link.</string>
+    <string name="share_copy_code">Copy wmchroma: code</string>
     <string name="share_qr_image">Share QR</string>
 
     <string name="scan_title">Scan code</string>
