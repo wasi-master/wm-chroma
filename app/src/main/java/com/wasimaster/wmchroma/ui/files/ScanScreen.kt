@@ -40,12 +40,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.parse.Parse
@@ -57,7 +56,10 @@ import java.util.concurrent.Executors
 
 /** Reads QR codes from camera frames, from the luminance plane, with zxing. */
 private class QrAnalyzer(private val onText: (String) -> Unit) : ImageAnalysis.Analyzer {
-    private val reader = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)) }
+    // QRCodeReader, not MultiFormatReader: the latter names every format's reader, so R8 keeps
+    // the 1D, PDF417, Aztec, Data Matrix and MaxiCode decoders a palette code never needs.
+    private val reader = QRCodeReader()
+    private val hints = mapOf(DecodeHintType.TRY_HARDER to true)
 
     override fun analyze(image: ImageProxy) {
         image.use { img ->
@@ -66,7 +68,7 @@ private class QrAnalyzer(private val onText: (String) -> Unit) : ImageAnalysis.A
             val data = ByteArray(buf.remaining()).also { buf.get(it) }
             val rows = data.size / y.rowStride
             val src = runCatching { PlanarYUVLuminanceSource(data, y.rowStride, rows.coerceAtMost(img.height), 0, 0, img.width, img.height.coerceAtMost(rows), false) }.getOrNull() ?: return
-            val text = runCatching { reader.decodeWithState(BinaryBitmap(HybridBinarizer(src))).text }.getOrNull()
+            val text = runCatching { reader.decode(BinaryBitmap(HybridBinarizer(src)), hints).text }.getOrNull()
             reader.reset()
             if (text != null) onText(text)
         }

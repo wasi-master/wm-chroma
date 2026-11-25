@@ -31,6 +31,8 @@ android {
         versionCode = providers.gradleProperty("wmchroma.versionCode").get().toInt()
         versionName = providers.gradleProperty("wmchroma.versionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // No 32-bit x86 phones run Android 8 in any number; the 64-bit emulator still works.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -41,8 +43,14 @@ android {
         buildConfig = true
     }
     androidResources {
-        // The packed colour-name table is read straight out of the APK.
-        noCompress += "bin"
+        // The app is English only, so the libraries' translations (AppCompat, Material3 and the
+        // rest bring ~80 locales each) are dead weight in resources.arsc.
+        localeFilters += listOf("en")
+    }
+    // The dependency list Play reads is encrypted for Google alone; F-Droid asks for it gone.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     signingConfigs {
         create("release") {
@@ -73,7 +81,15 @@ android {
         }
     }
     packaging {
-        resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+        resources.excludes += setOf(
+            "META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*", "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+            // Read only by kotlin-reflect and by tools: the app uses neither at run time.
+            "kotlin/**.kotlin_builtins", "META-INF/*.version", "META-INF/*.kotlin_module", "DebugProbesKt.bin",
+            "META-INF/version-control-info.textproto", "META-INF/com/android/build/gradle/*",
+            // One copy of the Apache 2.0 text per AndroidX artifact, which META-INF/LICENSE* above
+            // already drops for every other library.
+            "META-INF/androidx/**", "META-INF/NOTICE*",
+        )
     }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
