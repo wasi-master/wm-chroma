@@ -1,5 +1,7 @@
 package com.wasimaster.wmchroma.ui.kit
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.app.Activity
 import android.content.ContextWrapper
 import android.os.Build
@@ -199,7 +201,18 @@ fun ChromaTheme(look: LookSpec, applyToWindow: Boolean = true, content: @Composa
         ThemeMode.LIGHT -> false
         ThemeMode.DARK, ThemeMode.AMOLED -> true
     }
-    val schemes = remember(look.look, look.seed, look.accent, look.strength, look.variant) { schemesFor(look) }
+    // Built once on the spot, then off the main thread: a new seed's two schemes take a few
+    // milliseconds of colour solving, which a frame cannot spare.
+    val key = listOf(look.look, look.seed, look.accent, look.strength, look.variant)
+    var schemes by remember { androidx.compose.runtime.mutableStateOf(schemesFor(look)) }
+    val builtFor = remember { arrayOf<Any>(key) }
+    val latestLook by androidx.compose.runtime.rememberUpdatedState(look)
+    LaunchedEffect(key) {
+        if (builtFor[0] == key) return@LaunchedEffect
+        val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { schemesFor(latestLook) }
+        builtFor[0] = key
+        schemes = next
+    }
     if (applyToWindow && !view.isInEditMode) {
         SideEffect {
             val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
@@ -249,9 +262,15 @@ private fun glidingScheme(target: ColorScheme, animate: Boolean): ColorScheme {
             progress.animateTo(1f, motion.slow())
         }
     }
-    val t = progress.value
-    return if (t >= 1f || !animate) target else lerpScheme(ends[0], ends[1], t)
+    // In steps, not every frame: each new scheme recomposes every screen that reads a colour, so
+    // a dozen steps over the glide look the same as sixty and cost a fifth.
+    val step by remember { androidx.compose.runtime.derivedStateOf { (progress.value * GLIDE_STEPS).toInt() } }
+    val s = step
+    val from = ends[0]; val to = ends[1]
+    return remember(s, from, to, animate) { if (s >= GLIDE_STEPS || !animate) target else lerpScheme(from, to, s / GLIDE_STEPS.toFloat()) }
 }
+
+private const val GLIDE_STEPS = 12
 
 private fun shapesFor(corner: Int) = Shapes(
     extraSmall = RoundedCornerShape((corner / 4).dp),
