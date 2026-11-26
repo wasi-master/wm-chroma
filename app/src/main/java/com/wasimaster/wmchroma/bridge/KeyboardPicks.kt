@@ -59,6 +59,10 @@ object KeyboardPicks {
         if (_waiting.value == null && active(context)) _waiting.value = token(context)
     }
 
+    /** A test's stand-in for the process dying: the file stays, the memory goes. */
+    @androidx.annotation.VisibleForTesting
+    internal fun cancelInMemoryForTest() { _waiting.value = null }
+
     private fun token(context: Context): String? {
         val p = prefs(context)
         val t = p.getString(TOKEN, null) ?: return null

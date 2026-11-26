@@ -11,6 +11,9 @@
     <!-- The live loupe floats over other apps. Granted by the person in system settings, and
          asked for only when they start the loupe. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The wallpaper maker and the mesh tool set the home or lock screen's wallpaper, only when
+         the person taps Set as wallpaper. Granted at install; it asks nothing. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <!-- Never granted at install. The System settings page can grant it through Shizuku or root
          when the person asks, so the phone's colours and colour-vision filter can be changed
@@ -26,11 +29,37 @@
     <!-- WM Keyboard, checked by its signing certificate before it is answered. -->
     <queries>
         <package android:name="com.wasimaster.wmkeyboard" />
+        <!-- The wallpaper preview draws the phone's own home screen: its launchable apps, and
+             which of them call, text, browse and take photos for the dock. Read on the phone only. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
+    <!-- Android's backup is the person's choice, off at first: ChromaBackupAgent hands it nothing
+         until "Include in Android's backup" is on under Settings, Library. -->
     <application
         android:name=".ChromaApp"
         android:allowBackup="true"
+        android:backupAgent=".system.ChromaBackupAgent"
+        android:fullBackupOnly="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -120,6 +149,20 @@
                 <data android:scheme="content" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="text/x-gimp-gpl" />
+            </intent-filter>
+        </activity>
+
+        <!-- A colour picker for other apps: started for a result, it hands back the colour chosen.
+             The OpenIntents colour picker's action is answered too. See bridge/PickContract.kt. -->
+        <activity
+            android:name=".PickColourActivity"
+            android:exported="true"
+            android:label="@string/pfr_label"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.wasimaster.wmchroma.action.PICK_COLOR" />
+                <action android:name="org.openintents.action.PICK_COLOR" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
