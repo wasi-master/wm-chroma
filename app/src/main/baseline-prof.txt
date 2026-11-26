@@ -1,0 +1,11 @@
+# The app's own code, compiled when the app is installed instead of on its first runs: the
+# screens a launch draws, and the colour maths a drag on the picker runs every frame, which is
+# slowest exactly when the app is new. Compose and the other libraries bring profiles of their own.
+#
+# Written by hand, with wildcards, because nothing here was measured: a profile recorded on a
+# phone (androidx.baselineprofile, Android 13 or later) would name only what a launch really
+# touches, and should replace this when one is made.
+HSPLcom/wasimaster/wmchroma/**->**(**)**
+HSPLcom/wasimaster/wmsuite/theme/**->**(**)**
+Lcom/wasimaster/wmchroma/**;
+Lcom/wasimaster/wmsuite/theme/**;

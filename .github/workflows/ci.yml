@@ -15,8 +15,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      # Every test, the screenshot stills included.
+      # The American spellings in values-en-rUS are made from the strings; a changed string needs them made again.
+      - run: python3 tools/gen_en_us.py --check
+      # Every test: the stills, the few compared with app/src/test/goldens, and the accessibility checks.
       - run: ./gradlew unitTests
+      # Lint over the app and its modules; anything not in app/lint-baseline.xml fails.
+      - run: ./gradlew :app:lintRelease
       # Release with R8, as the stores get it, unsigned without the key.
       - run: ./gradlew :app:assembleRelease
       - name: Store listings within Play's limits

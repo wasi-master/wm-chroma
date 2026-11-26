@@ -91,10 +91,23 @@ android {
             "META-INF/androidx/**", "META-INF/NOTICE*",
         )
     }
+    lint {
+        // An error fails the build. What lint already found when it was turned on is listed in
+        // lint-baseline.xml: fix one and delete its entry. The library modules are checked too.
+        abortOnError = true
+        checkDependencies = true
+        baseline = file("lint-baseline.xml")
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
+        // Shots and LayoutShots only write their stills. GoldenShots compares with the pictures in
+        // src/test/goldens, and records them instead with -Pgoldens=record.
         it.systemProperty("roborazzi.test.record", "true")
+        it.systemProperty("chroma.goldens", providers.gradleProperty("goldens").orNull ?: "verify")
         it.maxHeapSize = "3g"
+        // Wiring's store, settings and session are one each for a process, so a class would start
+        // with whatever the class before it left: each gets a process of its own.
+        it.forkEvery = 1
     }
 }
 
@@ -135,6 +148,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.zxing.core)
+    // Installs the baseline profile (src/main/baseline-prof.txt and the libraries' own) where no
+    // store does it: an APK from F-Droid or GitHub. Compose already brings it; named so it stays.
+    implementation(libs.androidx.profileinstaller)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
