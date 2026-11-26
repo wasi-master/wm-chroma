@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_hold.xml. Do not edit. -->
+<resources>
+    <string name="hold_use">Use this color</string>
+    <string name="hold_g_vivid_share">%1$d%% of the most vivid sRGB color at this lightness and hue</string>
+    <string name="hold_g_screen_srgb_fits">The color fits sRGB, so every screen shows it as it is.</string>
+    <string name="hold_g_screen_p3_fits">This screen shows Display P3, so you see the color as it is.</string>
+    <string name="hold_g_screen_p3_past">This screen shows Display P3. The color goes past it, so you see the nearest P3 color.</string>
+    <string name="hold_g_screen_off">This screen can show Display P3, but wide color is off for the app, so you see the nearest sRGB color. Settings can turn it on.</string>
+    <string name="hold_g_screen_srgb_past">This screen shows sRGB only, so you see the nearest sRGB color, as in the right half above.</string>
+    <string name="hold_n_off">Color names are off in Settings.</string>
+</resources>

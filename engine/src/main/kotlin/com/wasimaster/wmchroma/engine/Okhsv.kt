@@ -93,6 +93,46 @@ object Okhsv {
         return Colour(Space.OKLCH, l, c, if (c < Convert.OK_ACHROMATIC) Double.NaN else normHue(hue), alpha)
     }
 
+    /** The most vivid sRGB colour at [hue], as Okhsv's S and T: what a shader drawing the square needs from the CPU. */
+    fun cusp(hue: Double): Pair<Double, Double> {
+        val h = if (hue.isNaN()) 0.0 else Math.toRadians(hue)
+        return cusp(cos(h), sin(h), DoubleArray(3))
+    }
+
+    /**
+     * The part of [toOklch] that depends on the saturation alone, for a renderer that walks a
+     * square at one [hue]: for each saturation in [s], the lightness and chroma at full value
+     * ([lv], [cv]) and the scale that lifts them to sRGB's top ([scale]). [value] finishes one.
+     */
+    internal fun columns(hue: Double, s: DoubleArray, lv: DoubleArray, cv: DoubleArray, scale: DoubleArray) {
+        val h = if (hue.isNaN()) 0.0 else Math.toRadians(hue)
+        val a = cos(h); val b = sin(h)
+        val lin = DoubleArray(3)
+        val (sMax, tMax) = cusp(a, b, lin)
+        val k = 1 - S0 / sMax
+        for (i in s.indices) {
+            val si = s[i]
+            val l = 1 - si * S0 / (S0 + tMax - tMax * k * si)
+            val c = si * tMax * S0 / (S0 + tMax - tMax * k * si)
+            val lvt = toeInv(l)
+            val cvt = c * lvt / l
+            linear(lvt, a * cvt, b * cvt, lin)
+            lv[i] = l; cv[i] = c
+            scale[i] = cbrt(1 / max(max(lin[0], lin[1]), max(lin[2], 0.0)))
+        }
+    }
+
+    /**
+     * The OKLCH lightness and chroma at [value] for a column made by [columns], into [out] (0 and
+     * 1); the hue is the column's. The same sums as [toOklch], in the same order.
+     */
+    internal fun value(value: Double, lv: Double, cv: Double, scale: Double, out: DoubleArray) {
+        val l = value * lv
+        val lNew = toeInv(l)
+        val c = if (l > 0) value * cv * lNew / l else 0.0
+        out[0] = lNew * scale; out[1] = c * scale
+    }
+
     /** [c]'s saturation and value. Its hue is its OKLCH hue. */
     fun of(c: Colour): Pair<Double, Double> {
         val lab = c.oklab

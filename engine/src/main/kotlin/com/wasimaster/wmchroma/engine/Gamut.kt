@@ -62,16 +62,9 @@ object GamutMap {
 object GamutEdge {
     /** The largest OKLCH chroma at lightness [l] and hue [h] that [g] can show. */
     fun maxChroma(l: Double, h: Double, g: Gamut, limit: Double = 0.5): Double {
-        if (l <= 0.0 || l >= 1.0) return 0.0
-        val out = DoubleArray(3)
-        var lo = 0.0
-        var hi = limit
-        repeat(24) {
-            val mid = (lo + hi) / 2
-            Convert.oklchToLinear(l, mid, h, g, out)
-            if (inUnit(out)) lo = mid else hi = mid
-        }
-        return lo
+        // The hue's sine and cosine once, not at every step: the renderer asks this for every row.
+        val r = Math.toRadians(h)
+        return com.wasimaster.wmchroma.engine.image.Fast.okMaxChroma(l, kotlin.math.cos(r), kotlin.math.sin(r), g, limit)
     }
 
     /**

@@ -109,7 +109,6 @@
     <!-- Pick, capture, library, files, settings -->
     <string name="previous_colour_said">Previous colour, %1$s</string>
     <string name="previous_colour_back">Go back to it</string>
-    <string name="gamut_explain">What this means</string>
     <string name="aa_on_surface">The colour as text on the background</string>
     <string name="use_colour">Use this colour</string>
     <string name="camera_sample_said">%1$s, %2$s</string>

@@ -21,7 +21,8 @@ import java.nio.ByteBuffer
 /**
  * RGBA bytes from the engine's renderers into a bitmap that carries the gamut's colour space.
  * `setPixels` would treat the values as sRGB and convert them; copying the buffer keeps Display
- * P3 values as they are.
+ * P3 values as they are, and for sRGB too it is one copy with no repacking. The renderers' pixels
+ * are opaque or fully transparent (all zero), so they are already premultiplied.
  */
 fun rgbaToBitmap(bytes: ByteArray, w: Int, h: Int, gamut: Gamut): ImageBitmap {
     val space = when (gamut) {
@@ -29,16 +30,18 @@ fun rgbaToBitmap(bytes: ByteArray, w: Int, h: Int, gamut: Gamut): ImageBitmap {
         Gamut.REC2020 -> ColorSpace.get(ColorSpace.Named.BT2020)
         Gamut.SRGB -> ColorSpace.get(ColorSpace.Named.SRGB)
     }
-    if (gamut == Gamut.SRGB) {
-        // sRGB values are what setPixels expects, so no conversion happens and no buffer is needed.
-        val px = IntArray(w * h) { i ->
-            val j = i * 4
-            ((bytes[j + 3].toInt() and 0xFF) shl 24) or ((bytes[j].toInt() and 0xFF) shl 16) or ((bytes[j + 1].toInt() and 0xFF) shl 8) or (bytes[j + 2].toInt() and 0xFF)
-        }
-        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
-    }
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, true, space)
     bmp.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, 0, w * h * 4))
+    // Starts the upload to the GPU now, on the render thread, instead of at the first frame that draws it.
+    bmp.prepareToDraw()
+    return bmp.asImageBitmap()
+}
+
+/** Half-float bits (RGBA, from [com.wasimaster.wmchroma.engine.image.PlaneRenderer.renderHalf]) into a linear extended sRGB bitmap. */
+fun halvesToBitmap(halves: ShortArray, w: Int, h: Int): ImageBitmap {
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGBA_F16, true, ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB))
+    bmp.copyPixelsFromBuffer(java.nio.ShortBuffer.wrap(halves, 0, w * h * 4))
+    bmp.prepareToDraw()
     return bmp.asImageBitmap()
 }
 

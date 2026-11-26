@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
@@ -77,7 +79,12 @@ import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -126,14 +133,65 @@ private const val EDGE_ROWS = 161
  * plane without an edge. They are made together, so the edge never runs ahead of the colours.
  */
 private class PlaneImage(
-    val bitmap: androidx.compose.ui.graphics.ImageBitmap,
-    val window: Window,
-    val plane: Plane,
-    val hue: Double,
+    made: androidx.compose.ui.graphics.ImageBitmap?,
+    val key: PlaneKey,
     val span: Double,
     val edge: DoubleArray?,
     val srgb: DoubleArray?,
-)
+) {
+    val window: Window get() = key.window
+    val plane: Plane get() = key.plane
+
+    /** True when the GPU draws this plane from [key] as it goes ([PlaneShader]), with no picture made. */
+    val onGpu = made == null
+
+    /**
+     * The picture as a bitmap. A GPU plane makes one only when something must stretch it (a
+     * morph between planes), once, in the frame the morph starts: at half size each way, a
+     * quarter of the work, so starting a morph never costs a frame. A moving picture hides the softness.
+     */
+    val bitmap: androidx.compose.ui.graphics.ImageBitmap by lazy {
+        made ?: renderPlane(key, coarse = 2)?.bitmap ?: rgbaToBitmap(ByteArray(4), 1, 1, key.gamut)
+    }
+
+    // Paths drawn over the picture, kept for as long as the view of it holds still: the renderer
+    // rasterises a new path's soft rim afresh each time, but keeps the mask of one it has seen.
+    private val paths = HashMap<Int, Pair<Any, Path>>()
+
+    fun cached(slot: Int, at: Any, make: () -> Path): Path {
+        paths[slot]?.let { (was, p) -> if (was == at) return p }
+        return make().also { paths[slot] = at to it }
+    }
+}
+
+/** A plane the GPU draws: no picture to render, only its span and edges (a morph between planes reads them). */
+private fun gpuPlane(k: PlaneKey): PlaneImage {
+    val span = PlaneRenderer.span(k.plane, k.hue, k.gamut)
+    val (edge, srgb) = edgesOf(k, span)
+    return PlaneImage(null, k, span, edge, srgb)
+}
+
+/** [k]'s edges at [span]: where the picture ends, and sRGB's. */
+private fun edgesOf(k: PlaneKey, span: Double): Pair<DoubleArray?, DoubleArray?> {
+    val v0 = k.window.v0.toDouble(); val part = 1.0 / k.window.zoom
+    val srgb = if (k.plane.hasEdge) PlaneRenderer.fence(k.hue, Gamut.SRGB, EDGE_ROWS, k.plane, span, v0, part) else null
+    val edge = when {
+        srgb == null -> null
+        k.gamut == Gamut.SRGB || k.plane == Plane.HCT -> srgb
+        else -> PlaneRenderer.fence(k.hue, k.gamut, EDGE_ROWS, k.plane, span, v0, part)
+    }
+    return edge to srgb
+}
+
+/**
+ * How coarse the picture made in the frame is: a quarter of the pixels, or for HCT, whose
+ * solver costs many times the others' sums, a twenty-fifth. Either way well under a
+ * millisecond's work on a phone's cores.
+ */
+private fun quickCoarse(plane: Plane) = if (plane == Plane.HCT) 5 else 2
+
+/** How long the key must hold before the sharp picture is made. */
+private const val SHARP_AFTER_MS = 70L
 
 /** Renders [k], at 1/[coarse] of its size for a first quick look; null when there is nothing to draw. */
 private fun renderPlane(k: PlaneKey, coarse: Int = 1): PlaneImage? {
@@ -142,23 +200,19 @@ private fun renderPlane(k: PlaneKey, coarse: Int = 1): PlaneImage? {
     val span = PlaneRenderer.span(k.plane, k.hue, k.gamut)
     val u0 = k.window.u0.toDouble(); val v0 = k.window.v0.toDouble(); val part = 1.0 / k.window.zoom
     val bitmap = if (k.deep) {
-        FloatArray(w * h * 4).also { PlaneRenderer.renderLinear(k.plane, k.hue, w, h, k.gamut, it, span, u0, v0, part, bleed = true) }.let { linearToBitmap(it, w, h) }
+        ShortArray(w * h * 4).also { PlaneRenderer.renderHalf(k.plane, k.hue, w, h, k.gamut, it, span, u0, v0, part, bleed = true) }.let { halvesToBitmap(it, w, h) }
     } else {
         ByteArray(w * h * 4).also { PlaneRenderer.render(k.plane, k.hue, w, h, k.gamut, it, span, u0, v0, part, bleed = true) }.let { rgbaToBitmap(it, w, h, k.gamut) }
     }
-    val srgb = if (k.plane.hasEdge) PlaneRenderer.fence(k.hue, Gamut.SRGB, EDGE_ROWS, k.plane, span, v0, part) else null
-    val edge = when {
-        srgb == null -> null
-        k.gamut == Gamut.SRGB || k.plane == Plane.HCT -> srgb
-        else -> PlaneRenderer.fence(k.hue, k.gamut, EDGE_ROWS, k.plane, span, v0, part)
-    }
-    return PlaneImage(bitmap, k.window, k.plane, k.hue, span, edge, srgb)
+    val (edge, srgb) = edgesOf(k, span)
+    return PlaneImage(bitmap, k, span, edge, srgb)
 }
 
 /**
- * The 2-D picker. The picture is rendered on a background thread at a fraction of the view's
- * pixels and scaled with bilinear filtering (a plane is smooth, so nothing is lost); the gamut
- * edges are vector paths drawn over it, so they stay sharp.
+ * The 2-D picker. The picture is rendered at a fraction of the view's pixels and scaled with
+ * bilinear filtering (a plane is smooth, so nothing is lost): coarser in the frame a slider
+ * moves it, sharper a moment after. The gamut edges are vector paths drawn over it, so they stay
+ * sharp at any size.
  *
  * On the chroma planes the thumb cannot leave what the screen can show: it slides along the
  * edge, with a low tick as it meets it. Where the screen is Display P3, the sRGB edge is a
@@ -180,6 +234,7 @@ fun PlaneView(
     modifier: Modifier = Modifier,
     showFence: Boolean = true,
     useP3: Boolean = true,
+    handoff: AreaHandoff? = null,
     onChange: (Colour) -> Unit,
     onCommit: (Colour) -> Unit,
 ) {
@@ -197,38 +252,46 @@ fun PlaneView(
     var window by remember(plane) { mutableStateOf(Window()) }
     val currentWindow by rememberUpdatedState(window)
 
-    // The picture, its edges and its span come from one render, off the main thread, so they
-    // change together. Until a new plane's picture is ready the old one stays, whole; then the
-    // two cross-fade, the edge morphs and the thumb travels to where the colour sits on the new one.
+    // The picture, its edges and its span come from one render, so they always change together.
+    // A coarse one is made right here, in the frame the slider moved, so nothing lags behind; the
+    // edges are paths, so only the inside of it is ever soft. The sharp one is made off the main
+    // thread once the key has held still a moment, and shown while it still matches.
     val key = PlaneKey(plane, hue, renderGamut, rw, rh, deep, window)
+    // Android 13 and on draw every plane but HCT on the GPU, from the key alone, sharp at once.
+    val gpu = remember { if (android.os.Build.VERSION.SDK_INT >= 33) PlaneShader.make() else null }
+    val onGpu = gpu != null && PlaneShader.draws(plane)
+    val quick = remember(key, onGpu) {
+        runCatching { if (onGpu) gpuPlane(key) else renderPlane(key, coarse = quickCoarse(plane)) }.getOrNull()
+    }
     val keyState = remember { mutableStateOf(key) }
     keyState.value = key
-    var shown by remember { mutableStateOf<PlaneImage?>(null) }
-    var previous by remember { mutableStateOf<PlaneImage?>(null) }
-    val swap = remember { Animatable(1f) }
+    var sharp by remember { mutableStateOf<PlaneImage?>(null) }
     LaunchedEffect(Unit) {
-        snapshotFlow { keyState.value }.conflate().collect { k ->
-            val before = shown
-            fun arrive(im: PlaneImage) {
-                val was = shown
-                if (was != null && was.plane != im.plane) {
-                    previous = was
-                    launch { swap.snapTo(0f); swap.animateTo(1f, motion.glide()) }
-                }
-                shown = im
-            }
-            // A new plane or hue shows first from a coarse picture, a ninth of the work, so the
-            // picture keeps up with a slider; the sharp one follows once the key holds still. The
-            // edges are paths either way, so only the inside of the picture is ever soft.
-            if (before == null || before.plane != k.plane || before.hue != k.hue) {
-                withContext(Dispatchers.Default) { runCatching { renderPlane(k, coarse = 3) }.getOrNull() }?.let(::arrive)
-                if (keyState.value != k) return@collect
-            }
-            withContext(Dispatchers.Default) { runCatching { renderPlane(k) }.getOrNull() }?.let(::arrive)
+        // Nothing is made before the view has its size: a first picture at a guessed size would
+        // be thrown away at once, and a switch would wait on it for nothing.
+        snapshotFlow { keyState.value.takeIf { viewPx != IntSize.Zero } }.filterNotNull().conflate().collect { k ->
+            // The GPU's picture is already sharp.
+            if (gpu != null && PlaneShader.draws(k.plane)) return@collect
+            // Under a moving slider every key is soon old: wait for one that stays.
+            delay(SHARP_AFTER_MS)
+            if (keyState.value != k) return@collect
+            val im = withContext(Dispatchers.Default) { runCatching { renderPlane(k) }.getOrNull() }
+            if (keyState.value == k) sharp = im
         }
     }
-    // What a touch lands on is the plane in view, which for a moment after a switch is the old one.
-    val viewPlane = shown?.plane ?: plane
+    val shown = sharp?.takeIf { it.key == key } ?: quick
+    // A switch from another kind of area waits for a picture made at the view's own size, so it
+    // never fades in a blank or a picture rendered at a guess.
+    val ready = shown != null && viewPx != IntSize.Zero
+    LaunchedEffect(ready, handoff) { if (ready) handoff?.ready = true }
+    // On a switch of plane, the last picture of the old one cross-fades into the new, the edge
+    // morphs and the thumb travels to where the colour sits on the new plane.
+    val last = remember { arrayOfNulls<PlaneImage>(1) }
+    val previous = remember(plane) { last[0]?.takeIf { it.plane != plane } }
+    SideEffect { last[0] = shown }
+    val swap = remember(plane) { Animatable(if (previous == null) 1f else 0f) }
+    LaunchedEffect(plane) { swap.animateTo(1f, motion.glide()) }
+    val viewPlane = plane
     val span = shown?.span ?: PlaneRenderer.span(plane, hue, renderGamut)
     val currentPlane by rememberUpdatedState(viewPlane)
     val currentSpan by rememberUpdatedState(span)
@@ -266,6 +329,7 @@ fun PlaneView(
     }
 
     val shape = SquircleShape(20.dp)
+    val clipCache = remember { ClipCache() }
     val keys = remember { MutableInteractionSource() }
     val focused by keys.collectIsFocusedAsState()
     fun step(dl: Double, dc: Double) = nudge(currentColour, currentPlane, currentSpan, currentHue, renderGamut, dl, dc, commit)
@@ -363,55 +427,95 @@ fun PlaneView(
         Canvas(Modifier.matchParentSize()) {
             // Only the picture is clipped to the rounded shape; the thumb is drawn after, whole,
             // so it stays visible in the corners.
-            val clip = Path().apply { addOutline(shape.createOutline(this@Canvas.size, layoutDirection, this@Canvas)) }
+            val clip = clipCache.of(this@Canvas.size) { Path().apply { addOutline(shape.createOutline(this@Canvas.size, layoutDirection, this@Canvas)) } }
             val f = swap.value.coerceIn(0f, 1f)
             val old = previous.takeIf { f < 1f }
-            clipPath(clip) {
+            val now = shown
+            // A GPU plane: the shader draws picture, edge and fence in one pass. In a switch the
+            // fence below morphs instead, so the shader leaves its own out.
+            fun DrawScope.gpuPaint(im: PlaneImage, g: PlaneShader): android.graphics.Paint {
+                g.set(
+                    im.plane, im.key.hue, im.span, im.key.gamut, size.width, size.height,
+                    window.u0, window.v0, window.zoom,
+                    cc.surround.toArgb(), cc.fence.toArgb(), if (showFence && old == null) 0.75f else 0f,
+                    1.5.dp.toPx(), 6.dp.toPx(), 5.dp.toPx(),
+                )
+                return g.paint
+            }
+            val drawGpu: DrawScope.(PlaneImage) -> Unit = { im ->
+                gpu?.let { g -> drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, gpuPaint(im, g)) }
+            }
+            // Two pictures of the same part of the plane morph: every row of both is stretched
+            // across so that its edge sits on the edge part way between theirs, and inside that
+            // one shape the colours cross-fade. The fence and the thumb stretch with them, so the
+            // picture, its edges and the thumb all move as one.
+            val morph = if (old != null && now != null && old.window == now.window) Morph(old, now, f) else null
+            // A GPU plane on its own fills the rounded shape itself: a convex path the GPU smooths
+            // as it draws, where a clip would be rasterised on the CPU every frame.
+            if (morph == null && old == null && now != null && now.onGpu && gpu != null) {
+                drawContext.canvas.nativeCanvas.drawPath(clip.asAndroidPath(), gpuPaint(now, gpu))
+            } else clipPath(clip) {
             drawRect(cc.surround)
-            // The outgoing picture whole, then the incoming one over it, fading in.
-            old?.let { picture(it, window, cc.surround) }
-            shown?.let { im ->
-                if (old == null) picture(im, window, cc.surround)
-                else drawContext.canvas.run {
-                    saveLayer(Rect(Offset.Zero, this@Canvas.size), Paint().apply { alpha = f })
-                    picture(im, window, cc.surround)
-                    restore()
+            if (morph != null) {
+                stretched(morph.a, window, morph.sa, 1f)
+                stretched(morph.b, window, morph.sb, f)
+                surroundPast(morph.edge, morph.b, window, cc.surround)
+            } else {
+                // A zoomed-in view switched away from: the outgoing picture whole, then the incoming one over it, fading in.
+                old?.let { picture(it, window, cc.surround, drawGpu) }
+                now?.let { im ->
+                    if (old == null) picture(im, window, cc.surround, drawGpu)
+                    else drawContext.canvas.run {
+                        saveLayer(Rect(Offset.Zero, this@Canvas.size), Paint().apply { alpha = f })
+                        picture(im, window, cc.surround, drawGpu)
+                        restore()
+                    }
                 }
             }
-            if (showFence) {
+            // Held still on a GPU plane, the shader has drawn the fence already.
+            if (showFence && !(old == null && now?.onGpu == true)) {
                 // The sRGB edge, morphing from the old plane's; a plane without one has it at the right side, unseen.
-                val now = shown?.srgb
-                val alpha = (if (now != null) 1f else 0f) * (if (old == null) 1f else f) + (if (old?.srgb != null) 1f - f else 0f)
-                val e = if (old == null || old.window != shown?.window) now else {
-                    val was = old.srgb
-                    DoubleArray(EDGE_ROWS) { i -> val a = was?.get(i) ?: 1.0; a + ((now?.get(i) ?: 1.0) - a) * f }
+                val nowEdge = now?.srgb
+                val alpha = (if (nowEdge != null) 1f else 0f) * (if (old == null) 1f else f) + (if (old?.srgb != null) 1f - f else 0f)
+                val e = when {
+                    old == null -> nowEdge
+                    morph != null -> morph.fence()
+                    old.window != now?.window -> nowEdge
+                    else -> DoubleArray(EDGE_ROWS) { i -> val a = old.srgb?.get(i) ?: 1.0; a + ((nowEdge?.get(i) ?: 1.0) - a) * f }
                 }
-                val win = shown?.window ?: old?.window
+                val win = now?.window ?: old?.window
                 if (e != null && win != null && alpha > 0f) {
                     val dash = if (renderGamut != Gamut.SRGB && viewPlane != Plane.HCT) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())) else null
+                    val w = this.size.width; val h = this.size.height
+                    // Held still, the line is the picture's own, kept; only a morph makes a new one each frame.
+                    val line = if (old == null && now != null && e === now.srgb) now.cached(1, Triple(window, w, h)) { edgePath(e, win, window, w, h) } else edgePath(e, win, window, w, h)
                     drawPath(
-                        edgePath(e, win, window, this.size.width, this.size.height),
+                        line,
                         cc.fence.copy(alpha = 0.75f * alpha.coerceIn(0f, 1f)),
                         style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash),
                     )
                 }
             }
             }
-            val target = spot(viewPlane, colour, span, window, this.size.width, this.size.height)
-            val moved = old?.let { o -> lerp(spot(o.plane, colour, o.span, window, this.size.width, this.size.height), target, f) } ?: target
+            val w = this.size.width; val h = this.size.height
+            val target = spot(viewPlane, colour, span, window, w, h)
+            val moved = when {
+                // Where the colour is in each stretched picture, met part way: at either end, its place on that plane.
+                morph != null -> lerp(morph.spot(morph.a, morph.sa, colour, window, w, h), morph.spot(morph.b, morph.sb, colour, window, w, h), f)
+                old != null -> lerp(spot(old.plane, colour, old.span, window, w, h), target, f)
+                else -> target
+            }
             val t = travel.value
             val at = if (t >= 1f) moved else Offset(from.x + (moved.x - from.x) * t, from.y + (moved.y - from.y) * t)
             val r = 11.dp.toPx() * ring
             // A colour past the plane's side (or out of a zoomed-in view) has its thumb's centre on
             // that side, clipped to the plane: half a thumb, so it reads as "beyond", not "here".
-            val w = this.size.width; val h = this.size.height
             val pinned = outside || at.x < 0f || at.x > w || at.y < 0f || at.y > h
             val on = Offset(at.x.coerceIn(0f, w), at.y.coerceIn(0f, h))
-            val thumb: DrawScope.() -> Unit = {
-                drawCircle(fill, r, on)
-                drawCircle(Color.White, r, on, style = Stroke(3.dp.toPx()))
-                drawCircle(Color.Black.copy(alpha = 0.45f), r + 1.5.dp.toPx(), on, style = Stroke(1.dp.toPx()))
-            }
+            handoff?.thumb = on
+            // A switch from or to another kind of area carries the thumb itself.
+            if (handoff?.carrying == true) return@Canvas
+            val thumb: DrawScope.() -> Unit = { roundThumb(on, fill, r) }
             if (pinned) clipPath(clip, block = thumb) else thumb()
             colourBubble(on, fill, ((ring - 1f) / 0.18f).coerceIn(0f, 1f), cc.checkerA)
         }
@@ -448,7 +552,8 @@ fun PlaneView(
  * past its edge the page's [surround], painted as a smooth path over the picture. The picture runs
  * on past the edge in the edge's own colours, so the path's soft rim blends colour into grey.
  */
-private fun DrawScope.picture(im: PlaneImage, window: Window, surround: Color) {
+private fun DrawScope.picture(im: PlaneImage, window: Window, surround: Color, gpu: DrawScope.(PlaneImage) -> Unit) {
+    if (im.onGpu) { gpu(im); return }
     val w = size.width; val h = size.height
     val scale = window.zoom / im.window.zoom
     val left = window.x(im.window.u0.toDouble(), w); val top = window.y(im.window.v0.toDouble(), h)
@@ -462,10 +567,109 @@ private fun DrawScope.picture(im: PlaneImage, window: Window, surround: Color) {
         dstSize = IntSize((px * bw).roundToInt(), (py * bh).roundToInt()),
         filterQuality = FilterQuality.Low,
     )
-    val e = im.edge ?: return
+    surroundPast(im.edge ?: return, im, window, surround, cache = true)
+}
+
+/** The plane's clip, made again only when its size changes, so the renderer keeps its mask. */
+private class ClipCache {
+    private var size: androidx.compose.ui.geometry.Size? = null
+    private var path: Path? = null
+    fun of(s: androidx.compose.ui.geometry.Size, make: () -> Path): Path {
+        path?.let { if (s == size) return it }
+        return make().also { size = s; path = it }
+    }
+}
+
+/**
+ * Past the edge [e] (u for each row of [im]'s part), the page's [surround]: all of the view right
+ * of it, from half a pixel above the picture to half a pixel below.
+ */
+private fun DrawScope.surroundPast(e: DoubleArray, im: PlaneImage, window: Window, surround: Color, cache: Boolean = false) {
+    val w = size.width; val h = size.height
+    val py = h * (window.zoom / im.window.zoom) / (im.bitmap.height - 1)
+    val top = window.y(im.window.v0.toDouble(), h)
     val bottom = window.y(im.window.v0 + 1.0 / im.window.zoom, h)
-    val right = left + w * scale + px
-    drawPath(edgePath(e, im.window, window, w, h).apply { lineTo(right, bottom + py); lineTo(right, top - py); close() }, surround)
+    // Well past the view's side: a picture stretched in a morph can reach beyond its own.
+    val right = maxOf(w, window.x(im.window.u0 + 1.0 / im.window.zoom, w)) + w
+    val make = { edgePath(e, im.window, window, w, h).apply { lineTo(right, bottom + py); lineTo(right, top - py); close() } }
+    drawPath(if (cache) im.cached(0, Triple(window, w, h), make) else make(), surround)
+}
+
+/**
+ * Two pictures of one part of the plane, part way ([f]) through a switch from [a] to [b]: for each
+ * row of the edges, the edge part way between theirs ([edge]), and how far each picture's row is
+ * stretched across, from the plane's left side, to meet it ([sa], [sb]). A plane without an edge
+ * (the squares) counts as edged at its right side, so a square folds into a gamut's shape too.
+ */
+private class Morph(val a: PlaneImage, val b: PlaneImage, val f: Float) {
+    val edge = DoubleArray(EDGE_ROWS)
+    val sa = DoubleArray(EDGE_ROWS)
+    val sb = DoubleArray(EDGE_ROWS)
+
+    init {
+        for (i in 0 until EDGE_ROWS) {
+            val ea = a.edge?.get(i) ?: 1.0
+            val eb = b.edge?.get(i) ?: 1.0
+            val e = ea + (eb - ea) * f
+            edge[i] = e
+            sa[i] = stretch(e, ea)
+            sb[i] = stretch(e, eb)
+        }
+    }
+
+    /** The sRGB edge: each picture's own, stretched with it, the two then met part way. */
+    fun fence(): DoubleArray = DoubleArray(EDGE_ROWS) { i ->
+        val x = (a.srgb?.get(i) ?: 1.0) * sa[i]
+        val y = (b.srgb?.get(i) ?: 1.0) * sb[i]
+        x + (y - x) * f
+    }
+
+    /** Where [c] sits on [im]'s plane, with its row stretched as the picture's is by [s]. */
+    fun spot(im: PlaneImage, s: DoubleArray, c: Colour, window: Window, w: Float, h: Float): Offset {
+        val (u, v) = im.plane.position(c, im.span)
+        return Offset(window.x(u * s.at(rowOf(v, im.window)), w), window.y(v, h))
+    }
+}
+
+/** How far a row with its edge at [from] stretches to put it at [to]. A row with next to no edge (the very top or bottom of a chroma plane) stays as it is. */
+private fun stretch(to: Double, from: Double): Double = if (from < 1e-4) 1.0 else (to / from).coerceIn(0.0, 24.0)
+
+/** The fractional row of the edges of the part [part] that [v] lies on. */
+private fun rowOf(v: Double, part: Window): Double = (v - part.v0) * part.zoom * (EDGE_ROWS - 1)
+
+/** This array read at the fractional index [r], between its two nearest entries. */
+private fun DoubleArray.at(r: Double): Double {
+    val x = r.coerceIn(0.0, (size - 1).toDouble())
+    val i = x.toInt().coerceAtMost(size - 2)
+    return this[i] + (this[i + 1] - this[i]) * (x - i)
+}
+
+/** Rows in the mesh a stretched picture is drawn through: enough that its sides curve smoothly. */
+private const val MESH_ROWS = 64
+
+/**
+ * [im] with each of its rows stretched across by [stretch] (given for each row of the edges) from
+ * the plane's left side, where chroma is nil, at [alpha]. Drawn through a mesh, so the picture
+ * bends smoothly and stays filtered, rather than in steps.
+ */
+private fun DrawScope.stretched(im: PlaneImage, window: Window, stretch: DoubleArray, alpha: Float) {
+    if (alpha <= 0f) return
+    val w = size.width; val h = size.height
+    val part = 1.0 / im.window.zoom
+    val bw = im.bitmap.width; val bh = im.bitmap.height
+    // The bitmap reaches half a pixel past the part's sides, as in [picture].
+    val du = part / (bw - 1); val dv = part / (bh - 1)
+    val left = im.window.u0 - du / 2; val right = im.window.u0 + part + du / 2
+    val mesh = FloatArray((MESH_ROWS + 1) * 4)
+    for (j in 0..MESH_ROWS) {
+        val v = im.window.v0 + (j.toDouble() / MESH_ROWS * bh - 0.5) * dv
+        val s = stretch.at(rowOf(v, im.window))
+        val y = window.y(v, h)
+        mesh[j * 4] = window.x(left * s, w); mesh[j * 4 + 1] = y
+        mesh[j * 4 + 2] = window.x(right * s, w); mesh[j * 4 + 3] = y
+    }
+    val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply { this.alpha = (alpha * 255).roundToInt().coerceIn(0, 255) }
+    drawContext.canvas.nativeCanvas.drawBitmapMesh(im.bitmap.asAndroidBitmap(), 1, MESH_ROWS, mesh, 0, null, 0, paint)
 }
 
 /** An edge [e] (u for each row of the part [part]) as a path in [window]'s view of the plane, top to bottom. */

@@ -106,6 +106,18 @@ private fun inkOn(c: Colour, apca: Boolean): Colour =
         if (Contrast.wcag(Colour.White, c) >= Contrast.wcag(Colour.Black, c)) Colour.White else Colour.Black
     }
 
+/**
+ * As [inkOn], but [was] stays until the other wins by a clear margin (a tenth more WCAG ratio,
+ * or 4 Lc), so a drag along the line where the two tie does not flip the text back and forth.
+ * Right on that line either reads as well as the other.
+ */
+private fun inkOn(c: Colour, apca: Boolean, was: Colour?): Colour {
+    val best = inkOn(c, apca)
+    if (was == null || was == best) return best
+    val clear = if (apca) abs(Contrast.apca(best, c)) - abs(Contrast.apca(was, c)) > 4 else Contrast.wcag(best, c) > Contrast.wcag(was, c) * 1.1
+    return if (clear) best else was
+}
+
 /** The ratio cut, never rounded, to [places] decimals, so a fail never shows as a pass. */
 private fun ratioText(r: Double, places: Int): String {
     val k = if (places == 2) 100.0 else 10.0
@@ -121,12 +133,11 @@ private class Reading(fg: Colour, bg: Colour, apcaOnly: Boolean) {
 }
 
 private val ChipRadius = 8.dp
-private val CardRadius = 28.dp
 
 /**
  * The contrast readout as one small chip. It starts on the colour itself, with white or black
- * text, whichever reads better; a tap moves on to the colour as text on white, then on black.
- * A hold opens every number, grown out of the chip.
+ * text, whichever reads better; a tap moves on to the other of the two, the one that reads worse,
+ * then to the colour as text on white, then on black. A hold opens every number, grown out of the chip.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -134,83 +145,74 @@ internal fun ContrastChip(c: Colour) {
     val p = LocalHost.current.prefs
     val haptics = rememberHaptics()
     val motion = LocalMotion.current
-    val scope = rememberCoroutineScope()
     var mode by rememberSaveable { mutableIntStateOf(0) }
     val apcaOnly = p[S.contrastMethod] == "apca"
-    val ink = inkOn(c, apcaOnly)
-    val pairs = listOf(ink to c, c to Colour.White, c to Colour.Black)
-    val words = listOf(if (ink == Colour.White) R.string.aa_white_on else R.string.aa_black_on, R.string.aa_on_white, R.string.aa_on_black)
+    val held = remember { arrayOfNulls<Colour>(1) }
+    val ink = inkOn(c, apcaOnly, held[0]).also { held[0] = it }
+    // The text on the colour turning between white and black as the colour changes is a change
+    // of colour only, eased: nothing slides, so a drag across the line reads as one steady chip.
+    val inkShown by androidx.compose.animation.animateColorAsState(ink.shown(), motion.tween(200), label = "ink")
+    // The other of white and black, which reads worse on the colour: shown too, to see by how much.
+    val other = if (ink == Colour.White) Colour.Black else Colour.White
+    val otherShown by androidx.compose.animation.animateColorAsState(other.shown(), motion.tween(200), label = "other")
+    val pairs = listOf(ink to c, other to c, c to Colour.White, c to Colour.Black)
+    fun textOn(t: Colour) = if (t == Colour.White) R.string.aa_white_on else R.string.aa_black_on
+    val words = listOf(textOn(ink), textOn(other), R.string.aa_on_white, R.string.aa_on_black)
+    // The two faces with white or black text on the colour, each easing as its text flips.
+    fun tintOf(k: Int) = when (k) {
+        0 -> inkShown
+        1 -> otherShown
+        else -> null
+    }
     val m = mode % pairs.size
     val now = Reading(pairs[m].first, pairs[m].second, apcaOnly)
     val said = stringResource(R.string.aa_said, stringResource(words[m]), now.value, stringResource(if (now.pass) R.string.aa_pass else R.string.aa_fail))
 
-    // The chip's place on screen, where the details grow from and shrink back to.
-    var anchor by remember { mutableStateOf(Rect.Zero) }
-    val reveal = remember { Animatable(0f) }
-    var open by remember { mutableStateOf(false) }
-    // Hidden only once the card's window has drawn the chip's face over it, so it never blinks.
-    var lifted by remember { mutableStateOf(false) }
-    val show = {
-        if (!open) {
-            open = true
-            haptics.lift()
-        }
-    }
-    val shown: () -> Unit = {
-        lifted = true
-        scope.launch { reveal.animateTo(1f, motion.glide()) }
-    }
-    val hide: () -> Unit = {
-        scope.launch {
-            reveal.animateTo(0f, motion.glide())
-            lifted = false
-            open = false
-        }
-    }
+    // Where the details grow from and shrink back to, as every hold on the pick screen does.
+    val hold = rememberHold()
 
-    // What the chip shows, as one key: a flip of the text between white and black slides in
-    // the same way a tap does. 0 and 3 are white and black text on the colour.
-    val face = if (m == 0) (if (ink == Colour.White) 0 else 3) else m
-    fun pairOf(k: Int) = when (k) {
-        0 -> Colour.White to c
-        3 -> Colour.Black to c
-        1 -> c to Colour.White
-        else -> c to Colour.Black
-    }
+    // Only a tap slides the next pairing in; see [inkShown] for the flip of the text's colour.
     AnimatedContent(
-        face,
+        m,
         transitionSpec = {
             (slideInVertically(tween(160)) { it } + fadeIn(tween(160))) togetherWith
                 (slideOutVertically(tween(160)) { -it } + fadeOut(tween(120)))
         },
         label = "aa",
         modifier = Modifier.coachTarget("pick-aa")
-            .onGloballyPositioned { anchor = Rect(it.positionOnScreen(), it.size.toSize()) }
             // Hidden while the details are up: the card is the chip, stretched.
-            .graphicsLayer { alpha = if (lifted) 0f else 1f }
+            .holdSource(hold)
             .clip(SquircleShape(ChipRadius))
             .combinedClickable(
                 onClickLabel = stringResource(R.string.aa_next),
                 onLongClickLabel = stringResource(R.string.aa_details),
-                onLongClick = show,
+                onLongClick = hold::show,
             ) { mode = (m + 1) % pairs.size; haptics.tick() }
             .clearAndSetSemantics { contentDescription = said },
     ) { k ->
-        val (f, b) = pairOf(k)
-        ChipFace(f, b, Reading(f, b, apcaOnly), apcaOnly, Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(ChipRadius)).background(b.shown(), SquircleShape(ChipRadius)))
+        val (f, b) = pairs[k]
+        ChipFace(
+            f, b, Reading(f, b, apcaOnly), apcaOnly,
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(ChipRadius)).background(b.shown(), SquircleShape(ChipRadius)),
+            tint = tintOf(k),
+        )
     }
 
-    if (open) {
+    if (hold.open) {
         val (f, b) = pairs[m]
-        ContrastDetails(c, ink, apcaOnly, anchor, reveal, b, ghost = { ChipFace(f, b, now, apcaOnly) }, onShown = shown, onClose = hide)
+        // The card says which really reads best, without the chip's hold on the last one.
+        ContrastDetails(c, inkOn(c, apcaOnly), apcaOnly, hold, b, ghost = { ChipFace(f, b, now, apcaOnly, tint = tintOf(m)) })
     }
 }
 
-/** "Aa" in the text colour and the measure beside it, in white or black as reads best on [bg]. */
+/**
+ * "Aa" in the text colour and the measure beside it, in white or black as reads best on [bg].
+ * [tint], for white or black text on the colour, colours both while it eases from one to the other.
+ */
 @Composable
-private fun ChipFace(fg: Colour, bg: Colour, r: Reading, apcaOnly: Boolean, modifier: Modifier = Modifier) {
-    val ink = fg.shown()
-    val note = inkOn(bg, apcaOnly).shown()
+private fun ChipFace(fg: Colour, bg: Colour, r: Reading, apcaOnly: Boolean, modifier: Modifier = Modifier, tint: Color? = null) {
+    val ink = tint ?: fg.shown()
+    val note = tint ?: inkOn(bg, apcaOnly).shown()
     Row(modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Aa", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = ink)
         Spacer(Modifier.width(6.dp))
@@ -222,115 +224,15 @@ private fun ChipFace(fg: Colour, bg: Colour, r: Reading, apcaOnly: Boolean, modi
     }
 }
 
-/** A squircle of [height] inside whatever it is given, for a layer whose clip shrinks with it. */
-private class TopSquircle(private val height: Float, private val radius: androidx.compose.ui.unit.Dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        SquircleShape(radius).createOutline(Size(size.width, height.coerceIn(0f, size.height)), layoutDirection, density)
-}
-
-private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
-
 /**
- * Every number for the colour, on a card that grows out of the chip at [anchor]. The card's frame
- * moves and stretches from the chip's bounds to its own while the chip's face fades out of it and
- * the card's rows fade in after it, one by one; closing runs the same path back into the chip.
+ * Every number for the colour, on a card that grows out of the chip as every hold on the pick
+ * screen does ([HoldFrame]): the chip's face fades out of the moving frame, the card's rows fade
+ * in after it, one by one, and closing runs the same path back into the chip.
  */
 @Composable
-private fun ContrastDetails(
-    c: Colour,
-    ink: Colour,
-    apcaOnly: Boolean,
-    anchor: Rect,
-    reveal: Animatable<Float, AnimationVector1D>,
-    ghostBg: Colour,
-    ghost: @Composable () -> Unit,
-    onShown: () -> Unit,
-    onClose: () -> Unit,
-) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // The window's own dim and fade would run apart from the card: the scrim here does both, in step with it.
-        val view = LocalView.current
-        SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.let {
-                it.setDimAmount(0f)
-                it.setWindowAnimations(0)
-            }
-        }
-        var origin by remember { mutableStateOf(Offset.Zero) }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            onShown()
-        }
-        val insets = WindowInsets.safeDrawing
-        val outline = MaterialTheme.colorScheme.outlineVariant
-        val chipFill = ghostBg.shown()
-        val close = stringResource(R.string.close)
-        Layout(
-            content = {
-                Box(
-                    Modifier.fillMaxSize()
-                        .graphicsLayer { alpha = reveal.value.coerceIn(0f, 1f) }
-                        .background(Color.Black.copy(alpha = 0.32f))
-                        .clickable(interactionSource = null, indication = null, onClickLabel = close, onClick = onClose),
-                )
-                DetailsCard(c, ink, apcaOnly, reveal)
-                // The chip's face, drawn over the moving frame until the card has taken over.
-                Box(
-                    Modifier.drawBehind {
-                        val r = lerp(ChipRadius.toPx(), CardRadius.toPx(), reveal.value.coerceIn(0f, 1f)).toDp()
-                        val o = SquircleShape(r).createOutline(size, layoutDirection, this)
-                        drawOutline(o, chipFill)
-                        drawOutline(o, outline, style = Stroke(1.dp.toPx()))
-                    },
-                    contentAlignment = Alignment.Center,
-                ) { ghost() }
-            },
-            modifier = Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() },
-        ) { ms, cons ->
-            val w = cons.maxWidth
-            val h = cons.maxHeight
-            val margin = 16.dp.roundToPx()
-            val cardW = minOf(w - 2 * margin, 380.dp.roundToPx()).coerceAtLeast(1)
-            val minY = insets.getTop(this) + margin
-            val maxY = (h - insets.getBottom(this) - margin).coerceAtLeast(minY + 1)
-            val body = ms[1].measure(Constraints(minWidth = cardW, maxWidth = cardW, maxHeight = maxY - minY))
-            val chip = anchor.translate(-origin)
-            // The card opens just up and left of the chip, so the chip seems to swell into it.
-            val inset = 10.dp.toPx()
-            val tx = (chip.left - inset).coerceIn(margin.toFloat(), (w - margin - cardW).toFloat().coerceAtLeast(margin.toFloat()))
-            val ty = (chip.top - inset).coerceIn(minY.toFloat(), (maxY - body.height).toFloat().coerceAtLeast(minY.toFloat()))
-            val t = reveal.value
-            val fx = lerp(chip.left, tx, t)
-            val fy = lerp(chip.top, ty, t)
-            val fw = lerp(chip.width, cardW.toFloat(), t).coerceAtLeast(1f)
-            val fh = lerp(chip.height, body.height.toFloat(), t).coerceAtLeast(1f)
-            val radius = lerp(ChipRadius.toPx(), CardRadius.toPx(), t.coerceIn(0f, 1f))
-            val scrim = ms[0].measure(Constraints.fixed(w, h))
-            val face = ms[2].measure(Constraints.fixed(fw.roundToInt(), fh.roundToInt()))
-            layout(w, h) {
-                scrim.place(0, 0)
-                // The card keeps its own layout and is scaled to the frame's width; the frame's
-                // height clips it, so it is uncovered from the top as the frame grows.
-                val s = fw / cardW
-                val shadow = 12.dp.toPx()
-                body.placeWithLayer(0, 0) {
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    translationX = fx
-                    translationY = fy
-                    scaleX = s
-                    scaleY = s
-                    shape = TopSquircle(fh / s, (radius / s).toDp())
-                    clip = true
-                    shadowElevation = shadow * t.coerceIn(0f, 1f)
-                    alpha = ((t - 0.06f) / 0.38f).coerceIn(0f, 1f)
-                }
-                face.placeWithLayer(0, 0) {
-                    translationX = fx
-                    translationY = fy
-                    alpha = 1f - (t / 0.36f).coerceIn(0f, 1f)
-                }
-            }
-        }
+private fun ContrastDetails(c: Colour, ink: Colour, apcaOnly: Boolean, hold: Hold, ghostBg: Colour, ghost: @Composable () -> Unit) {
+    HoldFrame(hold, ChipRadius, ghostBg.shown(), MaterialTheme.colorScheme.outlineVariant, ghost) {
+        DetailsCard(c, ink, apcaOnly, hold.reveal)
     }
 }
 
@@ -348,7 +250,8 @@ private fun DetailsCard(c: Colour, ink: Colour, apcaOnly: Boolean, reveal: Anima
     val back = c.shown()
     val inkShown = ink.shown()
     val best = Reading(ink, c, apcaOnly)
-    Column(Modifier.background(scheme.surfaceContainerHigh).verticalScroll(rememberScrollState())) {
+    // The frame gives the card its fill and its scroll.
+    Column {
         // The colour, with the text that reads best on it, at sizes from heading to fine print.
         Column(Modifier.fillMaxWidth().background(back).padding(horizontal = 20.dp, vertical = 18.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {

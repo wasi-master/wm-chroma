@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
@@ -53,7 +52,8 @@ import kotlin.math.sin
 /** Words for the wheel's accessibility actions. */
 data class WheelWords(val name: String, val moreVivid: String, val lessVivid: String, val hueUp: String, val hueDown: String)
 
-private val HUES = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+// A sweep runs clockwise on screen while the wheel's hues run counterclockwise, so the stops go backwards.
+private val HUES = listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)
 
 /**
  * The colour wheel: hue around the circle, saturation from the grey centre out to the rim, at
@@ -61,10 +61,16 @@ private val HUES = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Colo
  * encoded values as HSV does, so the picture is exact: a sweep of the six hues, a white fade
  * from the centre, and a black veil for value.
  *
- * Hue 0 (red) sits at three o'clock and hues run clockwise, as on most wheels on phones.
+ * Hue 0 (red) sits at three o'clock and hues run counterclockwise, as on the usual HSV diagram
+ * and the Lab's harmony wheel: yellow up and to the right, green up and to the left. Laid so, the
+ * wheel is the spectrum plane's top half bent round, which lets a switch between them unroll one
+ * into the other.
  *
  * With focus, Left and Right turn the hue a degree (ten with Shift), Up and Down move toward the
  * rim or the centre.
+ *
+ * [handoff] is for a switch to or from another kind of area: the wheel says where its thumb is,
+ * and leaves the thumb out while the switch carries it.
  */
 @Composable
 fun WheelView(
@@ -73,6 +79,7 @@ fun WheelView(
     words: WheelWords,
     describe: (Colour) -> String,
     modifier: Modifier = Modifier,
+    handoff: AreaHandoff? = null,
     onChange: (Colour) -> Unit,
     onCommit: (Colour) -> Unit,
 ) {
@@ -95,7 +102,8 @@ fun WheelView(
         val atRim = s >= 1.0
         if (atRim != rimState[0]) haptics.fence()
         rimState[0] = atRim
-        val hue = ((Math.toDegrees(atan2(dy, dx).toDouble()) + 360) % 360)
+        // Screen angles turn clockwise (y runs down); the wheel's hues turn the other way.
+        val hue = ((360 - Math.toDegrees(atan2(dy, dx).toDouble())) % 360)
         return Colour(Space.HSV, hue, s.coerceAtMost(1.0), latest.c3, latest.alpha)
     }
 
@@ -157,15 +165,13 @@ fun WheelView(
         drawCircle(Brush.sweepGradient(HUES, c), r, c)
         drawCircle(Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), c, r), r, c)
         drawCircle(Color.Black.copy(alpha = (1 - hsv.c3).toFloat().coerceIn(0f, 1f)), r, c)
-        val a = Math.toRadians(hsv.c1)
+        val a = -Math.toRadians(hsv.c1)
         val s = hsv.c2.coerceIn(0.0, 1.0)
         val at = Offset(c.x + (r * s * cos(a)).toFloat(), c.y + (r * s * sin(a)).toFloat())
+        handoff?.thumb = at
+        if (handoff?.carrying == true) return@Canvas
         val tr = 11.dp.toPx() * ring
-        val thumb: DrawScope.() -> Unit = {
-            drawCircle(fill, tr, at)
-            drawCircle(Color.White, tr, at, style = Stroke(3.dp.toPx()))
-            drawCircle(Color.Black.copy(alpha = 0.45f), tr + 1.5.dp.toPx(), at, style = Stroke(1.dp.toPx()))
-        }
+        val thumb: DrawScope.() -> Unit = { roundThumb(at, fill, tr) }
         // A colour more saturated than HSV's rim (one outside sRGB) shows half a thumb on the
         // rim, clipped to the wheel, as the planes do for a colour past their sides.
         if (hsv.c2 > 1.004) {

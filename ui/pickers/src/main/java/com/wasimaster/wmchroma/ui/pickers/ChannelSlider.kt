@@ -1,6 +1,8 @@
 package com.wasimaster.wmchroma.ui.pickers
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import com.wasimaster.wmchroma.engine.Space
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -90,7 +92,27 @@ private data class TrackKey(val base: Colour, val channel: Int, val gamut: Gamut
  * fractions of the width) that the screen cannot show, drawn with a stand-in and hatched over;
  * [srgbEdges] the points where a wider screen's track crosses out of sRGB, which hex and rgb() give.
  */
-private class TrackImage(val image: ImageBitmap?, val outside: List<Pair<Float, Float>>, val srgbEdges: List<Float>)
+private class TrackImage(val image: ImageBitmap?, val outside: List<Pair<Float, Float>>, val srgbEdges: List<Float>, val space: Space, val channel: Int)
+
+/**
+ * What a slider keeps so it can turn into another coordinate in place, as when the picker above
+ * changes model and H of HSV becomes L of OKLCH: the coordinate it was last drawn for, where its
+ * thumb was, which track it showed, and where the change set out from. [seen] is read in drawing,
+ * so it is state: the track must redraw when a change starts, even one that has nothing to animate.
+ */
+private class SliderMorph(seen: Any) {
+    var seen by mutableStateOf(seen)
+    var lastT = Float.NaN
+    var lastImage: TrackImage? = null
+    var fromT = Float.NaN
+    var outImage: TrackImage? = null
+}
+
+/** A track's picture, stretched along the track, with its hatching. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.trackPicture(t: TrackImage) {
+    t.image?.let { drawImage(it, srcOffset = IntOffset.Zero, srcSize = IntSize(TRACK_PX, 1), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low) }
+    hatch(t)
+}
 
 /** The stretches of [inside] that are false, as fractions of its length, each pixel a whole step wide. */
 private fun runsOutside(inside: BooleanArray): List<Pair<Float, Float>> {
@@ -165,14 +187,27 @@ fun ChannelSlider(
             // Only where both sides are real: past the screen's own edge the hatching says enough.
             (1 until TRACK_PX).filter { x -> srgb[x] != srgb[x - 1] && shown[x] && shown[x - 1] }.map { it.toFloat() / TRACK_PX }
         }
-        TrackImage(image, runsOutside(shown), edges)
+        TrackImage(image, runsOutside(shown), edges, k.base.space, k.channel)
     }
-    val image = rendered?.image
     val solid = colour.copy(alpha = 1.0).shown()
     val fill = colour.shown()
     val raw = colour[channel]
     val current = if (raw.isNaN()) min else raw
     val t = ((current - min) / (max - min)).toFloat().coerceIn(0f, 1f)
+    // When the slider turns into another coordinate (a picker of another model above), its thumb
+    // travels from where it was to its place on the new one, and the old track fades into the new.
+    val identity: Any = if (isAlpha) "alpha" else space to channel
+    val morphing = remember { SliderMorph(identity) }
+    val morph = remember { Animatable(1f) }
+    LaunchedEffect(identity) {
+        if (identity == morphing.seen) return@LaunchedEffect
+        morphing.seen = identity
+        morphing.fromT = morphing.lastT
+        morphing.outImage = morphing.lastImage
+        if (motion.still) { morph.snapTo(1f); return@LaunchedEffect }
+        morph.snapTo(0f)
+        morph.animateTo(1f, motion.glide())
+    }
     var pressed by remember { mutableStateOf(false) }
     val grow by animateFloatAsState(if (pressed) 1.15f else 1f, motion.release(), label = "thumb")
     val latest by rememberUpdatedState(colour)
@@ -205,7 +240,9 @@ fun ChannelSlider(
     val focused by keys.collectIsFocusedAsState()
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         // The letter is for the eye; the track below says the whole name.
-        Text(label, Modifier.widthIn(min = 28.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        androidx.compose.animation.Crossfade(label, Modifier.widthIn(min = 28.dp).clearAndSetSemantics {}, animationSpec = motion.tween(220), label = "letter") { letter ->
+            Text(letter, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
         Box(
             Modifier
                 .weight(1f)
@@ -273,6 +310,12 @@ fun ChannelSlider(
         ) {
             Canvas(Modifier.fillMaxWidth().height(28.dp)) {
                 val r = size.height / 2
+                // The frame the coordinate changes in still shows the old one; the effect then starts the change.
+                val pending = identity != morphing.seen
+                val k = if (pending) 0f else morph.value.coerceIn(0f, 1f)
+                val from = if (pending) morphing.lastT else morphing.fromT
+                val shownT = if (k >= 1f || from.isNaN()) t else from + (t - from) * k
+                morphing.lastT = shownT
                 val track = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))) }
                 clipPath(track) {
                     if (isAlpha) {
@@ -280,15 +323,26 @@ fun ChannelSlider(
                         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(solid.copy(alpha = 0f), solid)))
                     } else {
                         drawRect(cc.surround)
-                        image?.let { drawImage(it, srcOffset = IntOffset.Zero, srcSize = IntSize(TRACK_PX, 1), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low) }
-                        rendered?.let { hatch(it) }
+                        // The new coordinate's track once it is made, faded in over the old one's.
+                        val now = rendered?.takeIf { it.space == trackBase.space && it.channel == channel }
+                        val out = (if (pending) morphing.lastImage else morphing.outImage)?.takeIf { now == null || k < 1f }
+                        out?.let { trackPicture(it) }
+                        now?.let { im ->
+                            if (out == null) trackPicture(im)
+                            else drawContext.canvas.run {
+                                saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint().apply { alpha = k })
+                                trackPicture(im)
+                                restore()
+                            }
+                        }
+                        morphing.lastImage = now ?: out
                     }
                 }
                 for (d in detents) {
                     val x = ((d - min) / (max - min)).toFloat() * size.width
-                    drawLine(cc.fence.copy(alpha = 0.35f), Offset(x, size.height * 0.15f), Offset(x, size.height * 0.85f), 1.dp.toPx())
+                    drawLine(cc.fence.copy(alpha = 0.35f * k), Offset(x, size.height * 0.15f), Offset(x, size.height * 0.85f), 1.dp.toPx())
                 }
-                val cx = r + t * (size.width - 2 * r)
+                val cx = r + shownT * (size.width - 2 * r)
                 val tr = (r + 2.dp.toPx()) * grow
                 drawCircle(fill, tr - 2.dp.toPx(), Offset(cx, size.height / 2))
                 drawCircle(Color.White, tr - 2.dp.toPx(), Offset(cx, size.height / 2), style = Stroke(3.dp.toPx()))
@@ -297,7 +351,7 @@ fun ChannelSlider(
                 colourBubble(Offset(cx, size.height / 2), fill, ((grow - 1f) / 0.15f).coerceIn(0f, 1f), cc.checkerA)
             }
         }
-        ValueField(value, spokenLabel, editLabel, Modifier.widthIn(min = 64.dp).padding(start = 8.dp)) { typed ->
+        ValueField(value, spokenLabel, editLabel, Modifier.widthIn(min = 64.dp).padding(start = 8.dp), identity) { typed ->
             val n = typed.filter { it.isDigit() || it == '.' || it == '-' || it == ',' }.replace(',', '.').toDoubleOrNull() ?: return@ValueField
             val unit = if (isAlpha) 100.0 else scale
             commit(latest.with(channel, (n / unit).coerceIn(min, max)))
@@ -305,22 +359,38 @@ fun ChannelSlider(
     }
 }
 
-/** The number at the end of a slider; a tap turns it into a field to type a value into. */
+/**
+ * The number at the end of a slider; a tap turns it into a field to type a value into. When the
+ * slider becomes another coordinate ([coordinate] changes), the old number fades into the new
+ * one, as the letter at the start does; a drag only changes the number.
+ */
 @Composable
-private fun ValueField(value: String, label: String, editLabel: String, modifier: Modifier, onDone: (String) -> Unit) {
+private fun ValueField(value: String, label: String, editLabel: String, modifier: Modifier, coordinate: Any, onDone: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
+    val motion = LocalMotion.current
     val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface)
+    // Each coordinate's last number, so the one fading out keeps showing its own.
+    val last = remember { HashMap<Any, String>() }
+    last[coordinate] = value
     if (!editing) {
-        Text(
-            value,
+        androidx.compose.animation.AnimatedContent(
+            coordinate,
             modifier
                 .minimumInteractiveComponentSize()
                 .clickable(role = Role.Button, onClickLabel = editLabel) { editing = true }
                 .semantics { contentDescription = label; stateDescription = value },
-            style = style,
-            maxLines = 1,
-            overflow = TextOverflow.Visible,
-        )
+            transitionSpec = {
+                androidx.compose.animation.ContentTransform(
+                    androidx.compose.animation.fadeIn(motion.tween(220)),
+                    androidx.compose.animation.fadeOut(motion.tween(160)),
+                    sizeTransform = androidx.compose.animation.SizeTransform(clip = false),
+                )
+            },
+            contentAlignment = Alignment.CenterEnd,
+            label = "number",
+        ) { shownFor ->
+            Text(last[shownFor] ?: value, style = style, maxLines = 1, overflow = TextOverflow.Visible)
+        }
         return
     }
     val number = value.filter { it.isDigit() || it == '.' || it == '-' }

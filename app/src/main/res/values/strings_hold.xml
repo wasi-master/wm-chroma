@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cards that grow out of the pick screen's gamut chip, copy, undo and redo buttons, hex and name on a hold. -->
+    <string name="hold_use">Use this colour</string>
+    <string name="hold_exact">Exact</string>
+    <string name="hold_delta">ΔE %1$s</string>
+
+    <!-- The gamut card. -->
+    <string name="hold_g_open">Show where it fits</string>
+    <string name="hold_g_where">Where it fits</string>
+    <string name="hold_g_fits">Fits as it is</string>
+    <string name="hold_g_nearest">Nearest inside is ΔE %1$s away</string>
+    <string name="hold_g_vivid">How vivid</string>
+    <string name="hold_g_vivid_share">%1$d%% of the most vivid sRGB colour at this lightness and hue</string>
+    <string name="hold_g_edges">Chroma %1$s · sRGB edge %2$s · P3 edge %3$s</string>
+    <string name="hold_g_channels">Red, green and blue</string>
+    <string name="hold_g_over">Over by %1$s%%</string>
+    <string name="hold_g_under">Under by %1$s%%</string>
+    <string name="hold_g_raw_note">Unclamped, 0 to 255. The arrow shows what hex and rgb() give.</string>
+    <string name="hold_g_screen">This screen</string>
+    <string name="hold_g_screen_srgb_fits">The colour fits sRGB, so every screen shows it as it is.</string>
+    <string name="hold_g_screen_p3_fits">This screen shows Display P3, so you see the colour as it is.</string>
+    <string name="hold_g_screen_p3_past">This screen shows Display P3. The colour goes past it, so you see the nearest P3 colour.</string>
+    <string name="hold_g_screen_off">This screen can show Display P3, but wide colour is off for the app, so you see the nearest sRGB colour. Settings can turn it on.</string>
+    <string name="hold_g_screen_srgb_past">This screen shows sRGB only, so you see the nearest sRGB colour, as in the right half above.</string>
+
+    <!-- The copy card. -->
+    <string name="hold_c_open">Show every format</string>
+    <string name="hold_c_formats">Every format</string>
+    <string name="hold_c_make_default">Copy %1$s by default</string>
+    <string name="hold_c_is_default">%1$s is copied by default</string>
+    <string name="hold_c_with_name">With its name</string>
+    <string name="hold_c_name_space">Name and value</string>
+    <string name="hold_c_name_colon">Name: value</string>
+    <string name="hold_c_code">Code</string>
+
+    <!-- The history card, from a hold on Undo or Redo. -->
+    <string name="hold_h_open">Show history</string>
+    <string name="hold_h_title">History</string>
+    <string name="hold_h_step">Step %1$d of %2$d</string>
+    <string name="hold_h_counts">%1$d back · %2$d ahead</string>
+    <string name="hold_h_now">Now</string>
+    <string name="hold_h_said">%1$s, step %2$d of %3$d</string>
+
+    <!-- The hex card. -->
+    <string name="hold_x_open">Show hex details</string>
+    <string name="hold_x_ways">Ways to write it</string>
+    <string name="hold_x_lower">Lower case</string>
+    <string name="hold_x_upper">Upper case</string>
+    <string name="hold_x_alpha">With alpha</string>
+    <string name="hold_x_short">Short</string>
+    <string name="hold_x_no_hash">Without #</string>
+    <string name="hold_x_android">Android hex</string>
+    <string name="hold_x_int">Android int</string>
+    <string name="hold_x_close">Shorter, close by</string>
+    <string name="hold_x_short3">Nearest 3-digit hex</string>
+    <string name="hold_x_websafe">Nearest web-safe</string>
+    <string name="hold_x_bytes">Byte by byte</string>
+    <string name="hold_x_byte_said">%1$s: %2$s in hex, %3$d of 255</string>
+
+    <!-- The name card. -->
+    <string name="hold_n_open">Show names</string>
+    <string name="hold_n_nearest">Nearest names</string>
+    <string name="hold_n_off">Colour names are off in Settings.</string>
+    <string name="hold_n_plain">In plain words</string>
+    <string name="hold_n_light">Lightness</string>
+    <string name="hold_n_chroma">Chroma</string>
+    <string name="hold_n_hue">Hue</string>
+    <string name="hold_n_copy">Copy</string>
+    <string name="hold_n_name">Name</string>
+    <string name="hold_n_name_hex">Name and hex</string>
+</resources>

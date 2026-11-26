@@ -142,15 +142,17 @@ fun PickScreen(open: (String) -> Unit) {
             val c = Parse.colour(text) ?: Parse.all(text).firstOrNull()?.colour
             if (c != null) { session.commit(c); haptics.confirm(); host.remember(c, com.wasimaster.wmchroma.data.Source.PASTE) } else { haptics.reject(); host.say(context.getString(R.string.no_colour_in, text.take(40))) }
         }) { Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste)) }
-        IconButton(onClick = { if (session.undo()) haptics.click() }, enabled = session.canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo)) }
-        IconButton(onClick = { if (session.redo()) haptics.click() }, enabled = session.canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo)) }
+        // A hold on either opens the history; see HoldCards.kt.
+        UndoRedoButtons()
     }) {
         // Lazy, so a drag lays out and draws only the rows on screen: the slider sets and the
         // format list below the fold would otherwise re-measure their text on every frame.
         val names = rememberNames() ?: com.wasimaster.wmchroma.engine.names.Names.Empty
         val formats = shownFormats(p, names)
         val modelSpace = Picker.of(p[S.model]).space
-        val sliderSets = SLIDER_SPACES.filter { it.first in p[S.sliders] && it.second != modelSpace }
+        // Every chosen set keeps its row; the one the picker's own sliders already show folds
+        // away inside it, so a switch of picker moves nothing below in a jump.
+        val sliderSets = SLIDER_SPACES.filter { it.first in p[S.sliders] }
         val list = rememberLazyListState()
         // Once the big swatch has scrolled away, a slim bar keeps the colour being edited in view.
         val headerGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
@@ -168,7 +170,7 @@ fun PickScreen(open: (String) -> Unit) {
                 LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item("header") { Header(session.colour, onEdit = { entering = true }) }
                     item("recent") { Recent() }
-                    items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
+                    items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour, shown = space != modelSpace) }
                     item("formats") {
                         Spacer(Modifier.height(16.dp))
                         Text(stringResource(R.string.formats), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -187,7 +189,7 @@ fun PickScreen(open: (String) -> Unit) {
             item("header") { Header(session.colour, onEdit = { entering = true }) }
             item("editor") { Column { Editor() } }
             item("recent") { Recent() }
-            items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour) }
+            items(sliderSets, key = { "sliders-" + it.first }) { (_, space) -> SliderSet(space, session.colour, shown = space != modelSpace) }
             item("formats") {
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.formats), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -226,7 +228,7 @@ private fun MiniBar(colour: Colour) {
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
-            GamutTag(colour)
+            GamutChip(colour)
         }
     }
 }
@@ -298,24 +300,23 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    hex,
-                    Modifier.weight(1f, fill = false).combinedClickable(onClickLabel = stringResource(R.string.edit), onClick = onEdit),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                HexText(colour, hex, onEdit, Modifier.weight(1f, fill = false))
                 IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Edit, stringResource(R.string.entry_title), Modifier.size(20.dp)) }
                 val copyLabel = stringResource(R.string.copy_value, format.label)
-                IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp).semantics { contentDescription = copyLabel }) { CopyGlyph(copies) }
+                CopyHoldButton(
+                    colour, copies, copyLabel,
+                    onCopy = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
+                    onCopied = { copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
+                )
             }
-            Text(name ?: Describe.plain(colour), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NameText(colour)
             Spacer(Modifier.height(6.dp))
             // One line that never wraps, so the header keeps its height whatever the tag says.
             Row(
                 Modifier.heightIn(min = 30.dp).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                GamutTag(colour)
+                GamutChip(colour)
                 if (p[S.pickContrast] == "compact") ContrastChip(colour)
             }
         }
@@ -359,34 +360,6 @@ private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, la
             }
         }
     }
-}
-
-@Composable
-private fun GamutTag(c: Colour) {
-    val host = LocalHost.current
-    val g = fits(c)
-    // What the split swatch means, on tap: said in a message, so the header never changes height
-    // as a drag crosses the sRGB edge (which moved the plane under the finger and made it flicker).
-    val note = stringResource(R.string.outside_note)
-    val explain = stringResource(R.string.gamut_explain)
-    val text = stringResource(
-        when (g) {
-            Gamut.SRGB -> R.string.gamut_srgb
-            Gamut.DISPLAY_P3 -> R.string.gamut_p3
-            Gamut.REC2020 -> R.string.gamut_2020
-            null -> R.string.gamut_none
-        },
-    )
-    val cc = LocalChromaColors.current
-    val warn = g != Gamut.SRGB
-    Text(
-        text,
-        Modifier.clip(SquircleShape(8.dp)).background(if (warn) cc.warn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (warn) Modifier.clickable(role = Role.Button, onClickLabel = explain) { host.say(note) } else Modifier)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = if (warn) cc.warn else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /** "Aa" in the colour on the backgrounds the person chose, with the measure they chose. */
@@ -496,36 +469,77 @@ fun PickerPanel(
     // Every picker's area has the same shape, so switching between them moves nothing below.
     // Where height is short (a phone on its side), the area is held to [areaMaxHeight] and centred.
     val area = (if (areaMaxHeight == androidx.compose.ui.unit.Dp.Unspecified) Modifier else Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = areaMaxHeight * aspect + 32.dp))
-        .padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(aspect).then(if (tour) Modifier.coachTarget("pick-area") else Modifier)
-    val plane = picker.plane
-    when {
-        plane != null -> PlaneView(
-            plane = plane, hue = plane.fixedOf(colour, hue), colour = colour,
-            words = PlaneWords(
-                stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
-                stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.plane_whole),
-                outside = stringResource(R.string.plane_outside),
-            ),
-            describe = describe, modifier = area,
-            showFence = p[S.fence], useP3 = p[S.fenceP3],
-            onChange = onPreview,
-            onCommit = onCommit,
-        )
-        picker == Picker.WHEEL -> WheelView(
-            colour = colour, fallbackHue = hue,
-            words = WheelWords(stringResource(R.string.wheel_name), stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.wheel_hue_up), stringResource(R.string.wheel_hue_down)),
-            describe = describe, modifier = area,
-            onChange = onPreview,
-            onCommit = onCommit,
-        )
-        picker == Picker.GRID -> GridPicker(colour, describe, area, onPreview = onPreview, onPick = onCommit)
+        .padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(aspect).then(if (tour && picker != Picker.RGB) Modifier.coachTarget("pick-area") else Modifier)
+    PickerArea(picker, colour, hue, area) { pk, handoff ->
+        val plane = pk.plane
+        when {
+            plane != null -> PlaneView(
+                plane = plane, hue = plane.fixedOf(colour, hue), colour = colour,
+                words = PlaneWords(
+                    stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
+                    stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.plane_whole),
+                    outside = stringResource(R.string.plane_outside),
+                ),
+                describe = describe, modifier = Modifier.fillMaxSize(),
+                showFence = p[S.fence], useP3 = p[S.fenceP3],
+                handoff = handoff,
+                onChange = onPreview,
+                onCommit = onCommit,
+            )
+            pk == Picker.WHEEL -> WheelView(
+                colour = colour, fallbackHue = hue,
+                words = WheelWords(stringResource(R.string.wheel_name), stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.wheel_hue_up), stringResource(R.string.wheel_hue_down)),
+                describe = describe, modifier = Modifier.fillMaxSize(),
+                handoff = handoff,
+                onChange = onPreview,
+                onCommit = onCommit,
+            )
+            pk == Picker.GRID -> GridPicker(colour, describe, Modifier.fillMaxSize(), onPreview = onPreview, onPick = onCommit)
+        }
     }
-    if (picker != Picker.RGB) Spacer(Modifier.height(8.dp))
-    val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        // One set of sliders, for the model of the picker above, in that model's own order:
-        // H S V under the square, L C H under OKLCH. Other models' sets are opt-in, in settings.
-        picker.space?.let { space ->
+        ModelSliders(picker.space, colour, committed, hue, onHue, onPreview, onCommit)
+        // Opacity is out of the way until asked for, or until the colour is see-through.
+        if (allowAlpha && (p[S.showAlpha] || colour.alpha < 0.999)) {
+            val alphaName = channelName(colour.space, 3)
+            ChannelSlider(
+                colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
+                spokenLabel = alphaName, editLabel = stringResource(R.string.slider_type_value, alphaName),
+                onChange = onPreview, onCommit = onCommit,
+            )
+        }
+    }
+}
+
+/**
+ * One set of sliders, for the model of the picker above, in that model's own order: H S V under
+ * the square, L C H under OKLCH. Other models' sets are opt-in, in settings. A picker of another
+ * model turns each slider into the new one's in its place, the thumbs travelling; the grid has
+ * none, so they fold away under it and unfold again after.
+ */
+@Composable
+private fun ModelSliders(
+    model: Space?,
+    colour: Colour,
+    committed: Colour,
+    hue: Double,
+    onHue: (Double) -> Unit,
+    onPreview: (Colour) -> Unit,
+    onCommit: (Colour) -> Unit,
+) {
+    val p = LocalHost.current.prefs
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
+    val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
+    // Kept while the sliders fold away, so they leave showing what they showed.
+    val last = remember { arrayOfNulls<Space>(1) }
+    if (model != null) last[0] = model
+    androidx.compose.animation.AnimatedVisibility(
+        model != null,
+        enter = androidx.compose.animation.fadeIn(motion.fadeIn()) + androidx.compose.animation.expandVertically(motion.glide()),
+        exit = androidx.compose.animation.fadeOut(motion.fadeOut()) + androidx.compose.animation.shrinkVertically(motion.glide()),
+    ) {
+        val space = last[0] ?: return@AnimatedVisibility
+        Column {
             val inSpace = colour.to(space).let { s -> if (space.hueIndex >= 0 && s[space.hueIndex].isNaN()) s.with(space.hueIndex, hue) else s }
             val anchorHue = if (space.hueIndex >= 0) committed.to(space)[space.hueIndex].takeIf { !it.isNaN() } ?: hue else 0.0
             val detents = remember(p[S.detents], p[S.detentStep], space, anchorHue, tray) {
@@ -544,15 +558,6 @@ fun PickerPanel(
                     onCommit = { c -> if (isHue) onHue(c[i]); onCommit(c) },
                 )
             }
-        }
-        // Opacity is out of the way until asked for, or until the colour is see-through.
-        if (allowAlpha && (p[S.showAlpha] || colour.alpha < 0.999)) {
-            val alphaName = channelName(colour.space, 3)
-            ChannelSlider(
-                colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
-                spokenLabel = alphaName, editLabel = stringResource(R.string.slider_type_value, alphaName),
-                onChange = onPreview, onCommit = onCommit,
-            )
         }
     }
 }
@@ -614,21 +619,29 @@ private fun hueTrack(space: Space, c: Colour): Colour = when (space) {
 
 /** Three sliders for one space, each track showing what its coordinate would do. */
 @Composable
-private fun SliderSet(space: Space, colour: Colour) {
+private fun SliderSet(space: Space, colour: Colour, shown: Boolean) {
     val session = LocalHost.current.session
     val p = LocalHost.current.prefs
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
     val c = colour.to(space).let { s -> if (space.hueIndex >= 0 && s[space.hueIndex].isNaN()) s.with(space.hueIndex, session.hue) else s }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp).animateContentSize()) {
-        Text(space.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        for (i in 0..2) {
-            val ch = space.channels[i]
-            val spokenName = channelName(space, i)
-            ChannelSlider(
-                c, i, ch.label.take(1).let { if (space == Space.OKLCH || space == Space.LCH || space == Space.HCT) ch.id.uppercase() else it }, channelText(space, i, c[i], p[S.precision]),
-                spokenLabel = spokenName, editLabel = stringResource(R.string.slider_type_value, spokenName),
-                scale = com.wasimaster.wmchroma.ui.common.channelScale(space, i),
-                onChange = { session.preview(it) }, onCommit = { session.commit(it) },
-            )
+    // Folded away while the picker's own sliders are this set, unfolding when they become another.
+    androidx.compose.animation.AnimatedVisibility(
+        shown,
+        enter = androidx.compose.animation.fadeIn(motion.fadeIn()) + androidx.compose.animation.expandVertically(motion.glide()),
+        exit = androidx.compose.animation.fadeOut(motion.fadeOut()) + androidx.compose.animation.shrinkVertically(motion.glide()),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp).animateContentSize()) {
+            Text(space.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            for (i in 0..2) {
+                val ch = space.channels[i]
+                val spokenName = channelName(space, i)
+                ChannelSlider(
+                    c, i, ch.label.take(1).let { if (space == Space.OKLCH || space == Space.LCH || space == Space.HCT) ch.id.uppercase() else it }, channelText(space, i, c[i], p[S.precision]),
+                    spokenLabel = spokenName, editLabel = stringResource(R.string.slider_type_value, spokenName),
+                    scale = com.wasimaster.wmchroma.ui.common.channelScale(space, i),
+                    onChange = { session.preview(it) }, onCommit = { session.commit(it) },
+                )
+            }
         }
     }
 }

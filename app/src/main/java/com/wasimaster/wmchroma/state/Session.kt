@@ -3,6 +3,7 @@ package com.wasimaster.wmchroma.state
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.wasimaster.wmchroma.engine.Colour
@@ -39,8 +40,41 @@ class Session(initial: Colour = DEFAULT) {
     /** Called after each commit, so the store can keep it. */
     var onCommit: ((Colour) -> Unit)? = null
 
+    /** Moves on at every step, even one that lands on an equal colour, so a view of [behind] and [ahead] redraws. */
+    var version by mutableIntStateOf(0)
+        private set
+
     private val past = ArrayDeque<Colour>()
     private val future = ArrayDeque<Colour>()
+
+    /** The steps Undo walks back through, oldest first. Read with [version]. */
+    val behind: List<Colour> get() = past.toList()
+
+    /** The steps Redo walks forward through, the next one first. Read with [version]. */
+    val ahead: List<Colour> get() = future.asReversed().toList()
+
+    /**
+     * Moves [steps] along the history in one go, back when negative, as that many presses of
+     * Undo or Redo would, but with one commit at the end so the store keeps only where it lands.
+     */
+    fun jump(steps: Int): Boolean {
+        var to = committed
+        var moved = 0
+        if (steps < 0) {
+            while (moved < -steps) {
+                val prev = past.removeLastOrNull() ?: break
+                future.addLast(to); to = prev; moved++
+            }
+        } else {
+            while (moved < steps) {
+                val next = future.removeLastOrNull() ?: break
+                past.addLast(to); to = next; moved++
+            }
+        }
+        if (moved == 0) return false
+        set(to)
+        return true
+    }
 
     /** A change in progress. */
     fun preview(c: Colour) {
@@ -78,6 +112,7 @@ class Session(initial: Colour = DEFAULT) {
         canUndo = past.isNotEmpty()
         canRedo = future.isNotEmpty()
         previous = past.lastOrNull()
+        version++
         onCommit?.invoke(c)
     }
 

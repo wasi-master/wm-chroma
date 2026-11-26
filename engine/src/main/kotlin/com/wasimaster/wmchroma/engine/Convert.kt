@@ -84,8 +84,8 @@ internal object Convert {
     /** Below this chroma an OKLCH hue is powerless. */
     const val OK_ACHROMATIC = 4e-6
     const val LCH_ACHROMATIC = 4e-4
-    private const val EPS_LAB = 216.0 / 24389.0
-    private const val KAPPA = 24389.0 / 27.0
+    internal const val EPS_LAB = 216.0 / 24389.0
+    internal const val KAPPA = 24389.0 / 27.0
 
     fun mul(m: DoubleArray, a: Double, b: Double, c: Double, out: DoubleArray) {
         val x = m[0] * a + m[1] * b + m[2] * c
