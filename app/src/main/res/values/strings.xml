@@ -57,6 +57,8 @@
     <string name="plane_darker">Darker</string>
     <string name="plane_more">More vivid</string>
     <string name="plane_less">Less vivid</string>
+    <string name="plane_whole">Show the whole plane</string>
+    <string name="plane_outside">Beyond this picker</string>
     <string name="ch_hue">H</string>
     <string name="ch_alpha">A</string>
     <string name="diagnostics">Colour on this screen</string>
@@ -73,4 +75,8 @@
     <string name="diag_track">Slider</string>
     <string name="diag_srgb">sRGB red</string>
     <string name="soon">Arrives in a later step of this build.</string>
+    <!-- The label Android shows for what was copied. -->
+    <string name="clip_colour">Colour</string>
+    <!-- True in values-en-rUS: the plain colour words made in code ("grey", "greyish") follow it. -->
+    <bool name="us_spelling">false</bool>
 </resources>

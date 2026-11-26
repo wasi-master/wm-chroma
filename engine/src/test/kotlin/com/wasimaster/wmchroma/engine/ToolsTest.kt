@@ -261,6 +261,27 @@ class ToolsTest {
         assertTrue((0 until 33).all { p3[it] >= edge[it] - 1e-6 })
     }
 
+    @Test fun lchEdgeHoldsAtEveryLightness() {
+        // Between the fence's rows the edge can be wider or narrower; the exact one is never past sRGB.
+        for (hue in listOf(20.0, 140.0, 260.0, 320.0)) for (k in 1 until 200) {
+            val v = k / 200.0
+            val c = PlaneRenderer.edgeChroma(Plane.LCH, hue, v, Gamut.SRGB)
+            assertTrue("hue $hue v $v", Colour(Space.LCH, 100 * (1 - v), c, hue).inGamut(Gamut.SRGB, 1e-6))
+            assertTrue("hue $hue v $v", !Colour(Space.LCH, 100 * (1 - v), c + 0.5, hue).inGamut(Gamut.SRGB, 1e-6))
+        }
+    }
+
+    @Test fun bledPlaneIsOpaqueAndMatchesInside() {
+        val w = 32; val h = 32
+        val cut = ByteArray(w * h * 4); val bled = ByteArray(w * h * 4)
+        PlaneRenderer.render(Plane.LCH, 140.0, w, h, Gamut.SRGB, cut)
+        PlaneRenderer.render(Plane.LCH, 140.0, w, h, Gamut.SRGB, bled, bleed = true)
+        for (i in 0 until w * h) {
+            assertEquals(-1, bled[i * 4 + 3].toInt())
+            if (cut[i * 4 + 3].toInt() == -1) for (k in 0..2) assertTrue(abs((cut[i * 4 + k].toInt() and 0xFF) - (bled[i * 4 + k].toInt() and 0xFF)) <= 1)
+        }
+    }
+
     @Test fun quantiseFindsTheBlocks() {
         val w = 60; val h = 30
         val img = IntArray(w * h) { i -> if (i % w < 20) 0xFFFF0000.toInt() else if (i % w < 40) 0xFF00AA00.toInt() else 0xFF0000FF.toInt() }

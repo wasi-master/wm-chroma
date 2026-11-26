@@ -85,6 +85,14 @@ data class Colour(val space: Space, val c1: Double, val c2: Double, val c3: Doub
         return c.c1 in -eps..1 + eps && c.c2 in -eps..1 + eps && c.c3 in -eps..1 + eps
     }
 
+    /**
+     * True when [g] can show this colour as it is asked for. As [inGamut], except for HCT: an HCT
+     * colour always lands in sRGB, at the nearest chroma it has, so it is reachable only when that
+     * chroma is the one asked for, whatever [g] is.
+     */
+    fun reachable(g: Gamut = Gamut.SRGB): Boolean =
+        if (space == Space.HCT) c2 <= HctEdge.maxChroma(if (c1.isNaN()) 0.0 else c1, c3) + HctEdge.SLACK else inGamut(g, 1e-6)
+
     /** The nearest colour inside [g] by CSS Color 4's chroma reduction, in [g]'s space. */
     fun mapped(g: Gamut = Gamut.SRGB): Colour = GamutMap.map(this, g)
 

@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -62,9 +64,45 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.abs
 
 private data class TrackKey(val base: Colour, val channel: Int, val gamut: Gamut, val deep: Boolean)
+
+/**
+ * A track's picture and where it is not the real colour: [outside] holds the stretches (as
+ * fractions of the width) that the screen cannot show, drawn with a stand-in and hatched over;
+ * [srgbEdges] the points where a wider screen's track crosses out of sRGB, which hex and rgb() give.
+ */
+private class TrackImage(val image: ImageBitmap?, val outside: List<Pair<Float, Float>>, val srgbEdges: List<Float>)
+
+/** The stretches of [inside] that are false, as fractions of its length, each pixel a whole step wide. */
+private fun runsOutside(inside: BooleanArray): List<Pair<Float, Float>> {
+    val out = ArrayList<Pair<Float, Float>>()
+    var start = -1
+    for (x in 0..inside.size) {
+        val outHere = x < inside.size && !inside[x]
+        if (outHere && start < 0) start = x
+        if (!outHere && start >= 0) { out += start.toFloat() / inside.size to x.toFloat() / inside.size; start = -1 }
+    }
+    return out
+}
 
 private const val TRACK_PX = 120
 
@@ -82,6 +120,10 @@ private val FINE = floatArrayOf(1f, 0.5f, 0.25f, 0.1f)
  * Tapping the value at the end edits it as a number; [scale] is how the shown number relates to
  * the stored one (255 for sRGB channels, 100 for percentages).
  *
+ * [label] is the letter shown; [spokenLabel] the whole name a screen reader says ("Hue", not
+ * "H"), and [editLabel] the action of typing a value. With focus, the arrow keys move the thumb
+ * a hundredth of the range, a tenth with Shift.
+ *
  * [trackColour] supplies the other coordinates the track is drawn with, when [colour]'s own
  * would make it useless: a hue track for black is black from end to end.
  */
@@ -92,6 +134,8 @@ fun ChannelSlider(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    spokenLabel: String = label,
+    editLabel: String = spokenLabel,
     detents: List<Double> = emptyList(),
     detentPull: Double = 0.0,
     trackColour: Colour = colour,
@@ -109,13 +153,21 @@ fun ChannelSlider(
     val motion = LocalMotion.current
     // The track depends on the other coordinates only: normalise this one away so a drag along it does not re-render it.
     val trackBase = if (isAlpha) trackColour.copy(alpha = 1.0) else trackColour.with(channel, min)
-    val image by rememberRendered(TrackKey(trackBase, channel, display, LocalDeepColour.current)) { k ->
-        when {
-            k.channel == 3 -> null
+    val rendered by rememberRendered(TrackKey(trackBase, channel, display, LocalDeepColour.current)) { k ->
+        if (k.channel == 3) return@rememberRendered null
+        val image = when {
             k.deep -> FloatArray(TRACK_PX * 4).also { PlaneRenderer.trackLinear(k.base, k.channel, TRACK_PX, k.gamut, it) }.let { linearToBitmap(it, TRACK_PX, 1) }
             else -> ByteArray(TRACK_PX * 4).also { PlaneRenderer.track(k.base, k.channel, TRACK_PX, k.gamut, it) }.let { rgbaToBitmap(it, TRACK_PX, 1, k.gamut) }
         }
+        val shown = BooleanArray(TRACK_PX).also { PlaneRenderer.trackInside(k.base, k.channel, TRACK_PX, k.gamut, it) }
+        val edges = if (k.gamut == Gamut.SRGB) emptyList() else {
+            val srgb = BooleanArray(TRACK_PX).also { PlaneRenderer.trackInside(k.base, k.channel, TRACK_PX, Gamut.SRGB, it) }
+            // Only where both sides are real: past the screen's own edge the hatching says enough.
+            (1 until TRACK_PX).filter { x -> srgb[x] != srgb[x - 1] && shown[x] && shown[x - 1] }.map { it.toFloat() / TRACK_PX }
+        }
+        TrackImage(image, runsOutside(shown), edges)
     }
+    val image = rendered?.image
     val solid = colour.copy(alpha = 1.0).shown()
     val fill = colour.shown()
     val raw = colour[channel]
@@ -149,14 +201,17 @@ fun ChannelSlider(
         return latest.with(channel, out)
     }
 
-    Row(modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(28.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val keys = remember { MutableInteractionSource() }
+    val focused by keys.collectIsFocusedAsState()
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The letter is for the eye; the track below says the whole name.
+        Text(label, Modifier.widthIn(min = 28.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Box(
             Modifier
                 .weight(1f)
-                .height(44.dp)
+                .height(48.dp)
                 .semantics {
-                    contentDescription = label
+                    contentDescription = spokenLabel
                     stateDescription = value
                     progressBarRangeInfo = ProgressBarRangeInfo(current.toFloat(), min.toFloat()..max.toFloat())
                     setProgress { target ->
@@ -164,6 +219,20 @@ fun ChannelSlider(
                         commit(c); true
                     }
                 }
+                .onKeyEvent { e ->
+                    val dir = when (e.key) {
+                        Key.DirectionRight -> 1; Key.DirectionUp -> 1
+                        Key.DirectionLeft -> -1; Key.DirectionDown -> -1
+                        else -> return@onKeyEvent false
+                    }
+                    if (e.type != KeyEventType.KeyDown) return@onKeyEvent true
+                    val step = (max - min) * (if (e.isShiftPressed) 0.1 else 0.01)
+                    val now = latest[channel].let { if (it.isNaN()) min else it }
+                    commit(latest.with(channel, (now + dir * step).coerceIn(min, max)))
+                    true
+                }
+                .focusable(interactionSource = keys)
+                .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier)
                 .pointerInput(channel, min, max) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
@@ -212,6 +281,7 @@ fun ChannelSlider(
                     } else {
                         drawRect(cc.surround)
                         image?.let { drawImage(it, srcOffset = IntOffset.Zero, srcSize = IntSize(TRACK_PX, 1), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low) }
+                        rendered?.let { hatch(it) }
                     }
                 }
                 for (d in detents) {
@@ -227,7 +297,7 @@ fun ChannelSlider(
                 colourBubble(Offset(cx, size.height / 2), fill, ((grow - 1f) / 0.15f).coerceIn(0f, 1f), cc.checkerA)
             }
         }
-        ValueField(value, label, Modifier.width(64.dp).padding(start = 8.dp)) { typed ->
+        ValueField(value, spokenLabel, editLabel, Modifier.widthIn(min = 64.dp).padding(start = 8.dp)) { typed ->
             val n = typed.filter { it.isDigit() || it == '.' || it == '-' || it == ',' }.replace(',', '.').toDoubleOrNull() ?: return@ValueField
             val unit = if (isAlpha) 100.0 else scale
             commit(latest.with(channel, (n / unit).coerceIn(min, max)))
@@ -237,15 +307,19 @@ fun ChannelSlider(
 
 /** The number at the end of a slider; a tap turns it into a field to type a value into. */
 @Composable
-private fun ValueField(value: String, label: String, modifier: Modifier, onDone: (String) -> Unit) {
+private fun ValueField(value: String, label: String, editLabel: String, modifier: Modifier, onDone: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface)
     if (!editing) {
         Text(
             value,
-            modifier.clickable(onClickLabel = label) { editing = true },
+            modifier
+                .minimumInteractiveComponentSize()
+                .clickable(role = Role.Button, onClickLabel = editLabel) { editing = true }
+                .semantics { contentDescription = label; stateDescription = value },
             style = style,
             maxLines = 1,
+            overflow = TextOverflow.Visible,
         )
         return
     }
@@ -257,6 +331,7 @@ private fun ValueField(value: String, label: String, modifier: Modifier, onDone:
     BasicTextField(
         field, { field = it },
         modifier
+            .semantics { contentDescription = label }
             .focusRequester(focus)
             .onFocusChanged { if (it.isFocused) focused = true else if (focused) finish() },
         textStyle = style,
@@ -274,4 +349,34 @@ private fun ValueField(value: String, label: String, modifier: Modifier, onDone:
         },
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/**
+ * Diagonal lines over the stretches of a track the screen cannot show, light over dark so they
+ * read on any colour, and a dashed tick where a wide screen's track leaves sRGB. The lines keep
+ * one pitch along the whole track, so two stretches never look out of step.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.hatch(t: TrackImage) {
+    val h = size.height
+    val pitch = 5.dp.toPx()
+    val shade = Color.Black.copy(alpha = 0.35f)
+    val light = Color.White.copy(alpha = 0.75f)
+    for ((a, b) in t.outside) {
+        val x0 = a * size.width; val x1 = b * size.width
+        clipRect(x0, 0f, x1, h) {
+            drawRect(Color.Black.copy(alpha = 0.12f))
+            var x = kotlin.math.floor((x0 - h) / pitch) * pitch
+            while (x < x1) {
+                drawLine(shade, Offset(x + 1.dp.toPx(), h), Offset(x + h + 1.dp.toPx(), 0f), 1.5.dp.toPx())
+                drawLine(light, Offset(x, h), Offset(x + h, 0f), 1.dp.toPx())
+                x += pitch
+            }
+        }
+    }
+    val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))
+    for (e in t.srgbEdges) {
+        val x = e * size.width
+        drawLine(shade, Offset(x + 1.dp.toPx(), h * 0.12f), Offset(x + 1.dp.toPx(), h * 0.88f), 1.5.dp.toPx(), pathEffect = dash)
+        drawLine(light, Offset(x, h * 0.12f), Offset(x, h * 0.88f), 1.5.dp.toPx(), pathEffect = dash)
+    }
 }

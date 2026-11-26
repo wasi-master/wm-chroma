@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.engine
 
+import com.materialkolor.hct.Hct
 import kotlin.math.sqrt
 
 /** OKLab distance, the measure CSS gamut mapping stops on. */
@@ -88,4 +89,17 @@ object GamutEdge {
         rgbLinear[0] >= -eps && rgbLinear[0] <= 1 + eps &&
             rgbLinear[1] >= -eps && rgbLinear[1] <= 1 + eps &&
             rgbLinear[2] >= -eps && rgbLinear[2] <= 1 + eps
+}
+
+/** Where sRGB ends in HCT, which is made from sRGB: the most chroma a hue has at each tone. */
+object HctEdge {
+    /** How far past the edge a chroma may be and still count as on it: HCT lands on 8-bit colours. */
+    const val SLACK = 0.5
+
+    /** The largest HCT chroma at [hue] and [tone] (0 to 100) that sRGB holds. */
+    fun maxChroma(hue: Double, tone: Double): Double {
+        if (tone <= 0.0 || tone >= 100.0) return 0.0
+        // Asked for more chroma than there is, Material's solver gives the most there is at that hue and tone.
+        return Hct.from(hue, 200.0, tone).chroma
+    }
 }

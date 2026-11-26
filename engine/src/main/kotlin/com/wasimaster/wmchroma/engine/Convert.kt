@@ -351,4 +351,17 @@ internal object Convert {
         }
         mul(m, out[0], out[1], out[2], out)
     }
+
+    /** As [oklchToLinear], from CIE LCH (D50): no [Colour] made, for renderers that do this per pixel. */
+    fun lchToLinear(l: Double, c: Double, hDeg: Double, gamut: Gamut, out: DoubleArray) {
+        val h = Math.toRadians(hDeg)
+        labToXyzD50(l, c * cos(h), c * sin(h), out)
+        mul(D50_TO_D65, out[0], out[1], out[2], out)
+        val m = when (gamut) {
+            Gamut.SRGB -> XYZ_TO_LIN_SRGB
+            Gamut.DISPLAY_P3 -> XYZ_TO_LIN_P3
+            Gamut.REC2020 -> XYZ_TO_LIN_2020
+        }
+        mul(m, out[0], out[1], out[2], out)
+    }
 }

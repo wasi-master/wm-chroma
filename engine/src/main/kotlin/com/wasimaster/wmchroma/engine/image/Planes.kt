@@ -4,6 +4,8 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Convert
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.GamutEdge
+import com.wasimaster.wmchroma.engine.HctEdge
+import com.wasimaster.wmchroma.engine.Okhsv
 import com.wasimaster.wmchroma.engine.Space
 import kotlin.math.roundToInt
 
@@ -21,8 +23,20 @@ enum class Plane(val id: String, val space: Space) {
 
     HSL("hsl", Space.HSL),
 
+    /**
+     * The square again, in Okhsv: saturation across, value down, at one OKLCH hue. All of sRGB at
+     * that hue and nothing else, with the hue holding as it is seen from corner to corner.
+     */
+    OKHSV("okhsv", Space.OKLCH),
+
     /** Chroma across, lightness down, at one CIE LCH hue. */
     LCH("lch", Space.LCH),
+
+    /**
+     * Chroma across, tone down, at one HCT hue: Material's own space, where tone is the lightness
+     * its contrast rules count in. HCT is made from sRGB, so the plane holds sRGB only.
+     */
+    HCT("hct", Space.HCT),
 
     /** Every hue across, light to dark down, at one HSL saturation: the whole range at a glance. */
     SPECTRUM("spectrum", Space.HSL),
@@ -42,9 +56,12 @@ enum class Plane(val id: String, val space: Space) {
     /** The largest chroma the plane spans, so P3's reds fit with a margin. */
     val maxChroma: Double get() = when (this) {
         OKLCH -> 0.37
-        LCH -> 150.0
+        LCH, HCT -> 150.0
         else -> 1.0
     }
+
+    /** True for the planes with chroma across, whose right side runs past what a screen can show. */
+    val hasEdge: Boolean get() = this == OKLCH || this == LCH || this == HCT
 
     /** The chroma at the right edge: [maxChroma] unless a picker zooms to the gamut it shows. */
     fun colourAt(u: Double, v: Double, hue: Double, alpha: Double = 1.0, span: Double = maxChroma): Colour = when (this) {
@@ -52,18 +69,37 @@ enum class Plane(val id: String, val space: Space) {
         LCH -> Colour(Space.LCH, (1 - v) * 100, u * span, hue, alpha)
         HSV -> Colour(Space.HSV, hue, u, 1 - v, alpha)
         HSL -> Colour(Space.HSL, hue, u, 1 - v, alpha)
+        OKHSV -> Okhsv.toOklch(hue, u, 1 - v, alpha)
+        HCT -> Colour(Space.HCT, hue, u * span, (1 - v) * 100, alpha)
         SPECTRUM -> Colour(Space.HSL, u * 360, hue, 1 - v, alpha)
     }
 
     /** Where [c] sits on this plane, as (u, v); the hue is the caller's to read. */
-    fun position(c: Colour, span: Double = maxChroma): Pair<Double, Double> {
+    fun position(c: Colour, span: Double = maxChroma): Pair<Double, Double> =
+        rawPosition(c, span).let { (u, v) -> u.coerceIn(0.0, 1.0) to v.coerceIn(0.0, 1.0) }
+
+    /**
+     * As [position], but not held to the plane: a colour the sliders took past it (more chroma
+     * than the span, an Okhsv saturation over 1 for a colour outside sRGB) lands past 0 or 1.
+     */
+    fun rawPosition(c: Colour, span: Double = maxChroma): Pair<Double, Double> {
         val s = c.to(space)
         return when (this) {
-            OKLCH -> (s.c2 / span).coerceIn(0.0, 1.0) to (1 - s.c1).coerceIn(0.0, 1.0)
-            LCH -> (s.c2 / span).coerceIn(0.0, 1.0) to (1 - s.c1 / 100).coerceIn(0.0, 1.0)
-            HSV, HSL -> s.c2.coerceIn(0.0, 1.0) to (1 - s.c3).coerceIn(0.0, 1.0)
-            SPECTRUM -> ((if (s.c1.isNaN()) 0.0 else s.c1) / 360).coerceIn(0.0, 1.0) to (1 - s.c3).coerceIn(0.0, 1.0)
+            OKLCH -> s.c2 / span to 1 - s.c1
+            LCH -> s.c2 / span to 1 - s.c1 / 100
+            HSV, HSL -> s.c2 to 1 - s.c3
+            OKHSV -> Okhsv.of(s).let { (sat, value) -> sat to 1 - value }
+            HCT -> s.c2 / span to 1 - s.c3 / 100
+            SPECTRUM -> (if (s.c1.isNaN()) 0.0 else s.c1) / 360 to 1 - s.c3
         }
+    }
+
+    /** True when [c] lies past this plane's sides, so a thumb for it can only sit on the side. */
+    fun isOutside(c: Colour, span: Double = maxChroma): Boolean {
+        val (u, v) = rawPosition(c, span)
+        // Okhsv's fitted edge strays by a hair, so a colour on sRGB's edge can read a little over 1.
+        val slack = 0.004
+        return u < -slack || u > 1 + slack || v < -slack || v > 1 + slack
     }
 
     companion object {
@@ -76,29 +112,51 @@ enum class Plane(val id: String, val space: Space) {
  * sRGB and Display P3 alike), ready for a bitmap that carries that colour space. A pixel the
  * gamut cannot show is left transparent, so the page's neutral grey shows through and the
  * picker's edge is the gamut's edge.
+ *
+ * A plane can be rendered in part, for a picker that is zoomed in: `u0` and `v0` are the part's
+ * top-left corner on the plane and `part` its size, 1 being the whole plane.
+ *
+ * With `bleed`, a pixel past the edge is drawn in the colour at the edge of its row instead of
+ * left transparent. A picker that paints the outside over the picture as a smooth path wants
+ * this: scaled up, the pixels at the edge then blend into colour, not into nothing.
  */
 object PlaneRenderer {
-    fun render(plane: Plane, hue: Double, w: Int, h: Int, target: Gamut, out: ByteArray, span: Double = plane.maxChroma) {
+    fun render(
+        plane: Plane, hue: Double, w: Int, h: Int, target: Gamut, out: ByteArray, span: Double = plane.maxChroma,
+        u0: Double = 0.0, v0: Double = 0.0, part: Double = 1.0, bleed: Boolean = false,
+    ) {
         require(out.size >= w * h * 4)
         val lin = DoubleArray(3)
         val o = DoubleArray(3)
         for (y in 0 until h) {
-            val v = if (h == 1) 0.0 else y.toDouble() / (h - 1)
+            val v = v0 + part * (if (h == 1) 0.0 else y.toDouble() / (h - 1))
+            val hctEdge = if (plane == Plane.HCT) HctEdge.maxChroma(hue, (1 - v) * 100) else 0.0
+            val uMax = if (bleed && plane.hasEdge) edgeChroma(plane, hue, v, target) / span else Double.MAX_VALUE
             for (x in 0 until w) {
-                val u = if (w == 1) 0.0 else x.toDouble() / (w - 1)
+                val u = minOf(uMax, u0 + part * (if (w == 1) 0.0 else x.toDouble() / (w - 1)))
                 val i = (y * w + x) * 4
                 val inside = when (plane) {
                     Plane.OKLCH -> {
                         Convert.oklchToLinear(1 - v, u * span, hue, target, lin)
                         GamutEdge.inUnit(lin, 1e-6)
                     }
+                    Plane.LCH -> {
+                        Convert.lchToLinear((1 - v) * 100, u * span, hue, target, lin)
+                        GamutEdge.inUnit(lin, 1e-6)
+                    }
                     else -> {
                         val c = plane.colourAt(u, v, hue, span = span).to(target.space)
                         lin[0] = Convert.srgbToLinear(c.c1); lin[1] = Convert.srgbToLinear(c.c2); lin[2] = Convert.srgbToLinear(c.c3)
-                        c.c1 in -1e-6..1 + 1e-6 && c.c2 in -1e-6..1 + 1e-6 && c.c3 in -1e-6..1 + 1e-6
+                        when (plane) {
+                            // Okhsv's square is sRGB by its making; its fitted edge strays by a hair, which the encoding clips.
+                            Plane.OKHSV -> true
+                            // HCT always lands in sRGB, at the nearest chroma it has; past the edge that is not the colour asked for.
+                            Plane.HCT -> u * span <= hctEdge + HctEdge.SLACK
+                            else -> c.c1 in -1e-6..1 + 1e-6 && c.c2 in -1e-6..1 + 1e-6 && c.c3 in -1e-6..1 + 1e-6
+                        }
                     }
                 }
-                if (!inside) {
+                if (!inside && !bleed) {
                     out[i] = 0; out[i + 1] = 0; out[i + 2] = 0; out[i + 3] = 0
                     continue
                 }
@@ -120,7 +178,7 @@ object PlaneRenderer {
         for (x in 0 until w) {
             val t = if (w == 1) 0.0 else x.toDouble() / (w - 1)
             val c = base.with(channel, ch.min + t * (ch.max - ch.min)).copy(alpha = 1.0)
-            val ok = c.inGamut(target, 1e-6)
+            val ok = c.reachable(target)
             inside?.set(x, ok)
             val m = if (ok) c.to(target.space) else c.mapped(target)
             lin[0] = Convert.srgbToLinear(m.c1.coerceIn(0.0, 1.0)); lin[1] = Convert.srgbToLinear(m.c2.coerceIn(0.0, 1.0)); lin[2] = Convert.srgbToLinear(m.c3.coerceIn(0.0, 1.0))
@@ -135,14 +193,19 @@ object PlaneRenderer {
      * 8-bit steps, so a deep panel can show the plane's smooth ramps smoothly. Display P3 colours
      * come out with sRGB components above 1 or below 0, which the half-float bitmap keeps.
      */
-    fun renderLinear(plane: Plane, hue: Double, w: Int, h: Int, target: Gamut, out: FloatArray, span: Double = plane.maxChroma) {
+    fun renderLinear(
+        plane: Plane, hue: Double, w: Int, h: Int, target: Gamut, out: FloatArray, span: Double = plane.maxChroma,
+        u0: Double = 0.0, v0: Double = 0.0, part: Double = 1.0, bleed: Boolean = false,
+    ) {
         require(out.size >= w * h * 4)
         val lin = DoubleArray(3)
         val inT = DoubleArray(3)
         for (y in 0 until h) {
-            val v = if (h == 1) 0.0 else y.toDouble() / (h - 1)
+            val v = v0 + part * (if (h == 1) 0.0 else y.toDouble() / (h - 1))
+            val hctEdge = if (plane == Plane.HCT) HctEdge.maxChroma(hue, (1 - v) * 100) else 0.0
+            val uMax = if (bleed && plane.hasEdge) edgeChroma(plane, hue, v, target) / span else Double.MAX_VALUE
             for (x in 0 until w) {
-                val u = if (w == 1) 0.0 else x.toDouble() / (w - 1)
+                val u = minOf(uMax, u0 + part * (if (w == 1) 0.0 else x.toDouble() / (w - 1)))
                 val i = (y * w + x) * 4
                 val inside = when (plane) {
                     Plane.OKLCH -> {
@@ -150,19 +213,18 @@ object PlaneRenderer {
                         Convert.oklchToLinear(1 - v, u * span, hue, Gamut.SRGB, lin)
                         GamutEdge.inUnit(inT, 1e-6)
                     }
-                    Plane.HSV, Plane.HSL, Plane.SPECTRUM -> {
+                    Plane.HSV, Plane.HSL, Plane.SPECTRUM, Plane.OKHSV, Plane.HCT -> {
                         val c = plane.colourAt(u, v, hue, span = span).to(Space.SRGB)
                         lin[0] = Convert.srgbToLinear(c.c1); lin[1] = Convert.srgbToLinear(c.c2); lin[2] = Convert.srgbToLinear(c.c3)
-                        true
+                        plane != Plane.HCT || u * span <= hctEdge + HctEdge.SLACK
                     }
                     Plane.LCH -> {
-                        val c = plane.colourAt(u, v, hue, span = span)
-                        val l = c.to(Space.SRGB_LINEAR)
-                        lin[0] = l.c1; lin[1] = l.c2; lin[2] = l.c3
-                        c.inGamut(target, 1e-6)
+                        Convert.lchToLinear((1 - v) * 100, u * span, hue, target, inT)
+                        Convert.lchToLinear((1 - v) * 100, u * span, hue, Gamut.SRGB, lin)
+                        GamutEdge.inUnit(inT, 1e-6)
                     }
                 }
-                if (!inside) {
+                if (!inside && !bleed) {
                     out[i] = 0f; out[i + 1] = 0f; out[i + 2] = 0f; out[i + 3] = 0f
                     continue
                 }
@@ -177,38 +239,69 @@ object PlaneRenderer {
         for (x in 0 until w) {
             val t = if (w == 1) 0.0 else x.toDouble() / (w - 1)
             val c = base.with(channel, ch.min + t * (ch.max - ch.min)).copy(alpha = 1.0)
-            val m = (if (c.inGamut(target, 1e-6)) c else c.mapped(target)).to(Space.SRGB_LINEAR)
+            val m = (if (c.reachable(target)) c else c.mapped(target)).to(Space.SRGB_LINEAR)
             val i = x * 4
             out[i] = m.c1.toFloat(); out[i + 1] = m.c2.toFloat(); out[i + 2] = m.c3.toFloat(); out[i + 3] = 1f
         }
     }
 
-    /** The edge of [g] on an OKLCH plane at [hue], as u (0 to 1) for each of [rows] rows from the top. */
-    fun fence(hue: Double, g: Gamut, rows: Int, plane: Plane = Plane.OKLCH, span: Double = plane.maxChroma): DoubleArray {
-        val out = DoubleArray(rows)
-        when (plane) {
-            Plane.OKLCH -> {
-                GamutEdge.fence(hue, g, rows, out)
-                for (i in out.indices) out[i] = out[i] / span
-            }
-            Plane.LCH -> for (i in 0 until rows) {
-                val l = 100.0 * (1 - i.toDouble() / (rows - 1))
+    /**
+     * For each of [w] positions along [channel]'s track, as [track] sweeps it, whether the colour
+     * there is one [g] can show. Where it is not, the track draws a stand-in, and a slider hatches it.
+     */
+    fun trackInside(base: Colour, channel: Int, w: Int, g: Gamut, out: BooleanArray) {
+        val ch = base.space.channels[channel]
+        for (x in 0 until w) {
+            val t = if (w == 1) 0.0 else x.toDouble() / (w - 1)
+            out[x] = base.with(channel, ch.min + t * (ch.max - ch.min)).reachable(g)
+        }
+    }
+
+    /**
+     * The most chroma [plane] has at row [v] (0 at the top) and [hue] that [g] can show, in the
+     * plane's own chroma: OKLCH's, CIE LCH's or HCT's. HCT is made from sRGB, so its edge is sRGB's
+     * whatever [g] is. A plane without an edge gets its [Plane.maxChroma].
+     */
+    fun edgeChroma(plane: Plane, hue: Double, v: Double, g: Gamut): Double = when (plane) {
+        Plane.OKLCH -> GamutEdge.maxChroma(1 - v, hue, g)
+        Plane.LCH -> {
+            val l = 100.0 * (1 - v)
+            if (l <= 0.0 || l >= 100.0) 0.0 else {
+                val lin = DoubleArray(3)
                 var lo = 0.0; var hi = plane.maxChroma
-                repeat(22) {
+                repeat(24) {
                     val mid = (lo + hi) / 2
-                    if (Colour(Space.LCH, l, mid, hue).inGamut(g, 1e-6)) lo = mid else hi = mid
+                    Convert.lchToLinear(l, mid, hue, g, lin)
+                    if (GamutEdge.inUnit(lin, 1e-9)) lo = mid else hi = mid
                 }
-                out[i] = lo / span
+                lo
             }
-            // HSV and HSL are sRGB itself: the whole square is inside sRGB.
-            else -> out.fill(1.0)
+        }
+        Plane.HCT -> HctEdge.maxChroma(hue, (1 - v) * 100)
+        else -> plane.maxChroma
+    }
+
+    /**
+     * The edge of [g] on [plane] at [hue], as u (0 to 1 across [span]) for each of [rows] rows
+     * spread evenly from v = [v0] to v = [v0] + [part]; the whole plane, top to bottom, by default.
+     */
+    fun fence(
+        hue: Double, g: Gamut, rows: Int, plane: Plane = Plane.OKLCH, span: Double = plane.maxChroma,
+        v0: Double = 0.0, part: Double = 1.0,
+    ): DoubleArray {
+        val out = DoubleArray(rows)
+        // HSV and HSL are sRGB itself: the whole square is inside sRGB.
+        if (!plane.hasEdge) return out.also { it.fill(1.0) }
+        for (i in 0 until rows) {
+            val v = v0 + part * (if (rows == 1) 0.0 else i.toDouble() / (rows - 1))
+            out[i] = edgeChroma(plane, hue, v, g) / span
         }
         return out
     }
 
     /** The chroma span that just holds [g] at [hue], with a margin, so the gamut fills a plane's width. */
     fun span(plane: Plane, hue: Double, g: Gamut): Double {
-        if (plane != Plane.OKLCH && plane != Plane.LCH) return plane.maxChroma
+        if (!plane.hasEdge) return plane.maxChroma
         val e = fence(hue, g, 33, plane)
         return (e.max() * plane.maxChroma * 1.08).coerceIn(plane.maxChroma * 0.2, plane.maxChroma)
     }

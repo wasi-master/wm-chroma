@@ -15,8 +15,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -46,6 +62,9 @@ private val HUES = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Colo
  * from the centre, and a black veil for value.
  *
  * Hue 0 (red) sits at three o'clock and hues run clockwise, as on most wheels on phones.
+ *
+ * With focus, Left and Right turn the hue a degree (ten with Shift), Up and Down move toward the
+ * rim or the centre.
  */
 @Composable
 fun WheelView(
@@ -66,6 +85,8 @@ fun WheelView(
     var pressed by remember { mutableStateOf(false) }
     val ring by animateFloatAsState(if (pressed) 1.18f else 1f, motion.release(), label = "ring")
     val fill = colour.shown()
+    val keys = remember { MutableInteractionSource() }
+    val focused by keys.collectIsFocusedAsState()
 
     fun at(p: Offset, w: Float, h: Float, rimState: BooleanArray): Colour {
         val cx = w / 2; val cy = h / 2; val r = min(w, h) / 2
@@ -90,6 +111,21 @@ fun WheelView(
                     CustomAccessibilityAction(words.hueDown) { onCommit(hsv.with(0, (hsv.c1 + 350) % 360)); true },
                 )
             }
+            .onKeyEvent { e ->
+                val big = e.isShiftPressed
+                val h = latest
+                val next = when (e.key) {
+                    Key.DirectionRight -> h.with(0, (h.c1 + if (big) 10.0 else 1.0) % 360)
+                    Key.DirectionLeft -> h.with(0, (h.c1 + 360 - if (big) 10.0 else 1.0) % 360)
+                    Key.DirectionUp -> h.with(1, (h.c2 + if (big) 0.1 else 0.02).coerceAtMost(1.0))
+                    Key.DirectionDown -> h.with(1, (h.c2 - if (big) 0.1 else 0.02).coerceAtLeast(0.0))
+                    else -> return@onKeyEvent false
+                }
+                if (e.type == KeyEventType.KeyDown) commit(next)
+                true
+            }
+            .focusable(interactionSource = keys)
+            .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -125,9 +161,16 @@ fun WheelView(
         val s = hsv.c2.coerceIn(0.0, 1.0)
         val at = Offset(c.x + (r * s * cos(a)).toFloat(), c.y + (r * s * sin(a)).toFloat())
         val tr = 11.dp.toPx() * ring
-        drawCircle(fill, tr, at)
-        drawCircle(Color.White, tr, at, style = Stroke(3.dp.toPx()))
-        drawCircle(Color.Black.copy(alpha = 0.45f), tr + 1.5.dp.toPx(), at, style = Stroke(1.dp.toPx()))
+        val thumb: DrawScope.() -> Unit = {
+            drawCircle(fill, tr, at)
+            drawCircle(Color.White, tr, at, style = Stroke(3.dp.toPx()))
+            drawCircle(Color.Black.copy(alpha = 0.45f), tr + 1.5.dp.toPx(), at, style = Stroke(1.dp.toPx()))
+        }
+        // A colour more saturated than HSV's rim (one outside sRGB) shows half a thumb on the
+        // rim, clipped to the wheel, as the planes do for a colour past their sides.
+        if (hsv.c2 > 1.004) {
+            clipPath(Path().apply { addOval(Rect(c, r)) }) { thumb() }
+        } else thumb()
         colourBubble(at, fill, ((ring - 1f) / 0.18f).coerceIn(0f, 1f), Color.LightGray)
     }
 }

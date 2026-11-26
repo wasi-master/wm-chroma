@@ -60,8 +60,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.offset
-import androidx.compose.animation.togetherWith
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +106,11 @@ import com.wasimaster.wmchroma.ui.pickers.isAchromatic
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Redo
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Undo
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentPaste
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
+import com.wasimaster.wmchroma.ui.common.channelName
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Edit
 
 /** Spaces a slider set can show, with the label it is shown under. */
@@ -123,6 +126,7 @@ fun PickScreen(open: (String) -> Unit) {
     val session = host.session
     val context = LocalContext.current
     val haptics = rememberHaptics()
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
     var entering by remember { mutableStateOf(false) }
 
     val clipHasText = remember { mutableStateOf(false) }
@@ -195,8 +199,8 @@ fun PickScreen(open: (String) -> Unit) {
         }
         androidx.compose.animation.AnimatedVisibility(
             headerGone,
-            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
-            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+            enter = androidx.compose.animation.fadeIn(motion.fadeIn()) + androidx.compose.animation.expandVertically(motion.glide()),
+            exit = androidx.compose.animation.fadeOut(motion.fadeOut()) + androidx.compose.animation.shrinkVertically(motion.glide()),
         ) { MiniBar(session.colour) }
         }
     }
@@ -245,7 +249,8 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
         // The colour came from: a sliver beside the new one, tap to go back. The pair always
         // takes the same width, so nothing below moves when the sliver comes and goes.
         val old = host.session.old?.takeIf { it != colour }
-        val oldLabel = old?.let { stringResource(R.string.previous_colour, com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it)) }
+        val oldLabel = old?.let { stringResource(R.string.previous_colour_said, spoken(p, it, nameOf(it))) }
+        val backLabel = stringResource(R.string.previous_colour_back)
         // A pick hands over: the colour that was showing shrinks into the old slot, the one
         // there slides out to the left, and the new colour comes in from the right.
         val shown = remember { arrayOf<Colour?>(colour) }
@@ -276,7 +281,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
             if (out != null) Box(Modifier.offset(x = lerp(0.dp, -sliver)).width(sliver).fillMaxHeight().background(out.shown()))
             if (old != null) Box(
                 Modifier.offset(x = lerp(sliver, 0.dp)).width(lerp(full - sliver, sliver)).fillMaxHeight().background(old.shown())
-                    .clickable(onClickLabel = oldLabel) { if (host.session.colour == host.session.committed) host.session.undo() else host.session.commit(old) }
+                    .clickable(role = Role.Button, onClickLabel = backLabel) { if (host.session.colour == host.session.committed) host.session.undo() else host.session.commit(old) }
                     .semantics { contentDescription = oldLabel.orEmpty() },
             )
             SplitSwatch(
@@ -297,16 +302,17 @@ private fun Header(colour: Colour, onEdit: () -> Unit) {
                     hex,
                     Modifier.weight(1f, fill = false).combinedClickable(onClickLabel = stringResource(R.string.edit), onClick = onEdit),
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Edit, stringResource(R.string.entry_title), Modifier.size(20.dp)) }
-                IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp)) { CopyGlyph(copies) }
+                val copyLabel = stringResource(R.string.copy_value, format.label)
+                IconButton(onClick = { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) }, modifier = Modifier.size(36.dp).semantics { contentDescription = copyLabel }) { CopyGlyph(copies) }
             }
             Text(name ?: Describe.plain(colour), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             // One line that never wraps, so the header keeps its height whatever the tag says.
             Row(
-                Modifier.height(30.dp).horizontalScroll(rememberScrollState()),
+                Modifier.heightIn(min = 30.dp).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GamutTag(colour)
@@ -327,56 +333,6 @@ private fun contrastBackgrounds(): List<Colour> {
         "black" -> listOf(Colour.Black)
         "surface" -> listOf(Colour.fromArgb(surface.toArgb()))
         else -> listOf(Colour.White, Colour.Black)
-    }
-}
-
-/**
- * The contrast readout as one small chip: "Aa" and its ratio for one pairing at a time, the
- * colour as text on white, on black, then white and black text on the colour. A tap moves to the
- * next pairing, sliding the new one in.
- */
-@Composable
-private fun ContrastChip(c: Colour) {
-    val p = LocalHost.current.prefs
-    val haptics = rememberHaptics()
-    var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    val apcaOnly = p[S.contrastMethod] == "apca"
-    val pairs = listOf(c to Colour.White, c to Colour.Black, Colour.White to c, Colour.Black to c)
-    val words = listOf(R.string.aa_on_white, R.string.aa_on_black, R.string.aa_white_on, R.string.aa_black_on)
-    val (fg, bg) = pairs[mode]
-    val wcag = Contrast.wcag(fg, bg)
-    val apca = kotlin.math.abs(Contrast.apca(fg, bg))
-    val pass = if (apcaOnly) apca >= 60 else wcag >= 4.5
-    val value = if (apcaOnly) "Lc ${apca.toInt()}" else "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(wcag * 10) / 10)
-    val said = stringResource(R.string.aa_said, stringResource(words[mode]), value, stringResource(if (pass) R.string.aa_pass else R.string.aa_fail))
-    androidx.compose.animation.AnimatedContent(
-        mode,
-        transitionSpec = {
-            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(160)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160))) togetherWith
-                (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
-        },
-        label = "aa",
-        modifier = Modifier.coachTarget("pick-aa").clip(SquircleShape(8.dp))
-            .clickable(onClickLabel = stringResource(R.string.aa_next)) { mode = (mode + 1) % pairs.size; haptics.tick() }
-            .clearAndSetSemantics { contentDescription = said },
-    ) { m ->
-        val (f, b) = pairs[m]
-        val w = Contrast.wcag(f, b)
-        val a = kotlin.math.abs(Contrast.apca(f, b))
-        val ok = if (apcaOnly) a >= 60 else w >= 4.5
-        val v = if (apcaOnly) "Lc ${a.toInt()}" else "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(w * 10) / 10)
-        val bf = b.shown()
-        Row(
-            Modifier.background(bf, SquircleShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Aa", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = f.shown())
-            Spacer(Modifier.width(6.dp))
-            Text(
-                v, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", textDecoration = if (ok) null else androidx.compose.ui.text.style.TextDecoration.LineThrough),
-                color = com.wasimaster.wmchroma.ui.kit.contentOn(bf),
-            )
-        }
     }
 }
 
@@ -412,6 +368,7 @@ private fun GamutTag(c: Colour) {
     // What the split swatch means, on tap: said in a message, so the header never changes height
     // as a drag crosses the sRGB edge (which moved the plane under the finger and made it flicker).
     val note = stringResource(R.string.outside_note)
+    val explain = stringResource(R.string.gamut_explain)
     val text = stringResource(
         when (g) {
             Gamut.SRGB -> R.string.gamut_srgb
@@ -425,7 +382,7 @@ private fun GamutTag(c: Colour) {
     Text(
         text,
         Modifier.clip(SquircleShape(8.dp)).background(if (warn) cc.warn.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (warn) Modifier.clickable { host.say(note) } else Modifier)
+            .then(if (warn) Modifier.clickable(role = Role.Button, onClickLabel = explain) { host.say(note) } else Modifier)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelMedium,
         color = if (warn) cc.warn else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -450,8 +407,18 @@ private fun ContrastStrip(c: Colour) {
             val wcagLine = if (method != "apca") Contrast.wcagText(wcag) + " " + Contrast.wcagLevel(wcag) else null
             val apcaLine = if (method != "wcag") "Lc " + kotlin.math.abs(apca).toInt() else null
             val ink = if (bg.oklch.c1 > 0.5) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFEEEEEE)
+            // Read as one sentence: "Aa" alone is spelt out, and the dot says pass or fail by colour only.
+            val on = stringResource(
+                when (bg) {
+                    Colour.White -> R.string.aa_on_white
+                    Colour.Black -> R.string.aa_on_black
+                    else -> R.string.aa_on_surface
+                },
+            )
+            val said = stringResource(R.string.aa_said, on, listOfNotNull(wcagLine, apcaLine).joinToString(", "), stringResource(if (pass) R.string.aa_pass else R.string.aa_fail))
             Row(
-                Modifier.weight(1f).clip(SquircleShape(12.dp)).background(bg.shown()).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.weight(1f).clip(SquircleShape(12.dp)).background(bg.shown()).padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clearAndSetSemantics { contentDescription = said },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = c.shown())
@@ -462,7 +429,8 @@ private fun ContrastStrip(c: Colour) {
                     for (line in listOfNotNull(wcagLine, apcaLine)) Text(line, style = style, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(6.dp))
-                Canvas(Modifier.size(8.dp)) { drawCircle(if (pass) cc.pass else cc.fail) }
+                // A tick or a cross, so the result does not rest on telling green from red.
+                Icon(if (pass) Icons.Outlined.Check else Icons.Outlined.Close, null, Modifier.size(14.dp), tint = if (pass) cc.pass else cc.fail)
             }
         }
     }
@@ -479,8 +447,10 @@ internal enum class Picker(val id: String, @androidx.annotation.StringRes val la
     GRID("grid", R.string.p_grid, null, null),
     RGB("rgb", R.string.p_rgb, null, Space.SRGB),
     HSL("hsl", R.string.p_hsl, Plane.HSL, Space.HSL),
+    OKHSV("okhsv", R.string.p_okhsv, Plane.OKHSV, Space.OKLCH),
     OKLCH("oklch", R.string.p_oklch, Plane.OKLCH, Space.OKLCH),
     LCH("lch", R.string.p_lch, Plane.LCH, Space.LCH),
+    HCT("hct", R.string.p_hct, Plane.HCT, Space.HCT),
     ;
 
     companion object {
@@ -498,6 +468,7 @@ private fun Editor(areaMaxHeight: androidx.compose.ui.unit.Dp = androidx.compose
  * Pick's picker on its own: the chips for the way to pick, its area and its sliders, working on
  * [colour] (with [committed] as the colour before a drag, for the hue detents). Used by Pick and
  * by the Lab's colour chooser, so both pick the same way. [aspect] sets the area's shape.
+ * [allowAlpha] false keeps the opacity slider away even where settings would show it.
  */
 @Composable
 fun PickerPanel(
@@ -510,6 +481,7 @@ fun PickerPanel(
     aspect: Float = 1.2f,
     tour: Boolean = false,
     areaMaxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
+    allowAlpha: Boolean = true,
 ) {
     val host = LocalHost.current
     val p = host.prefs
@@ -531,7 +503,8 @@ fun PickerPanel(
             plane = plane, hue = plane.fixedOf(colour, hue), colour = colour,
             words = PlaneWords(
                 stringResource(R.string.plane_name), stringResource(R.string.plane_lighter), stringResource(R.string.plane_darker),
-                stringResource(R.string.plane_more), stringResource(R.string.plane_less),
+                stringResource(R.string.plane_more), stringResource(R.string.plane_less), stringResource(R.string.plane_whole),
+                outside = stringResource(R.string.plane_outside),
             ),
             describe = describe, modifier = area,
             showFence = p[S.fence], useP3 = p[S.fenceP3],
@@ -545,7 +518,7 @@ fun PickerPanel(
             onChange = onPreview,
             onCommit = onCommit,
         )
-        picker == Picker.GRID -> GridPicker(colour, describe, area) { onCommit(it) }
+        picker == Picker.GRID -> GridPicker(colour, describe, area, onPreview = onPreview, onPick = onCommit)
     }
     if (picker != Picker.RGB) Spacer(Modifier.height(8.dp))
     val tray by com.wasimaster.wmchroma.ui.common.rememberQuery(emptyList<com.wasimaster.wmchroma.data.Swatch>()) { it.swatches(it.trayId) }
@@ -560,8 +533,10 @@ fun PickerPanel(
             }
             for (i in 0..2) {
                 val isHue = i == space.hueIndex
+                val spokenName = channelName(space, i)
                 ChannelSlider(
                     inSpace, i, space.channels[i].id.take(1).uppercase(), channelText(space, i, inSpace[i], p[S.precision]),
+                    spokenLabel = spokenName, editLabel = stringResource(R.string.slider_type_value, spokenName),
                     detents = if (isHue) detents else emptyList(), detentPull = if (isHue) 3.0 else 0.0,
                     trackColour = if (isHue) hueTrack(space, inSpace) else inSpace,
                     scale = com.wasimaster.wmchroma.ui.common.channelScale(space, i),
@@ -571,9 +546,11 @@ fun PickerPanel(
             }
         }
         // Opacity is out of the way until asked for, or until the colour is see-through.
-        if (p[S.showAlpha] || colour.alpha < 0.999) {
+        if (allowAlpha && (p[S.showAlpha] || colour.alpha < 0.999)) {
+            val alphaName = channelName(colour.space, 3)
             ChannelSlider(
                 colour, 3, stringResource(R.string.ch_alpha), channelText(colour.space, 3, colour.alpha),
+                spokenLabel = alphaName, editLabel = stringResource(R.string.slider_type_value, alphaName),
                 onChange = onPreview, onCommit = onCommit,
             )
         }
@@ -589,14 +566,15 @@ private fun Recent() {
     val colours = remember(recent) { recent.map { it.colour }.distinctBy { com.wasimaster.wmchroma.engine.format.Formats.Hex.write(it) }.take(12) }
     if (colours.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(stringResource(R.string.recent_colours), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.recent_colours), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val useLabel = stringResource(R.string.use_colour)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (c in colours) {
-                val label = "${Describe.plain(c)}, ${com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c)}"
                 Swatch(
                     c,
-                    Modifier.size(40.dp).clickable { haptics.click(); host.session.commit(c) }.semantics { contentDescription = label },
+                    Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = useLabel) { haptics.click(); host.session.commit(c) },
                     SquircleShape(12.dp),
+                    label = spoken(host.prefs, c, nameOf(c)),
                 )
             }
         }
@@ -626,6 +604,7 @@ private fun hueDetents(space: Space, step: Int, anchor: Double, tray: List<Colou
 private fun hueTrack(space: Space, c: Colour): Colour = when (space) {
     Space.OKLCH -> c.with(0, c[0].coerceIn(0.45, 0.85)).with(1, c[1].coerceAtLeast(0.09))
     Space.LCH -> c.with(0, c[0].coerceIn(45.0, 85.0)).with(1, c[1].coerceAtLeast(35.0))
+    Space.HCT -> c.with(2, c[2].coerceIn(45.0, 85.0)).with(1, c[1].coerceAtLeast(35.0))
     // Capped at 1 too: a colour beyond sRGB has HSV or HSL saturation above 1, and the track
     // would turn black for the hues where that pushes a channel below zero.
     Space.HSV -> c.with(1, c[1].coerceIn(0.45, 1.0)).with(2, c[2].coerceIn(0.6, 1.0))
@@ -643,8 +622,10 @@ private fun SliderSet(space: Space, colour: Colour) {
         Text(space.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         for (i in 0..2) {
             val ch = space.channels[i]
+            val spokenName = channelName(space, i)
             ChannelSlider(
                 c, i, ch.label.take(1).let { if (space == Space.OKLCH || space == Space.LCH || space == Space.HCT) ch.id.uppercase() else it }, channelText(space, i, c[i], p[S.precision]),
+                spokenLabel = spokenName, editLabel = stringResource(R.string.slider_type_value, spokenName),
                 scale = com.wasimaster.wmchroma.ui.common.channelScale(space, i),
                 onChange = { session.preview(it) }, onCommit = { session.commit(it) },
             )

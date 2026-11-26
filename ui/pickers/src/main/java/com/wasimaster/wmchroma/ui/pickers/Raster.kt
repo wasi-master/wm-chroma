@@ -58,15 +58,15 @@ fun linearToBitmap(floats: FloatArray, w: Int, h: Int): ImageBitmap {
 }
 
 /**
- * Renders [key] into an image off the main thread, always the latest key and never more than
+ * Renders [key] into an image (or an image with what it shows) off the main thread, always the latest key and never more than
  * one at a time: while one render runs, newer keys are conflated into the next. A drag never
  * waits for a frame, and a frame never shows a picture older than the one before it.
  */
 @Composable
-fun <K> rememberRendered(key: K, render: (K) -> ImageBitmap?): State<ImageBitmap?> {
+fun <K, T : Any> rememberRendered(key: K, render: (K) -> T?): State<T?> {
     val keyState: MutableState<K> = remember { mutableStateOf(key) }
     keyState.value = key
-    val out = remember { mutableStateOf<ImageBitmap?>(null) }
+    val out = remember { mutableStateOf<T?>(null) }
     LaunchedEffect(Unit) {
         snapshotFlow { keyState.value }.conflate().collect { k ->
             out.value = withContext(Dispatchers.Default) { runCatching { render(k) }.getOrNull() } ?: out.value
