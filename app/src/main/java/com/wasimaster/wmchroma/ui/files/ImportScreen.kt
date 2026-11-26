@@ -41,6 +41,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -94,7 +100,11 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
     fun show(r: ReadResult) {
         found.clear(); chosen.clear(); problem = null
         when (r) {
-            is ReadResult.Ok -> { found.addAll(r.palettes); repeat(r.palettes.size) { chosen += true } }
+            is ReadResult.Ok -> {
+                found.addAll(r.palettes); repeat(r.palettes.size) { chosen += true }
+                // The list appears below the fold, so what was found is said.
+                host.say(context.resources.getQuantityString(R.plurals.import_found_n, r.palettes.size, r.palettes.size))
+            }
             is ReadResult.Bad -> problem = r.reason
         }
     }
@@ -118,7 +128,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
             if (r == null) problem = Reason.TOO_BIG else take(r.first, r.second)
         }
     }
-    val savedWord = stringResource(R.string.import_saved)
+    val pastedName = stringResource(R.string.import_pasted_name)
     val backedUp = stringResource(R.string.backup_saved)
     val failed = stringResource(R.string.save_failed)
     val restoredWord = stringResource(R.string.backup_restored)
@@ -137,6 +147,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                 OutlinedTextField(
                     text, { text = it.take(200_000) },
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 96.dp),
+                    label = { Text(stringResource(R.string.import_paste_label)) },
                     placeholder = { Text(stringResource(R.string.import_paste_hint)) },
                     maxLines = 6,
                 )
@@ -144,23 +155,23 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                     OutlinedButton(enabled = text.isNotBlank(), onClick = {
                         backup = null
                         val code = ShareCode.decode(text)
-                        show(if (code != null) ReadResult.Ok(listOf(code)) else PaletteFiles.readText(text, "Pasted"))
+                        show(if (code != null) ReadResult.Ok(listOf(code)) else PaletteFiles.readText(text, pastedName))
                     }) { Text(stringResource(R.string.import_find)) }
                 }
             }
-            problem?.let { p -> item { Text(reasonText(p), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
+            problem?.let { p -> item { Text(reasonText(p), Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
             backup?.let { b ->
                 item {
                     Surface(Modifier.fillMaxWidth().padding(16.dp), shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(stringResource(R.string.backup_found), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.backup_found), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 stringResource(R.string.backup_found_sum, b.palettes.size, b.history.size, b.gradients.size),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(top = 8.dp).toggleable(withSettings, role = Role.Switch) { withSettings = it }, verticalAlignment = Alignment.CenterVertically) {
                                 Text(stringResource(R.string.backup_with_settings), Modifier.weight(1f))
-                                Switch(withSettings, { withSettings = it })
+                                Switch(withSettings, null)
                             }
                             Button(onClick = {
                                 haptics.confirm()
@@ -175,8 +186,9 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
             if (found.isNotEmpty()) {
                 item { ToolHeading(R.string.import_found) }
                 itemsIndexed(found) { i, p ->
-                    Row(Modifier.fillMaxWidth().clickable { chosen[i] = !chosen[i] }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(chosen.getOrElse(i) { false }, { chosen[i] = it })
+                    val on = chosen.getOrElse(i) { false }
+                    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { chosen[i] = it }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(on, null)
                         Column(Modifier.weight(1f).padding(start = 4.dp, end = 16.dp)) {
                             Text(p.name, style = MaterialTheme.typography.titleSmall)
                             Text(pluralStringResource(R.plurals.colours_n, p.entries.size, p.entries.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,7 +212,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                                 else host.store.createPalette(p.name, p.colours, names = p.entries.map { it.name })
                             }
                         }
-                        host.say(savedWord.format(pick.size))
+                        host.say(context.resources.getQuantityString(R.plurals.import_saved_n, pick.size, pick.size))
                         found.clear(); chosen.clear()
                         if (!ref) open("library")
                     }) { Text(stringResource(R.string.import_save)) }

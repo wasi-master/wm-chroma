@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -190,6 +192,8 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             ColourStrip(p.colours, Modifier.padding(16.dp).fillMaxWidth().height(40.dp).clip(SquircleShape(12.dp)))
             val groups = Group.entries
+            // At large text sizes one line no longer fits five across: the labels wrap instead of being cut.
+            val bigText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 groups.forEachIndexed { i, g ->
                     SegmentedButton(
@@ -202,7 +206,7 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                         SegmentedButtonDefaults.itemShape(i, groups.size),
                         icon = {},
                         // Five across a phone: the smaller label keeps "Sheets" whole.
-                        label = { Text(stringResource(g.label), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(stringResource(g.label), maxLines = if (bigText) 2 else 1, softWrap = bigText, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
                     )
                 }
             }
@@ -260,7 +264,8 @@ private fun SheetPreview(p: PaletteFile, pdf: Boolean) {
     }
     val list = pages
     if (list == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        val working = stringResource(R.string.working)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(Modifier.semantics { contentDescription = working }) }
         return
     }
     Column(
@@ -272,8 +277,8 @@ private fun SheetPreview(p: PaletteFile, pdf: Boolean) {
             LocalContext.current.resources.getQuantityString(R.plurals.pages_n, list.size, list.size),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        for (img in list) Image(
-            img, null,
+        for ((i, img) in list.withIndex()) Image(
+            img, if (pdf) stringResource(R.string.export_page_n, i + 1, list.size) else stringResource(R.string.export_sheet_preview),
             Modifier.widthIn(max = 520.dp).fillMaxWidth().aspectRatio(img.width.toFloat() / img.height)
                 .shadow(2.dp, SquircleShape(if (pdf) 4.dp else 12.dp)).background(Color.White),
             contentScale = ContentScale.Fit,

@@ -49,6 +49,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -175,7 +181,7 @@ fun MixScreen(onBack: () -> Unit) {
                 com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
                     Column {
                         if (page == 0) {
-                            BigResult(result, Modifier.padding(16.dp).fillMaxWidth().height(150.dp).coachTarget("mix-result"))
+                            BigResult(result, Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 150.dp).coachTarget("mix-result"))
                             modeRow()
                             ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
                             paintRows()
@@ -209,14 +215,19 @@ private fun BigResult(c: Colour?, modifier: Modifier) {
     val host = LocalHost.current
     val fill by animateColorAsState(c?.shown() ?: MaterialTheme.colorScheme.surfaceVariant, LocalMotion.current.glide(), label = "mix")
     val ink = contentOn(fill)
+    val name = c?.let { nameOf(it) }
+    // Said again whenever the mix changes, as each part is added or taken away.
+    val said = c?.let { spoken(host.prefs, it, name) } ?: stringResource(R.string.mix_nothing)
     Column(
-        modifier.clip(SquircleShape(24.dp)).background(fill).clickable(enabled = c != null) { c?.let { host.openDetail(it) } }.padding(16.dp),
+        modifier.clip(SquircleShape(24.dp)).background(fill).clickable(enabled = c != null, onClickLabel = stringResource(R.string.open_details)) { c?.let { host.openDetail(it) } }
+            .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said }
+            .padding(16.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
-        if (c == null) Text(stringResource(R.string.mix_nothing), color = ink, style = MaterialTheme.typography.bodyLarge)
+        if (c == null) Text(stringResource(R.string.mix_nothing), Modifier.clearAndSetSemantics {}, color = ink, style = MaterialTheme.typography.bodyLarge)
         else {
-            Text(Formats.Hex.write(c), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
-            Text(nameOf(c) ?: Describe.plain(c), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
+            Text(Formats.Hex.write(c), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+            Text(name ?: Describe.plain(c), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
         }
     }
 }
@@ -225,11 +236,12 @@ private fun BigResult(c: Colour?, modifier: Modifier) {
 @Composable
 private fun PaintRow(p: Paint, canRemove: Boolean, first: Boolean, onChoose: () -> Unit, onParts: (Int) -> Unit, onRemove: () -> Unit) {
     val hex = Formats.Hex.write(p.colour)
+    val said = spoken(LocalHost.current.prefs, p.colour, nameOf(p.colour))
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(48.dp).then(if (first) Modifier.coachTarget("mix-paint") else Modifier).clip(CircleShape).background(p.colour.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)
                 .clickable(onClickLabel = stringResource(R.string.mix_paint_colour), onClick = onChoose)
-                .semantics { contentDescription = "${Describe.plain(p.colour)}, $hex" },
+                .semantics { contentDescription = said },
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(nameOf(p.colour) ?: Describe.plain(p.colour), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
@@ -237,7 +249,7 @@ private fun PaintRow(p: Paint, canRemove: Boolean, first: Boolean, onChoose: () 
         }
         Row(if (first) Modifier.coachTarget("mix-parts") else Modifier, verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { onParts(p.parts - 1) }, enabled = p.parts > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, stringResource(R.string.mix_less)) }
-            Text(pluralStringResource(R.plurals.mix_parts, p.parts, p.parts), Modifier.width(64.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+            Text(pluralStringResource(R.plurals.mix_parts, p.parts, p.parts), Modifier.widthIn(min = 64.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
             FilledTonalIconButton(onClick = { onParts(p.parts + 1) }, enabled = p.parts < MAX_PARTS, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, stringResource(R.string.mix_more)) }
         }
         if (canRemove) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_colour)) } else Spacer(Modifier.width(48.dp))
@@ -266,15 +278,20 @@ private fun Match(paints: List<Paint>, target: Colour, onTarget: () -> Unit, onU
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var found by remember(target, paints.map { it.colour }) { mutableStateOf<Mix.Recipe?>(null) }
+    val prefs = LocalHost.current.prefs
+    val targetSaid = stringResource(R.string.mix_target_is, spoken(prefs, target, nameOf(target)))
+    val closestColour = found?.colour
+    val closestSaid = closestColour?.let { stringResource(R.string.mix_closest_is, spoken(prefs, it, nameOf(it))) } ?: stringResource(R.string.mix_closest)
     ToolNote(stringResource(R.string.mix_match_note))
     Row(Modifier.fillMaxWidth().padding(16.dp).height(140.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(22.dp)).background(target.shown()).clickable(onClickLabel = stringResource(R.string.mix_target), onClick = onTarget).padding(14.dp), verticalArrangement = Arrangement.Bottom) {
+        Column(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(22.dp)).background(target.shown()).clickable(onClickLabel = stringResource(R.string.mix_target), onClick = onTarget).semantics { contentDescription = targetSaid }.padding(14.dp), verticalArrangement = Arrangement.Bottom) {
             val ink = contentOn(target.shown())
-            Text(stringResource(R.string.mix_target), style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
-            Text(Formats.Hex.write(target), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
+            Text(stringResource(R.string.mix_target), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
+            Text(Formats.Hex.write(target), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
         }
         val r = found
-        Column(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(22.dp)).background(r?.colour?.shown() ?: MaterialTheme.colorScheme.surfaceVariant).padding(14.dp), verticalArrangement = Arrangement.Bottom) {
+        // The answer arrives a moment after Find is pressed, so it is said when it does.
+        Column(Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(22.dp)).background(r?.colour?.shown() ?: MaterialTheme.colorScheme.surfaceVariant).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = closestSaid }.padding(14.dp), verticalArrangement = Arrangement.Bottom) {
             val ink = contentOn(r?.colour?.shown() ?: MaterialTheme.colorScheme.surfaceVariant)
             Text(stringResource(R.string.mix_closest), style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
             Text(r?.colour?.let { Formats.Hex.write(it) } ?: "—", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ink)
@@ -283,18 +300,27 @@ private fun Match(paints: List<Paint>, target: Colour, onTarget: () -> Unit, onU
     ToolHeading(R.string.mix_paints)
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         paints.forEachIndexed { i, p ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val n = found?.parts?.getOrNull(i)
+            val partsText = if (n != null) pluralStringResource(R.plurals.mix_parts, n, n) else " "
+            // Which paint, and how much of it: the dot alone says nothing to a screen reader.
+            val paintSaid = spoken(prefs, p.colour, nameOf(p.colour))
+            val dotSaid = if (n != null) stringResource(R.string.mix_paint_parts, paintSaid, partsText) else paintSaid
+            Column(Modifier.clearAndSetSemantics { contentDescription = dotSaid }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(p.colour.shown()).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape))
-                val n = found?.parts?.getOrNull(i)
-                Text(if (n != null) pluralStringResource(R.plurals.mix_parts, n, n) else " ", style = MaterialTheme.typography.labelMedium)
+                Text(partsText, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
     val r = found
-    if (r != null) Text(
-        stringResource(R.string.mix_match_result, "%.1f".format(java.util.Locale.ROOT, r.de2000), readingText(Difference.reading(r.de2000))),
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
-    )
+    if (r != null) {
+        val de = "%.1f".format(java.util.Locale.ROOT, r.de2000); val reading = readingText(Difference.reading(r.de2000))
+        // "ΔE" is read out as a symbol; the spoken form says it in words.
+        val resultSaid = stringResource(R.string.mix_match_result_spoken, de, reading)
+        Text(
+            stringResource(R.string.mix_match_result, de, reading),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = resultSaid }, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(enabled = !busy && paints.isNotEmpty(), onClick = {
             busy = true

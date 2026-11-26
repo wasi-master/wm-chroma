@@ -32,6 +32,18 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.engine.Colour
@@ -116,8 +128,18 @@ val LocalDrag = staticCompositionLocalOf { DragState() }
 /**
  * Makes this a swatch that can be picked up: press and hold, then move. A hold that does not
  * move becomes [onHold] instead, and a tap is [onTap].
+ *
+ * The drag is for a finger only. For a screen reader, Switch Access or a keyboard the tap and
+ * the hold are plain actions, named [tapLabel] and [holdLabel]; Enter taps and Shift+Enter holds.
+ * Whatever the drag does must also be reachable some other way: the hold's menu, usually.
  */
-fun Modifier.dragSource(origin: () -> DragOrigin, onTap: (() -> Unit)? = null, onHold: (() -> Unit)? = null): Modifier = composed {
+fun Modifier.dragSource(
+    origin: () -> DragOrigin,
+    onTap: (() -> Unit)? = null,
+    onHold: (() -> Unit)? = null,
+    tapLabel: String? = null,
+    holdLabel: String? = null,
+): Modifier = composed {
     val drag = LocalDrag.current
     val haptics = rememberHaptics()
     val motion = LocalMotion.current
@@ -127,7 +149,21 @@ fun Modifier.dragSource(origin: () -> DragOrigin, onTap: (() -> Unit)? = null, o
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
     val make by rememberUpdatedState(origin)
+    val tappable = onTap != null
+    val holdable = onHold != null
     this
+        .semantics {
+            if (tappable || holdable) role = Role.Button
+            if (tappable) onClick(tapLabel) { tap?.invoke(); true }
+            if (holdable) onLongClick(holdLabel) { hold?.invoke(); true }
+        }
+        .onKeyEvent {
+            if (it.type != KeyEventType.KeyUp || (it.key != Key.Enter && it.key != Key.NumPadEnter && it.key != Key.DirectionCenter)) return@onKeyEvent false
+            val act = if (it.isShiftPressed) hold else tap
+            act?.invoke()
+            act != null
+        }
+        .then(if (tappable || holdable) Modifier.focusable() else Modifier)
         .onGloballyPositioned { topLeft = it.positionInRoot(); bounds = androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()) }
         .pointerInput(Unit) {
             awaitEachGesture {

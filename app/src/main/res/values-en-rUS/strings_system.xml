@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_system.xml. Do not edit. -->
+<resources>
+    <string name="page_system_sum">Shizuku or root: the screen without prompts, the phone\'s own colors</string>
+    <string name="g_system_colours">Phone colors</string>
+    <string name="s_keyboard_link_sum">WM Keyboard can show your palettes and recent colors, name a color you type, and type a color you pick from the screen. Only the real WM Keyboard is answered</string>
+    <string name="write_secure_sum">Lets WM Chroma change secure settings itself, so phone colors and the color-vision filter still work after Shizuku stops or the phone restarts</string>
+    <string name="phone_colours">Phone colors</string>
+    <string name="phone_colours_how">Set them from any color in the Lab\'s Material theme tool</string>
+    <string name="phone_colours_restored">Phone colors are back as they were</string>
+    <string name="phone_filter">Color-vision filter</string>
+    <string name="phone_filter_off">Off. Turn it on from the Lab\'s color vision tool</string>
+    <string name="theme_phone_note">Sets the phone\'s own colors from this seed and style: the launcher, quick settings and every app with dynamic color change with it. The phone builds them itself, so they can differ a little from the preview.</string>
+    <string name="theme_phone_set_note">The phone takes one seed, so the set\'s leading color is used.</string>
+    <string name="theme_phone_done">Phone colors set</string>
+    <string name="vision_phone_sum">Every app shows colors this way, through Android\'s own simulation, always at full strength. A notification turns it off</string>
+    <string name="filter_channel">Color-vision filter</string>
+    <string name="filter_note_title">Color-vision filter on: %1$s</string>
+    <string name="filter_note_text">Every app shows colors this way</string>
+</resources>

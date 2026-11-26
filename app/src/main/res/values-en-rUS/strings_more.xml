@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_more.xml. Do not edit. -->
+<resources>
+    <string name="outside_note">Hex and rgb() give the right half. oklch() keeps the whole color.</string>
+    <string name="s_show_alpha_sum">Show it under every picker. It also shows whenever the color is see-through</string>
+    <string name="wheel_name">Color wheel</string>
+    <string name="grid_name">Color grid</string>
+    <string name="previous_colour">Previous color, %1$s. Tap to go back to it</string>
+    <string name="tile_camera">Camera color</string>
+    <string name="probe_count">Colors: %1$d</string>
+    <string name="loupe_running_text">Drag it over anything. The tick keeps the color, the cross or Stop closes it</string>
+    <string name="capture_wallpaper">Wallpaper colors</string>
+    <string name="capture_wallpaper_sum">The colors your phone takes from its wallpaper, saved as a palette</string>
+    <string name="capture_wallpaper_none">This phone doesn\'t report colors for its wallpaper</string>
+    <string name="guess_help">Which hex is the color below?</string>
+    <string name="tool_mesh_sum">A grid of colors you can bend by dragging its points</string>
+    <string name="mesh_help">Drag a point to bend the colors round it. Tap a point, then a color, to change it; hold a point to pick any color.</string>
+    <string name="mesh_shuffle">Shuffle colors</string>
+    <string name="mix_recipe_sum">The amounts of the paints above that come closest to the color in the editor</string>
+    <string name="mix_recipe_go">Match the editor color</string>
+    <string name="widget_today_sum">A new palette each day; tap a color to copy it</string>
+    <string name="widget_generate_sum">A new palette at a tap; tap a color to copy it</string>
+    <string name="diag_ramp_deep">Half-float, as the pickers draw in wide color</string>
+    <string name="diag_ramps_help">On a screen with 10 or more bits a channel, in wide color, the lower ramp shows no steps; the upper one is the most an 8-bit picture can do. Phones sold as showing billions of colors have such screens.</string>
+</resources>

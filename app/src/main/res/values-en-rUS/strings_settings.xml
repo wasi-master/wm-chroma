@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_settings.xml. Do not edit. -->
+<resources>
+    <string name="page_values">Color values</string>
+    <string name="page_look_sum">Theme, the app\'s own color, text size, corners</string>
+    <string name="page_accessibility_sum">Spoken colors, simple names, color vision</string>
+    <string name="g_detail">Color detail</string>
+    <string name="g_seeing">Seeing color</string>
+    <string name="g_vision">Color vision</string>
+    <string name="s_formats_shown">Formats in a color\'s detail</string>
+    <string name="s_custom_format_sum">A template such as {r}, {g}, {b}; it appears in every color\'s detail</string>
+    <string name="s_names">Color names</string>
+    <string name="s_look">App color</string>
+    <string name="s_look_sum">Where the bars and buttons take their color from</string>
+    <string name="s_strength">How much it colors</string>
+    <string name="s_strength_sum">Buttons only keeps the page gray, so the color you judge is the only color on it</string>
+    <string name="s_accent_sum">Used before a color is picked, and by the fixed-accent look</string>
+    <string name="s_look_follow">Glide to a new color</string>
+    <string name="s_look_follow_sum">The bars change color gently when you finish a drag</string>
+    <string name="s_wide_gamut">Wide color</string>
+    <string name="s_wide_gamut_sum">Show Display P3 colors on screens that can</string>
+    <string name="s_fence_p3">Show P3 colors past the edge</string>
+    <string name="s_fence_p3_sum">On a wide-color screen the plane goes on to the edge of Display P3</string>
+    <string name="s_photo_count">Colors from a photo</string>
+    <string name="s_sort">Order colors by</string>
+    <string name="s_history_coalesce_sum">A color picked again within a minute replaces the last one</string>
+    <string name="s_tray_sum">The strip of colors you are working with, above the bar on every screen</string>
+    <string name="s_shake">Shake for new colors</string>
+    <string name="s_shake_sum">In the generator, a shake rolls the unlocked colors</string>
+    <string name="s_haptic_drag">When dragging colors</string>
+    <string name="s_describe">TalkBack reads a color as</string>
+    <string name="s_vision">Preview color vision</string>
+    <string name="s_vision_sum">Show every color as someone with this color vision would see it</string>
+    <string name="c_look_active">The color you are editing</string>
+    <string name="c_look_wallpaper">Wallpaper colors</string>
+    <string name="c_vision_achroma">No color</string>
+    <string name="s_prism_sum">The app\'s colors drift slowly round the hue wheel</string>
+    <string name="prism_found">You found Prism: the app\'s colors now drift round the wheel. Turn it off under Look.</string>
+</resources>

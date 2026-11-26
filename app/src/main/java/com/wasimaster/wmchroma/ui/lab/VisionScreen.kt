@@ -46,6 +46,12 @@ import com.wasimaster.wmchroma.ui.common.rememberShellReady
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.ui.common.coachTarget
@@ -100,18 +106,22 @@ fun VisionScreen(onBack: () -> Unit) {
             }
             ToolNote(stringResource(R.string.vision_note))
             if (k != Kind.ACHROMA) Column(Modifier.coachTarget("vision-severity")) {
-                Text(stringResource(R.string.severity_n, (severity * 100).toInt()), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
-                Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp), valueRange = 0.1f..1f)
+                // The slider says the severity itself; left alone it would read a bare percentage.
+                val severitySaid = stringResource(R.string.severity_n, (severity * 100).toInt())
+                Text(severitySaid, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp).semantics { stateDescription = severitySaid }, valueRange = 0.1f..1f)
             }
         }
         val bands: @Composable () -> Unit = {
+            // Each band of colours is read as the colours it shows, as seen.
+            val seen = colours.map { Vision.simulate(it, k, severity.toDouble()) }
             Column(Modifier.coachTarget("vision-typical")) {
                 ToolHeading(R.string.vision_typical)
-                Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() })
+                Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() }, colours.map { spoken(host.prefs, it, nameOf(it)) }.joinToString(", "))
             }
             Column(Modifier.coachTarget("vision-seen")) {
                 ToolHeading(R.string.vision_as_seen)
-                Bands(colours.map { Vision.simulate(it, k, severity.toDouble()).toCompose() })
+                Bands(seen.map { it.toCompose() }, seen.map { spoken(host.prefs, it, nameOf(it)) }.joinToString(", "))
             }
             Column(Modifier.coachTarget("vision-clash")) {
             if (clashes.isEmpty()) {
@@ -123,7 +133,7 @@ fun VisionScreen(onBack: () -> Unit) {
                         Icon(Icons.Outlined.Warning, null, Modifier.size(20.dp), tint = cc.warn)
                         Box(Modifier.padding(start = 12.dp).size(28.dp).clip(SquircleShape(8.dp)).background(colours[i].toCompose()))
                         Box(Modifier.padding(start = 4.dp).size(28.dp).clip(SquircleShape(8.dp)).background(colours[j].toCompose()))
-                        Text(stringResource(R.string.vision_pair, Formats.Hex.write(colours[i]), Formats.Hex.write(colours[j])), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.vision_pair, spoken(host.prefs, colours[i], nameOf(colours[i])), spoken(host.prefs, colours[j], nameOf(colours[j]))), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 ToolNote(stringResource(R.string.vision_clash_help))
@@ -131,13 +141,17 @@ fun VisionScreen(onBack: () -> Unit) {
             }
         }
         val everywhere: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth().coachTarget("vision-everywhere").padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val on = host.prefs[S.vision] == kind
+            Row(
+                Modifier.fillMaxWidth().coachTarget("vision-everywhere").toggleable(on, role = Role.Switch) { host.prefs[S.vision] = if (it) kind else "none"; haptics.click() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.vision_everywhere), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.vision_everywhere_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val on = host.prefs[S.vision] == kind
-                Switch(on, { host.prefs[S.vision] = if (it) kind else "none"; haptics.click() })
+                Switch(on, onCheckedChange = null)
             }
             PhoneRow(kind)
         }
@@ -156,11 +170,11 @@ fun VisionScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Bands(colours: List<androidx.compose.ui.graphics.Color>) {
+private fun Bands(colours: List<androidx.compose.ui.graphics.Color>, said: String) {
     val outline = MaterialTheme.colorScheme.outlineVariant
     if (colours.isEmpty()) { EmptyNote(stringResource(R.string.contrast_need_two)); return }
-    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(64.dp).clip(SquircleShape(16.dp)).border(1.dp, outline, SquircleShape(16.dp))) {
-        for (c in colours) Box(Modifier.weight(1f).height(64.dp).background(c).semantics { contentDescription = "" })
+    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(64.dp).clip(SquircleShape(16.dp)).border(1.dp, outline, SquircleShape(16.dp)).clearAndSetSemantics { contentDescription = said }) {
+        for (c in colours) Box(Modifier.weight(1f).height(64.dp).background(c))
     }
 }
 
@@ -179,8 +193,23 @@ private fun PhoneRow(kind: String) {
     LaunchedEffect(Unit) { PhoneFilter.current(context) }
     var busy by remember { mutableStateOf(false) }
     val failed = stringResource(R.string.system_failed)
+    val setUp = stringResource(R.string.vision_phone_setup)
+    fun turn(on: Boolean) {
+        haptics.click()
+        busy = true
+        scope.launch {
+            // One simulation at a time: the in-app preview on top of the phone's would double it.
+            if (on) host.prefs[S.vision] = "none"
+            val ok = if (on) PhoneFilter.set(context, kind) else PhoneFilter.off(context)
+            FilterNote.sync(context)
+            busy = false
+            if (!ok) host.say(failed)
+        }
+    }
+    // Until it can be turned on, the row is a way to the System page rather than a switch.
     Row(
-        Modifier.fillMaxWidth().coachTarget("vision-phone").then(if (ready) Modifier else Modifier.clickable { openSystemSettings() })
+        Modifier.fillMaxWidth().coachTarget("vision-phone")
+            .then(if (ready) Modifier.toggleable(showing == kind, enabled = !busy, role = Role.Switch) { turn(it) } else Modifier.clickable(role = Role.Button, onClickLabel = setUp) { openSystemSettings() })
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -191,19 +220,7 @@ private fun PhoneRow(kind: String) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(showing == kind, { on ->
-            if (!ready) { openSystemSettings(); return@Switch }
-            haptics.click()
-            busy = true
-            scope.launch {
-                // One simulation at a time: the in-app preview on top of the phone's would double it.
-                if (on) host.prefs[S.vision] = "none"
-                val ok = if (on) PhoneFilter.set(context, kind) else PhoneFilter.off(context)
-                FilterNote.sync(context)
-                busy = false
-                if (!ok) host.say(failed)
-            }
-        }, enabled = !busy)
+        Switch(showing == kind, onCheckedChange = null, enabled = !busy, modifier = if (ready) Modifier else Modifier.clearAndSetSemantics {})
     }
 }
 

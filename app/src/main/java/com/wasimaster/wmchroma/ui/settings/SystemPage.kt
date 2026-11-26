@@ -121,7 +121,7 @@ fun SystemRows() {
                     answer = context.getString(R.string.shell_checking)
                     scope.launch {
                         val who = if (ShellAccess.available) Grants.whoAmI(context) else null
-                        answer = context.getString(
+                        val said = context.getString(
                             when {
                                 !ShellAccess.available -> R.string.shell_none
                                 who == null -> R.string.shell_failed
@@ -129,6 +129,9 @@ fun SystemRows() {
                                 else -> R.string.shell_as_shell
                             },
                         )
+                        answer = said
+                        // The row's subtitle changes later, unannounced: said as well.
+                        host.say(said)
                     }
                 },
             )

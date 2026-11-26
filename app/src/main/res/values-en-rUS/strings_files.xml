@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_files.xml. Do not edit. -->
+<resources>
+    <string name="import_paste_hint">Paste CSS, hex values, a WM Chroma code or any text with colors in it</string>
+    <string name="import_find">Find colors</string>
+    <string name="import_reference_note">A reference library is used for naming: the detail sheet shows the nearest color from it. Import your own Pantone, RAL or brand lists this way.</string>
+    <string name="import_no_colours">No colors found in that file</string>
+    <string name="export_png_sum">A picture of the palette with each color\'s name and hex value, to share anywhere.</string>
+    <string name="share_note">Any camera can scan this. The link opens the palette in WM Chroma, or shows it on a web page where the app is not installed. The colors ride in the link itself, so no server keeps them.</string>
+    <string name="share_first_64">Only the first 64 colors fit in a link.</string>
+    <string name="scan_not_ours">That code holds no palette or color</string>
+    <string name="theme_from_editor">Editor color</string>
+    <string name="theme_from_tray">First tray color</string>
+    <string name="playground_help">Tap part of the screen or a role, then a color. A red mark shows where text fails WCAG AA.</string>
+</resources>

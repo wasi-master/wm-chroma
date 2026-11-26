@@ -52,7 +52,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     val windowWide = (context as? Activity)?.window?.colorMode == ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
     WmScreen(title = stringResource(R.string.diagnostics), onBack = onBack, route = "settings/diagnostics") {
         SettingsGroup(stringResource(R.string.diag_screen)) {
-            item { WmRow(title = stringResource(if (screenWide) R.string.diag_wide_yes else R.string.diag_wide_no), subtitle = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})") }
+            item { WmRow(title = stringResource(if (screenWide) R.string.diag_wide_yes else R.string.diag_wide_no), subtitle = stringResource(R.string.diag_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)) }
             item { WmRow(title = stringResource(if (windowWide || gamut == Gamut.DISPLAY_P3) R.string.diag_window_wide else R.string.diag_window_srgb)) }
         }
         SettingsGroup(stringResource(R.string.diag_test)) {

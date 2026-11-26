@@ -31,6 +31,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.animateContentSize
@@ -96,8 +101,10 @@ fun ScaleScreen(onBack: () -> Unit) {
                     }
                 }
                 else -> {
-                    Text(stringResource(R.string.steps_n, n), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
-                    Slider(steps, { if (it.toInt() != n) haptics.detent(); steps = it }, Modifier.padding(horizontal = 16.dp), valueRange = 3f..12f, steps = 8)
+                    // The slider says the count itself; left alone it would read a percentage.
+                    val stepsSaid = stringResource(R.string.steps_n, n)
+                    Text(stepsSaid, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                    Slider(steps, { if (it.toInt() != n) haptics.detent(); steps = it }, Modifier.padding(horizontal = 16.dp).semantics { stateDescription = stepsSaid }, valueRange = 3f..12f, steps = 8)
                 }
             }
             // The rows keep their places as the kind changes, so each step's colour glides to its new value.
@@ -126,9 +133,13 @@ private fun StepRow(s: Step, against: Colour?) {
     val ink = contentOn(fill)
     val hex = Formats.Hex.write(s.colour)
     val right = if (against != null) Contrast.wcagText(Contrast.wcag(s.colour, against)) else hex
+    val said = spoken(host.prefs, s.colour, nameOf(s.colour))
+    // On the Contrast tab the ratio is the point of the row, so it is said too.
+    val desc = if (against != null) stringResource(R.string.scale_step_desc, s.name, said, right) else stringResource(R.string.scale_step_desc_plain, s.name, said)
+    val baseWord = stringResource(R.string.base)
     Row(
-        Modifier.fillMaxWidth().height(48.dp).background(fill).clickable { host.openDetail(s.colour) }.padding(horizontal = 16.dp)
-            .semantics { contentDescription = "${s.name} $hex" },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).background(fill).clickable(onClickLabel = stringResource(R.string.open_details)) { host.openDetail(s.colour) }.padding(horizontal = 16.dp)
+            .semantics { contentDescription = desc; if (s.isBase) stateDescription = baseWord },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (s.isBase) FontWeight.Bold else FontWeight.Medium, fontFeatureSettings = "tnum"), color = ink)

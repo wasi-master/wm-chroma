@@ -58,6 +58,8 @@ class CopyTileService : TileService() {
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= 29) subtitle = text
+            // The subtitle is a value to look at; read aloud it would be spelt out, so say the colour instead.
+            if (Build.VERSION.SDK_INT >= 30) stateDescription = com.wasimaster.wmchroma.widget.said(this@CopyTileService, c)
             updateTile()
         }
     }
@@ -65,7 +67,7 @@ class CopyTileService : TileService() {
     override fun onClick() {
         val c = Wiring.session(this).committed
         val text = copyFormat(Wiring.prefs(this)).write(c, formatOptions(Wiring.prefs(this)))
-        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Colour", text))
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(getString(R.string.clip_colour), text))
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, getString(R.string.copied_value, text), Toast.LENGTH_SHORT).show()
     }
 }

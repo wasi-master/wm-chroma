@@ -38,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.zxing.BinaryBitmap
@@ -139,7 +142,9 @@ fun ScanScreen(open: (String) -> Unit, onBack: () -> Unit) {
             }
             Text(
                 note ?: stringResource(R.string.scan_hint),
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
+                // Said when a code that is not ours takes the hint's place.
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(20.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
                 color = Color.White, style = MaterialTheme.typography.bodyLarge,
             )
         }

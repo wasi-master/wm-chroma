@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.ArrowBack
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronRight
@@ -64,13 +66,16 @@ fun NestedMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<MenuEntry
     var forward by remember { mutableStateOf(true) }
     LaunchedEffect(expanded) { if (!expanded) path.clear() }
     val width = remember(expanded) { MenuWidth() }
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
+    val back = androidx.compose.ui.res.stringResource(com.wasimaster.wmchroma.R.string.back)
+    val opens = androidx.compose.ui.res.stringResource(com.wasimaster.wmchroma.R.string.menu_submenu)
     val group = path.lastOrNull()?.label.orEmpty()
     val goal = width.natural[group]
     LaunchedEffect(width, goal) {
         val g = goal?.toFloat() ?: return@LaunchedEffect
         // The first group shows at its own width; a change of group eases between widths.
         if (width.now.value <= 0f) width.now.snapTo(g)
-        else width.now.animateTo(g, androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
+        else width.now.animateTo(g, motion.glide())
     }
     DropdownMenu(expanded, onDismissRequest = onDismiss, modifier = modifier) {
         AnimatedContent(
@@ -80,7 +85,9 @@ fun NestedMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<MenuEntry
             modifier = Modifier.then(FollowWidth(width)),
             transitionSpec = {
                 val deeper = forward
-                ((slideInHorizontally { if (deeper) it / 3 else -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { if (deeper) -it / 3 else it / 3 } + fadeOut()))
+                // With motion reduced the groups only cross-fade.
+                if (motion.reduced) (fadeIn(motion.fadeIn()) togetherWith fadeOut(motion.fadeOut())).using(SizeTransform(clip = true))
+                else ((slideInHorizontally(motion.glide()) { if (deeper) it / 3 else -it / 3 } + fadeIn(motion.fadeIn())) togetherWith (slideOutHorizontally(motion.glide()) { if (deeper) -it / 3 else it / 3 } + fadeOut(motion.fadeOut())))
                     .using(SizeTransform(clip = true))
             },
             label = "menu",
@@ -90,7 +97,7 @@ fun NestedMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<MenuEntry
                 if (sub != null) {
                     DropdownMenuItem(
                         text = { Text(sub.label, fontWeight = FontWeight.SemiBold) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, back) },
                         onClick = { forward = false; path.removeAt(path.lastIndex) },
                     )
                     HorizontalDivider()
@@ -106,6 +113,7 @@ fun NestedMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<MenuEntry
                         text = { Text(e.label) },
                         leadingIcon = { Icon(e.icon, null) },
                         trailingIcon = { Icon(Icons.Outlined.ChevronRight, null) },
+                        modifier = androidx.compose.ui.Modifier.semantics { stateDescription = opens },
                         enabled = e.enabled,
                         onClick = { forward = true; path.add(e) },
                     )

@@ -73,5 +73,5 @@
     <string name="filter_note_text">Every app shows colours this way</string>
     <string name="shell_snap_channel">Screen picker</string>
     <string name="shell_snap_title">Ready to pick from the screen</string>
-    <string name="shell_snap_text">Open what you want to pick from, then tap here</string>
+    <string name="shell_snap_text">Open what you want to pick from, then tap this notification to take the picture</string>
 </resources>

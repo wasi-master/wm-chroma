@@ -50,6 +50,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.text.style.TextOverflow
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -112,7 +116,7 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
         Column(Modifier.fillMaxWidth().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(bottom = 16.dp)) {
             Text(title, Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Swatch(current, Modifier.size(56.dp), SquircleShape(16.dp), label = Describe.plain(current))
+                Swatch(current, Modifier.size(56.dp), SquircleShape(16.dp), label = spoken(host.prefs, current, nameOf(current)))
                 OutlinedTextField(
                     text,
                     { t -> text = t; Parse.colour(t)?.let { current = it; it.to(Space.HSV).c1.takeUnless { h -> h.isNaN() }?.let { h -> hue = h } } },
@@ -120,6 +124,9 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                     singleLine = true,
                     textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                     label = { Text(stringResource(R.string.chooser_value)) },
+                    // A value that reads as no colour says so, rather than leaving the preview as it was.
+                    isError = Parse.colour(text) == null,
+                    supportingText = if (Parse.colour(text) == null) ({ Text(stringResource(R.string.chooser_value_invalid)) }) else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { use() }),
                 )
@@ -150,9 +157,9 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
     }
 }
 
-/** Colours already kept somewhere in the app, each group in its own row. */
+/** Colours already kept somewhere in the app, each group in its own row. Also the Saved tab of the picker other apps open. */
 @Composable
-private fun SavedPart(current: Colour, choose: (Colour) -> Unit) {
+internal fun SavedPart(current: Colour, choose: (Colour) -> Unit) {
     val host = LocalHost.current
     val tray by rememberQuery(emptyList<Swatch>()) { it.swatches(it.trayId) }
     val recent by rememberQuery(emptyList<HistoryItem>()) { it.history(40) }
@@ -161,7 +168,8 @@ private fun SavedPart(current: Colour, choose: (Colour) -> Unit) {
     ChoiceRow(stringResource(R.string.chooser_lab), listOf(host.lab.base) + host.lab.set, current, choose)
     ChoiceRow(stringResource(R.string.chooser_tray), tray.map { it.colour }, current, choose, empty = stringResource(R.string.chooser_tray_empty))
     ChoiceRow(stringResource(R.string.chooser_recent), recent.map { it.colour }.distinctBy { Formats.Hex.write(it) }.take(16), current, choose)
-    for (p in palettes) ChoiceRow(p.name.ifBlank { "—" }, p.swatches.map { it.colour }, current, choose)
+    val untitled = stringResource(R.string.lab_palette_untitled)
+    for (p in palettes) ChoiceRow(p.name.ifBlank { untitled }, p.swatches.map { it.colour }, current, choose)
 }
 
 /**
@@ -177,7 +185,7 @@ private fun CapturePart(current: Colour, choose: (Colour) -> Unit, title: String
     val captured by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(80).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN }.take(16) }
     if (wall.isNotEmpty()) ChoiceRow(stringResource(R.string.chooser_wallpaper), wall, current, choose)
     ChoiceRow(stringResource(R.string.chooser_captured), captured.map { it.colour }, current, choose, empty = stringResource(R.string.chooser_captured_none))
-    Text(stringResource(R.string.chooser_capture_new), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Text(stringResource(R.string.chooser_capture_new), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     Text(stringResource(R.string.chooser_capture_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     fun go(route: String?) {
         host.collecting = Collect(key, title)
@@ -204,22 +212,25 @@ private fun CaptureButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
 @Composable
 fun ChoiceRow(label: String, colours: List<Colour>, current: Colour?, choose: (Colour) -> Unit, empty: String? = null) {
     if (colours.isEmpty() && empty == null) return
-    Text(label, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    Text(label, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (colours.isEmpty()) {
-        Text(empty.orEmpty(), Modifier.padding(horizontal = 20.dp).height(40.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(empty.orEmpty(), Modifier.padding(horizontal = 20.dp).heightIn(min = 40.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val curHex = current?.let { Formats.Hex.write(it) }
     val ring = MaterialTheme.colorScheme.onSurface
+    val prefs = LocalHost.current.prefs
+    val show = stringResource(R.string.chooser_show)
     ChipRow(padding = 20.dp) {
         for (c in colours) {
             val hex = Formats.Hex.write(c)
             val on = hex == curHex
+            val said = spoken(prefs, c, nameOf(c))
             Box(
-                Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(c.shown())
+                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(SquircleShape(12.dp)).background(c.shown())
                     .border(if (on) 3.dp else 1.dp, if (on) ring else Color.Black.copy(alpha = 0.12f), SquircleShape(12.dp))
-                    .clickable { choose(c) }
-                    .semantics { contentDescription = "${Describe.plain(c)}, $hex"; selected = on },
+                    .clickable(onClickLabel = show) { choose(c) }
+                    .semantics { contentDescription = said; selected = on },
             )
         }
     }

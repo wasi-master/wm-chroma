@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a screen reader, Switch Access or a keyboard is told: names, states and actions that have no visible text of their own. -->
+<resources>
+    <!-- Shared -->
+    <string name="open_details">Open details</string>
+    <string name="colour_options">Colour options</string>
+    <string name="working">Working…</string>
+    <string name="slider_type_value">Type a value for %1$s</string>
+
+    <!-- Channel names, read in place of the letters on the sliders -->
+    <string name="ch_name_hue">Hue</string>
+    <string name="ch_name_saturation">Saturation</string>
+    <string name="ch_name_lightness">Lightness</string>
+    <string name="ch_name_value">Value</string>
+    <string name="ch_name_whiteness">Whiteness</string>
+    <string name="ch_name_blackness">Blackness</string>
+    <string name="ch_name_red">Red</string>
+    <string name="ch_name_green">Green</string>
+    <string name="ch_name_blue">Blue</string>
+    <string name="ch_name_chroma">Chroma</string>
+    <string name="ch_name_tone">Tone</string>
+    <string name="ch_name_a">a, green to red</string>
+    <string name="ch_name_b">b, blue to yellow</string>
+    <string name="ch_name_x">X</string>
+    <string name="ch_name_y">Y</string>
+    <string name="ch_name_z">Z</string>
+    <string name="ch_name_alpha">Opacity</string>
+
+    <!-- Live loupe and screen pictures -->
+    <string name="loupe_said">Live loupe, %1$s</string>
+    <string name="loupe_keep">Keep colour</string>
+    <string name="loupe_kept">Kept %1$s</string>
+    <string name="loupe_move_up">Move up</string>
+    <string name="loupe_move_down">Move down</string>
+    <string name="loupe_move_left">Move left</string>
+    <string name="loupe_move_right">Move right</string>
+    <string name="loupe_nudge_up">Move one pixel up</string>
+    <string name="loupe_nudge_down">Move one pixel down</string>
+    <string name="loupe_nudge_left">Move one pixel left</string>
+    <string name="loupe_nudge_right">Move one pixel right</string>
+    <string name="loupe_started">Live loupe is on. Stop it from its notification</string>
+    <plurals name="snap_countdown">
+        <item quantity="one">The picture is taken in %1$d second</item>
+        <item quantity="other">The picture is taken in %1$d seconds</item>
+    </plurals>
+    <string name="snap_taken">Screen picture taken. Open WM Chroma to pick from it</string>
+
+    <!-- Widgets and tiles -->
+    <string name="widget_last_said">Last colour, %1$s. Opens the editor</string>
+    <string name="widget_palette_said">%1$s, %2$s. Opens the palette</string>
+
+    <!-- Detail sheet, tray, tour, menus, dialogs -->
+    <string name="detail_contrast_card">On %1$s: %2$s to 1, %3$s; large text %4$s; APCA Lc %5$d</string>
+    <string name="detail_contrast_large">%1$s large · Lc %2$d</string>
+    <string name="detail_on_white">white</string>
+    <string name="detail_on_black">black</string>
+    <string name="detail_level_aaa">passes AAA</string>
+    <string name="detail_level_aa">passes AA</string>
+    <string name="detail_level_fail">fails</string>
+    <string name="detail_scale_base">Your colour</string>
+    <string name="tray_position">%1$d of %2$d</string>
+    <string name="coach_pane">Tour</string>
+    <string name="coach_said">%1$s. %2$s</string>
+    <string name="coach_count">%1$d of %2$d</string>
+    <string name="menu_submenu">Submenu</string>
+    <string name="palette_default_name">Palette</string>
+    <string name="field_name">Name</string>
+
+    <!-- Lab: make, check, blend -->
+    <string name="gen_locked">Locked</string>
+    <string name="gen_variety_state">%1$d%% of the way from calm to wild</string>
+    <plurals name="gradient_preview_desc"><item quantity="one">%1$s gradient, %2$d stop</item><item quantity="other">%1$s gradient, %2$d stops</item></plurals>
+    <string name="gradient_centre_at">Centre %1$d%% across, %2$d%% down</string>
+    <string name="gradient_turn_back">Turn 15° anticlockwise</string>
+    <string name="gradient_turn_on">Turn 15° clockwise</string>
+    <string name="gradient_centre_left">Move centre left</string>
+    <string name="gradient_centre_right">Move centre right</string>
+    <string name="gradient_centre_up">Move centre up</string>
+    <string name="gradient_centre_down">Move centre down</string>
+    <string name="gradient_stop_desc">Stop %1$d of %2$d, %3$s</string>
+    <string name="gradient_stop_select">Select stop</string>
+    <string name="mesh_grid_n">%1$d by %2$d grid</string>
+    <string name="mesh_point_select">Select point</string>
+    <string name="mesh_move_up">Move up</string>
+    <string name="mesh_move_down">Move down</string>
+    <string name="mesh_point_desc">Point in row %1$d, column %2$d, %3$s</string>
+    <string name="mesh_point_at">%1$d%% across, %2$d%% down</string>
+    <string name="mesh_give_colour">Give this colour to the point</string>
+    <string name="mix_target_is">Aim for %1$s</string>
+    <string name="mix_closest_is">Closest mix, %1$s</string>
+    <string name="mix_paint_parts">%1$s: %2$s</string>
+    <string name="mix_match_result_spoken">Delta E %1$s: %2$s</string>
+    <string name="scale_step_desc">%1$s, %2$s, contrast %3$s</string>
+    <string name="scale_step_desc_plain">%1$s, %2$s</string>
+    <string name="contrast_open_pair">Show this pair</string>
+    <string name="contrast_pair_line">%1$s on %2$s · %3$s %4$s · Lc %5$d</string>
+    <string name="contrast_pair_line_spoken">%1$s on %2$s: contrast %3$s, %4$s, APCA Lc %5$d</string>
+    <string name="vision_phone_setup">Open System settings</string>
+    <string name="harmony_wheel_dot">%1$s at %2$d°</string>
+    <string name="harmony_wheel_desc">Colour wheel, %1$s: %2$s</string>
+    <string name="chooser_value_invalid">Not a colour value</string>
+    <string name="chooser_show">Show in preview</string>
+    <string name="lab_palette_untitled">Untitled palette</string>
+    <string name="compare_side">%1$s: %2$s</string>
+    <string name="compare_metric">Delta E %1$s: %2$s</string>
+    <string name="compare_axis_desc">%1$s: %2$s, by %3$s</string>
+    <string name="compare_axis_desc_short">%1$s: %2$s</string>
+
+    <!-- Pick, capture, library, files, settings -->
+    <string name="previous_colour_said">Previous colour, %1$s</string>
+    <string name="previous_colour_back">Go back to it</string>
+    <string name="gamut_explain">What this means</string>
+    <string name="aa_on_surface">The colour as text on the background</string>
+    <string name="use_colour">Use this colour</string>
+    <string name="camera_sample_said">%1$s, %2$s</string>
+    <string name="probe_pin_n">Pin %1$d, %2$s</string>
+    <string name="probe_pin_left">Move pin left</string>
+    <string name="probe_pin_right">Move pin right</string>
+    <string name="probe_pin_up">Move pin up</string>
+    <string name="probe_pin_down">Move pin down</string>
+    <string name="probe_pin_remove">Remove pin</string>
+    <plurals name="probe_pins_said"><item quantity="one">Picture with %1$d pin</item><item quantity="other">Picture with %1$d pins</item></plurals>
+    <plurals name="probe_added_n"><item quantity="one">Pin added. %1$d pin in all</item><item quantity="other">Pin added. %1$d pins in all</item></plurals>
+    <plurals name="probe_removed_n"><item quantity="one">Pin removed. %1$d pin left</item><item quantity="other">Pin removed. %1$d pins left</item></plurals>
+    <plurals name="probe_found_n"><item quantity="one">Found %1$d colour</item><item quantity="other">Found %1$d colours</item></plurals>
+    <string name="lib_select">Select</string>
+    <string name="lib_deselect">Deselect</string>
+    <string name="lib_tag_filter">Show palettes with this tag</string>
+    <string name="lib_palette_name">Palette name</string>
+    <string name="source_at">%1$s · %2$s</string>
+    <string name="import_paste_label">Text to import</string>
+    <string name="import_pasted_name">Pasted</string>
+    <plurals name="import_found_n"><item quantity="one">Found %1$d palette</item><item quantity="other">Found %1$d palettes</item></plurals>
+    <plurals name="import_saved_n"><item quantity="one">Imported %1$d palette</item><item quantity="other">Imported %1$d palettes</item></plurals>
+    <string name="export_page_n">Page %1$d of %2$d</string>
+    <string name="export_sheet_preview">Preview of the swatch sheet</string>
+    <string name="s_custom_format_unknown">%1$s is not a token</string>
+    <string name="diag_android">Android %1$s (API %2$d)</string>
+
+    <!-- Lab: games, try -->
+    <string name="game_belongs_at">Belongs at %1$d</string>
+    <string name="game_cell">Square %1$d</string>
+    <string name="game_cell_said">%1$d: hue %2$d°, lightness %3$d%%</string>
+    <string name="game_colour_said">Colour to guess: %1$s</string>
+    <string name="game_fixed">Fixed</string>
+    <string name="game_memory_ready">Ready</string>
+    <string name="game_move_up">Move up</string>
+    <string name="game_move_down">Move down</string>
+    <string name="game_odd_found">Found it. Level %1$d</string>
+    <string name="game_odd_this">The odd one</string>
+    <string name="game_option">Option %1$d</string>
+    <string name="game_option_said">Option %1$d: %2$s</string>
+    <string name="game_paint_said">Paint %1$d: %2$s</string>
+    <string name="game_pick">Pick</string>
+    <string name="game_right">Right</string>
+    <string name="game_right_streak">Right. Streak %1$d</string>
+    <string name="game_swap">Swap here</string>
+    <string name="game_visual_only">This game is about what the eye sees. A screen reader can\'t describe its colours without giving the answer away.</string>
+    <string name="game_wrong">Wrong</string>
+    <string name="game_wrong_option">Not quite. It was option %1$d</string>
+    <string name="game_wrong_was">Not quite. It was %1$s</string>
+    <string name="game_yours_said">Yours: %1$s</string>
+    <string name="playground_contrast_fails">Contrast %1$s, fails AA</string>
+    <string name="playground_role_said">%1$s, %2$s</string>
+    <string name="poster_said">A sample poster in these colours</string>
+    <string name="recolour_showing_new">Showing the recoloured photo</string>
+    <string name="recolour_showing_original">Showing the original</string>
+    <string name="recolour_split_line">Dividing line</string>
+    <string name="recolour_toggle_original">Switch between original and recoloured</string>
+    <string name="theme_contrast">Contrast</string>
+    <string name="theme_preview_said">Sample screen in this theme: a card, buttons, a checkbox, a switch, a chip and tags</string>
+    <string name="theme_role_said">%1$s, %2$s</string>
+</resources>

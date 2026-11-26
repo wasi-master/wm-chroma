@@ -68,12 +68,23 @@ class AppHost(val context: Context, val prefs: PrefStore, val store: ChromaStore
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val seconds = prefs[S.undoSeconds]
-            val result = withTimeoutOrNull(seconds * 1000L) {
+            val result = withTimeoutOrNull(undoMillis(seconds * 1000L)) {
                 snackbar.showSnackbar(label, context.getString(R.string.undo), withDismissAction = true, duration = SnackbarDuration.Indefinite)
             }
             if (result == null) snackbar.currentSnackbarData?.dismiss()
             if (result == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) { undo.run() }
         }
+    }
+
+    /**
+     * How long Undo stays up: the person's setting, or longer if Android's "Time to take action"
+     * asks for more. An Undo is text and a button, so both flags.
+     */
+    private fun undoMillis(ms: Long): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return ms
+        val am = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) ?: return ms
+        val flags = android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS
+        return maxOf(ms, am.getRecommendedTimeoutMillis(ms.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), flags).toLong())
     }
 
     /** Runs a store change off the main thread and offers to take it back. */
@@ -100,7 +111,7 @@ class AppHost(val context: Context, val prefs: PrefStore, val store: ChromaStore
      * Puts [text] on the clipboard. Android 13 and later show their own confirmation, so the
      * app says nothing there; below that it says what was copied.
      */
-    fun copy(text: String, label: String = "Colour") {
+    fun copy(text: String, label: String = context.getString(R.string.clip_colour)) {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: return
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) say(context.getString(R.string.copied_value, text))

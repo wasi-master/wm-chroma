@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
@@ -53,16 +56,12 @@ import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Adjust
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Contrast
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentCopy
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Inventory2
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LibraryAdd
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.MoreVert
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Palette
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Preview
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Science
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Smartphone
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.Colour
@@ -112,14 +111,10 @@ fun HarmonyScreen(onBack: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     val colours = remember(base, rule) { Harmony.of(base, Rule.of(rule)) }
     val added = stringResource(R.string.added_to_tray)
-    fun tryIn(route: String) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony), handoff = true); open(route) }
+    var trying by remember { mutableStateOf(false) }
+    fun tryIn(route: String) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony), handoff = true); open(tryRoute(route)) }
     val menu = listOf(
-        MenuEntry.Sub(stringResource(R.string.try_in), Icons.Outlined.Preview, children = listOf(
-            MenuEntry.Item(stringResource(R.string.tool_playground), Icons.Outlined.Smartphone) { tryIn("lab/playground") },
-            MenuEntry.Item(stringResource(R.string.tool_theme), Icons.Outlined.Palette) { open("lab/theme") },
-            MenuEntry.Item(stringResource(R.string.tool_contrast), Icons.Outlined.Contrast) { tryIn("lab/contrast") },
-            MenuEntry.Item(stringResource(R.string.tool_vision), Icons.Outlined.Visibility) { tryIn("lab/vision") },
-        )),
+        MenuEntry.Item(stringResource(R.string.try_in_more), Icons.Outlined.Preview) { trying = true },
         MenuEntry.Item(stringResource(R.string.lab_use_set), Icons.Outlined.Science) { host.lab.replaceAll(colours, host.context.getString(R.string.from_harmony)); host.say(host.context.getString(R.string.lab_set_loaded)) },
         MenuEntry.Divider,
         com.wasimaster.wmchroma.ui.common.trayMenu({ colours }, after = { haptics.confirm() }),
@@ -132,24 +127,24 @@ fun HarmonyScreen(onBack: () -> Unit) {
                 for (r in rules) Tab(rule == r.id, { haptics.tick(); rule = r.id }, text = { Text(ruleName(r)) })
             }
             val baseIndex = if (Rule.of(rule) != Rule.MONOCHROMATIC) 0 else -1
+            // The wheel in words: the rule, then each colour and the hue it sits at.
+            val dotsSaid = colours.map { c -> stringResource(R.string.harmony_wheel_dot, spoken(host.prefs, c, nameOf(c)), c.oklch.hueOr(0.0).roundToInt()) }.joinToString(", ")
+            val wheelSaid = stringResource(R.string.harmony_wheel_desc, ruleName(Rule.of(rule)), dotsSaid)
             val details: @Composable () -> Unit = {
                 ToolNote(stringResource(R.string.harmony_reading))
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     colours.forEachIndexed { i, c -> HarmonyRow(c, isBase = i == 0 && Rule.of(rule) != Rule.MONOCHROMATIC) }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { tryIn("lab/playground") }) {
-                        Icon(Icons.Outlined.Smartphone, null, Modifier.size(18.dp)); Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
-                    }
-                    OutlinedButton(onClick = { open("lab/theme") }) {
-                        Icon(Icons.Outlined.Palette, null, Modifier.size(18.dp)); Text(stringResource(R.string.tool_theme), Modifier.padding(start = 6.dp))
+                    FilledTonalButton(onClick = { trying = true; haptics.click() }) {
+                        Icon(Icons.Outlined.Preview, null, Modifier.size(18.dp)); Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
                     }
                 }
             }
             // With room beside it, the wheel fills the height on one side and the colours list beside it.
             if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
                 com.wasimaster.wmchroma.ui.common.SidePanes(Modifier.weight(1f), main = {
-                    Wheel(colours, baseIndex, Modifier.align(Alignment.Center).padding(24.dp).aspectRatio(1f).coachTarget("harmony-wheel"))
+                    Wheel(colours, baseIndex, wheelSaid, Modifier.align(Alignment.Center).padding(24.dp).aspectRatio(1f).coachTarget("harmony-wheel"))
                 }) {
                     Spacer(Modifier.height(8.dp))
                     details()
@@ -157,12 +152,13 @@ fun HarmonyScreen(onBack: () -> Unit) {
                 }
             } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 // Upright on a tablet the wheel stops growing, leaving the colours in view under it.
-                Wheel(colours, baseIndex, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 520.dp).padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("harmony-wheel"))
+                Wheel(colours, baseIndex, wheelSaid, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 520.dp).padding(horizontal = 48.dp, vertical = 16.dp).fillMaxWidth().aspectRatio(1f).coachTarget("harmony-wheel"))
                 com.wasimaster.wmchroma.ui.common.Centred { Column { details() } }
             }
         }
     }
     if (saving) SaveToPaletteDialog(colours) { saving = false }
+    if (trying) TrySheet(colours, onDismiss = { trying = false }) { tryIn(it) }
 }
 
 @Composable
@@ -174,10 +170,12 @@ private fun HarmonyRow(c: Colour, isBase: Boolean) {
     val ink = contentOn(fill)
     val hex = Formats.Hex.write(c)
     val inPick = stringResource(R.string.sent_to_pick)
+    val said = spoken(host.prefs, c, nameOf(c))
+    val baseWord = stringResource(R.string.base)
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(SquircleShape(14.dp)).background(fill)
-            .clickable { haptics.click(); host.openDetail(c) }.padding(start = 16.dp)
-            .semantics { contentDescription = hex },
+            .clickable(onClickLabel = stringResource(R.string.open_details)) { haptics.click(); host.openDetail(c) }.padding(start = 16.dp)
+            .semantics { contentDescription = said; if (isBase) stateDescription = baseWord },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(hex, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
@@ -199,7 +197,7 @@ private fun HarmonyRow(c: Colour, isBase: Boolean) {
  * is the angle, chroma the distance from the grey centre; the base colour's dot is ringed.
  */
 @Composable
-private fun Wheel(colours: List<Colour>, baseIndex: Int, modifier: Modifier) {
+private fun Wheel(colours: List<Colour>, baseIndex: Int, said: String, modifier: Modifier) {
     // A sweep runs clockwise on screen while hues here run counter-clockwise, so the stops go backwards.
     val ring = remember {
         (0..36).map { Colour(Space.OKLCH, 0.72, 0.13, (360.0 - it * 10.0) % 360.0).toCompose() }
@@ -211,7 +209,7 @@ private fun Wheel(colours: List<Colour>, baseIndex: Int, modifier: Modifier) {
     val outline = MaterialTheme.colorScheme.outline
     val surface = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.semantics { contentDescription = said }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
             val r = size.minDimension / 2
             val ringW = r * 0.14f

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accessibility actions on the live loupe -->
+    <item name="loupe_close" type="id" />
+    <item name="loupe_up" type="id" />
+    <item name="loupe_down" type="id" />
+    <item name="loupe_left" type="id" />
+    <item name="loupe_right" type="id" />
+    <item name="loupe_nudge_up" type="id" />
+    <item name="loupe_nudge_down" type="id" />
+    <item name="loupe_nudge_left" type="id" />
+    <item name="loupe_nudge_right" type="id" />
+</resources>

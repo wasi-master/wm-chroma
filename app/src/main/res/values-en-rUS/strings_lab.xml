@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_lab.xml. Do not edit. -->
+<resources>
+    <string name="tool_generate_sum">Shake or tap for a new palette; lock the colors you like</string>
+    <string name="tool_vision">Color vision</string>
+    <string name="tool_vision_sum">See a palette as people with color-vision deficiency do</string>
+    <string name="tool_compare_sum">Two colors side by side, how far apart, and in which way</string>
+    <string name="tool_theme_sum">A full Material 3 scheme from one color, with code to paste</string>
+    <string name="tool_game">Color games</string>
+    <string name="tool_game_sum">Thirteen small games to train your eye for color</string>
+    <string name="daily_colour_of_day">Color of the day</string>
+    <string name="daily_note">Made from a mood, not rolled: these five colors are the same on every phone today. Remix them to change them in the Generator.</string>
+    <string name="mood_harbour">Harbor</string>
+    <string name="mood_harbour_sum">Deep water blues and gray stone, with one bright buoy.</string>
+    <string name="mood_neon_sum">Glowing signs on a night street, loud color on near black.</string>
+    <string name="mood_nordic_sum">Snow, cold gray light and one red cabin.</string>
+    <string name="fewer">Fewer colors</string>
+    <string name="more_colours">More colors</string>
+    <string name="remove_colour">Remove color</string>
+    <string name="scale_note_tailwind">Lightness steps like Tailwind\'s, with the hue held fixed in OKLCH. The step nearest your color is your color.</string>
+    <string name="contrast_need_two">Add at least two colors to the tray or choose a palette</string>
+    <string name="vision_using_editor">The tray is empty, so these are the editor\'s color and its tetradic harmony.</string>
+    <string name="vision_ok">No two colors here become hard to tell apart.</string>
+    <string name="vision_clash_help">Make these differ in lightness, or never use color as the only signal between them.</string>
+    <string name="vision_everywhere_sum">Draws every color in the app this way. A bar at the bottom says so while it is on, with a button to turn it off</string>
+    <string name="compare_note">Tap a side to choose its color: pick one, take a saved one, or capture one.</string>
+    <string name="diff_different">Two different colors</string>
+</resources>

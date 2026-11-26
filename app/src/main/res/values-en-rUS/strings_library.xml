@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_library.xml. Do not edit. -->
+<resources>
+    <string name="tray_add">Add the color in the editor to the tray</string>
+    <string name="tray_empty">Tap + to keep the color you are editing here, or drag colors in.</string>
+    <string name="detail_title">Color detail</string>
+    <string name="library_search">Search palettes and color names</string>
+    <string name="reorder_help">Drag a color by its handle to move it. Swipe it away or tap the bin to take it out.</string>
+    <string name="swatch_rename">Name this color</string>
+    <string name="palette_add_colour">Add a color</string>
+    <string name="palette_empty">This palette is empty. Add a color with +, or drag colors here from the tray.</string>
+    <string name="palette_add_current">Add the color in the editor</string>
+    <plurals name="history_removed_n">
+        <item quantity="one">Removed %d color from history</item>
+        <item quantity="other">Removed %d colors from history</item>
+    </plurals>
+    <plurals name="colours_n">
+        <item quantity="one">%d color</item>
+        <item quantity="other">%d colors</item>
+    </plurals>
+    <string name="history_empty">Colors you copy, capture and paste appear here.</string>
+</resources>

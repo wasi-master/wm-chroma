@@ -41,7 +41,7 @@ private fun hexOf(c: Colour) = Formats.Hex.write(c).removePrefix("#")
 
 private fun copyColour(context: Context, c: Colour) {
     val text = copyFormat(Wiring.prefs(context)).write(c, formatOptions(Wiring.prefs(context)))
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Colour", text))
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_colour), text))
     // Android 13 and up shows its own confirmation when something is copied.
     if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(R.string.copied_value, text), Toast.LENGTH_SHORT).show()
 }
@@ -107,7 +107,7 @@ class GeneratorProvider : AppWidgetProvider() {
                 val v = RemoteViews(context.packageName, R.layout.widget_generate)
                 v.setImageViewBitmap(R.id.gen_strip, bands(state.colours.map { it.toArgb() }, w, (h - 44 * d).toInt().coerceAtLeast(8), 24 * d, bottomRound = false))
                 GEN_IDS.forEachIndexed { i, view ->
-                    v.setContentDescription(view, context.getString(R.string.widget_today_copy, Formats.Hex.write(state.colours[i])))
+                    v.setContentDescription(view, context.getString(R.string.widget_today_copy, said(context, state.colours[i])))
                     v.setOnClickPendingIntent(view, broadcast(context, GeneratorProvider::class.java, ACTION_COPY_GEN, 40 + i, i))
                 }
                 v.setTextViewText(R.id.widget_title, label)
@@ -202,11 +202,13 @@ class OddOneOutProvider : AppWidgetProvider() {
                     v.setInt(cell, "setColorFilter", (if (isOdd) round.odd else round.base).toArgb())
                     // Once the run is over, the others fade so the odd square shows.
                     v.setInt(cell, "setImageAlpha", if (over && !isOdd) 70 else 255)
-                    v.setContentDescription(cell, context.getString(R.string.widget_odd_cell, i + 1))
+                    // Position by row and column, and once the run is over, which square it was: the fade alone is for the eye.
+                    v.setContentDescription(cell, context.getString(if (over && isOdd) R.string.widget_odd_cell_was else R.string.widget_odd_cell, i + 1, y + 1, x + 1))
                     v.setOnClickPendingIntent(cell, broadcast(context, OddOneOutProvider::class.java, ACTION_ODD_TAP, 100 + slot, i))
                 }
                 // Over, the level stays where the run ended; "You reached level n" would not fit beside Play again.
                 v.setTextViewText(R.id.odd_status, context.getString(R.string.game_level, level + 1))
+                v.setContentDescription(R.id.odd_status, if (over) context.getString(R.string.game_odd_over, level + 1) else null)
                 v.setTextViewText(R.id.odd_best, if (over) context.getString(R.string.game_again_play) else context.getString(R.string.game_best, best))
                 v.setOnClickPendingIntent(R.id.odd_status, openApp(context, 150, MainActivity.EXTRA_GO, "lab/game"))
                 v.setOnClickPendingIntent(R.id.odd_best, broadcast(context, OddOneOutProvider::class.java, ACTION_ODD_TAP, 151, -1))

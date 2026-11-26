@@ -27,6 +27,7 @@ import com.wasimaster.wmchroma.engine.make.Generator
 import java.time.LocalDate
 import com.wasimaster.wmchroma.ui.common.copyFormat
 import com.wasimaster.wmchroma.ui.common.formatOptions
+import com.wasimaster.wmchroma.ui.common.spoken
 import kotlinx.coroutines.launch
 
 /*
@@ -79,7 +80,7 @@ class LastColourProvider : AppWidgetProvider() {
         if (intent.action != ACTION_COPY) return super.onReceive(context, intent)
         val c = Wiring.session(context).committed
         val text = copyFormat(Wiring.prefs(context)).write(c, formatOptions(Wiring.prefs(context)))
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Colour", text))
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_colour), text))
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(R.string.copied_value, text), Toast.LENGTH_SHORT).show()
     }
 
@@ -103,7 +104,7 @@ class LastColourProvider : AppWidgetProvider() {
                 v.setTextViewText(R.id.widget_name, name.orEmpty())
                 v.setTextColor(R.id.widget_name, ink)
                 v.setTextColor(R.id.widget_copy, ink)
-                v.setContentDescription(R.id.widget_root, listOfNotNull(hex, name).joinToString(", "))
+                v.setContentDescription(R.id.widget_root, context.getString(R.string.widget_last_said, said(context, c, name)))
                 v.setOnClickPendingIntent(R.id.widget_root, openApp(context, 10, MainActivity.EXTRA_GO, "pick"))
                 v.setOnClickPendingIntent(
                     R.id.widget_copy,
@@ -142,7 +143,8 @@ class PaletteProvider : AppWidgetProvider() {
                     val colours = p.swatches.take(12).map { it.colour.toArgb() }
                     v.setImageViewBitmap(R.id.widget_strip, bands(colours, w, (h - 36 * d).toInt().coerceAtLeast(8), 24 * d, bottomRound = false))
                     v.setTextViewText(R.id.widget_title, p.name)
-                    v.setContentDescription(R.id.widget_root, p.name)
+                    val n = p.swatches.size
+                    v.setContentDescription(R.id.widget_root, context.getString(R.string.widget_palette_said, p.name, context.resources.getQuantityString(R.plurals.colours_n, n, n)))
                     v.setOnClickPendingIntent(R.id.widget_root, openApp(context, 21, MainActivity.EXTRA_GO, "palette/${p.id}"))
                 }
                 manager.updateAppWidget(id, v)
@@ -165,7 +167,7 @@ class TodayProvider : AppWidgetProvider() {
         if (intent.action != ACTION_COPY_DAILY) return super.onReceive(context, intent)
         val c = todaysColours().getOrNull(intent.getIntExtra(EXTRA_INDEX, -1)) ?: return
         val text = copyFormat(Wiring.prefs(context)).write(c, formatOptions(Wiring.prefs(context)))
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Colour", text))
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_colour), text))
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(R.string.copied_value, text), Toast.LENGTH_SHORT).show()
     }
 
@@ -177,16 +179,20 @@ class TodayProvider : AppWidgetProvider() {
                 TODAY_IDS.forEachIndexed { i, view ->
                     val c = colours.getOrNull(i) ?: return@forEachIndexed
                     v.setInt(view, "setBackgroundColor", c.toArgb())
-                    v.setContentDescription(view, context.getString(R.string.widget_today_copy, Formats.Hex.write(c)))
+                    v.setContentDescription(view, context.getString(R.string.widget_today_copy, said(context, c)))
                     val copy = Intent(context, TodayProvider::class.java).setAction(ACTION_COPY_DAILY).putExtra(EXTRA_INDEX, i)
                     v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 30 + i, copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 }
-                v.setOnClickPendingIntent(R.id.widget_title, openApp(context, 35, MainActivity.EXTRA_GO, "lab/generate?daily=true"))
+                v.setOnClickPendingIntent(R.id.widget_title, openApp(context, 35, MainActivity.EXTRA_GO, "lab/daily"))
                 manager.updateAppWidget(id, v)
             }
         }
     }
 }
+
+/** A colour as a screen reader should hear it on a widget, by the app's setting: never the hex spelt out unless asked for. */
+internal fun said(context: Context, c: Colour, name: String? = Wiring.names.value.takeIf { it.size > 0 }?.nearest(c)?.firstOrNull()?.name): String =
+    spoken(Wiring.prefs(context), c, name)
 
 /** Redraws both widgets where they are placed; does nothing when none is. Call off the main thread. */
 fun refreshWidgets(context: Context) {

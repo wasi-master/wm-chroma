@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -117,6 +118,8 @@ fun ColourEntryDialog(initial: String, onDismiss: () -> Unit, onColour: (Colour)
     var field by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val parsed = remember(field.text) { Parse.colour(field.text) }
     val focus = remember { FocusRequester() }
+    val bad = field.text.isNotBlank() && parsed == null
+    val unknown = stringResource(R.string.entry_unknown)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.entry_title)) },
@@ -124,17 +127,19 @@ fun ColourEntryDialog(initial: String, onDismiss: () -> Unit, onColour: (Colour)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
-                        field, { field = it }, Modifier.weight(1f).focusRequester(focus),
+                        field, { field = it }, Modifier.weight(1f).focusRequester(focus).semantics { if (bad) error(unknown) },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                        isError = field.text.isNotBlank() && parsed == null,
+                        label = { Text(stringResource(R.string.entry_title)) },
+                        // The help sits under the field, so TalkBack reads it with the field.
+                        supportingText = { Text(stringResource(if (bad) R.string.entry_unknown else R.string.entry_help)) },
+                        isError = bad,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { parsed?.let(onColour) }),
                     )
                     Spacer(Modifier.width(12.dp))
                     if (parsed != null) Swatch(parsed, Modifier.size(44.dp), SquircleShape(10.dp))
                 }
-                Text(stringResource(if (field.text.isNotBlank() && parsed == null) R.string.entry_unknown else R.string.entry_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = { parsed?.let(onColour) }, enabled = parsed != null) { Text(stringResource(R.string.done)) } },

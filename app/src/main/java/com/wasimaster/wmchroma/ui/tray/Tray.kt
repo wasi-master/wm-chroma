@@ -46,13 +46,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.data.Swatch
-import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.common.coachTarget
@@ -84,7 +89,9 @@ fun Tray() {
     var lastSize by remember { mutableStateOf(-1) }
     LaunchedEffect(swatches.size) {
         // A colour added at the end scrolls into view; the first load stays where it is.
-        if (lastSize >= 0 && swatches.size > lastSize) list.animateScrollToItem(swatches.size)
+        if (lastSize >= 0 && swatches.size > lastSize) {
+            if (motion.reduced) list.scrollToItem(swatches.size) else list.animateScrollToItem(swatches.size)
+        }
         lastSize = swatches.size
     }
     val moved = stringResource(R.string.tray_moved)
@@ -100,7 +107,7 @@ fun Tray() {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .coachTarget("tray")
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(2.dp, border)
@@ -113,9 +120,10 @@ fun Tray() {
             Icon(Icons.Outlined.Add, stringResource(R.string.tray_add))
         }
         if (swatches.isEmpty()) {
-            Text(stringResource(R.string.tray_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Text(stringResource(R.string.tray_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         } else {
-            LazyRow(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Each item is a 48dp button round its 34dp swatch, so they sit side by side with no gap.
+            LazyRow(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 itemsIndexed(swatches, key = { _, s -> s.id }) { i, s ->
                     Box(Modifier.animateItem(fadeInSpec = motion.fadeIn(), placementSpec = motion.glide(), fadeOutSpec = motion.fadeOut())) {
                         TraySwatch(s, i, swatches.size, onMove = { to -> reorder(s.id, to) }, onDropHere = { o, before -> reorder(o.swatchId ?: return@TraySwatch, if (before) i else i + 1) })
@@ -142,27 +150,30 @@ private fun TraySwatch(s: Swatch, index: Int, count: Int, onMove: (Int) -> Unit,
     val removed = stringResource(R.string.tray_removed)
     val left = stringResource(R.string.move_left)
     val right = stringResource(R.string.move_right)
+    val use = stringResource(R.string.tray_use)
+    val options = stringResource(R.string.colour_options)
+    val detail = stringResource(R.string.detail_title)
+    val copy = stringResource(R.string.copy)
+    val near = nameOf(s.colour)
+    val said = spoken(host.prefs, s.colour, s.name.ifEmpty { near })
+    val position = stringResource(R.string.tray_position, index + 1, count)
     val target = "tray-${s.id}"
     val over = drag.hovering == target
     var width by remember { mutableStateOf(0f) }
     val before = over && (drag.pointer.x - leftEdge(target, drag)) < width / 2
     val bar = MaterialTheme.colorScheme.primary
     Box {
-        Swatch(
-            s.colour,
+        Box(
             Modifier
-                .size(34.dp)
+                .size(48.dp)
                 .onSizeChanged { width = it.width.toFloat() }
-                .drawWithContent {
-                    drawContent()
-                    if (over) {
-                        val x = if (before) 0f else size.width - 3.dp.toPx()
-                        drawRect(bar, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
-                    }
-                }
                 .semantics {
+                    contentDescription = said
+                    stateDescription = position
                     customActions = listOfNotNull(
                         CustomAccessibilityAction(edit) { host.session.commit(s.colour); true },
+                        CustomAccessibilityAction(detail) { host.openDetail(s.colour, s.id); true },
+                        CustomAccessibilityAction(copy) { host.copy(Formats.Hex.write(s.colour)); true },
                         if (index > 0) CustomAccessibilityAction(left) { onMove(index - 1); true } else null,
                         if (index < count - 1) CustomAccessibilityAction(right) { onMove(index + 1); true } else null,
                         CustomAccessibilityAction(remove) { host.change(removed) { host.store.deleteSwatch(s.id) }; true },
@@ -175,10 +186,25 @@ private fun TraySwatch(s: Swatch, index: Int, count: Int, onMove: (Int) -> Unit,
                     origin = { DragOrigin(s.colour, s.id, s.paletteId) },
                     onTap = { host.session.commit(s.colour); haptics.click() },
                     onHold = { menu = true },
+                    tapLabel = use,
+                    holdLabel = options,
                 ),
-            SquircleShape(10.dp),
-            label = s.name.ifEmpty { Describe.plain(s.colour) },
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Swatch(
+                s.colour,
+                Modifier
+                    .size(34.dp)
+                    .drawWithContent {
+                        drawContent()
+                        if (over) {
+                            val x = if (before) 0f else size.width - 3.dp.toPx()
+                            drawRect(bar, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                        }
+                    },
+                SquircleShape(10.dp),
+            )
+        }
         DropdownMenu(menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.tray_use)) }, leadingIcon = { Icon(Icons.Outlined.Colorize, null) }, onClick = {
                 menu = false; host.session.commit(s.colour); haptics.click()
@@ -187,7 +213,8 @@ private fun TraySwatch(s: Swatch, index: Int, count: Int, onMove: (Int) -> Unit,
                 menu = false; host.openDetail(s.colour, s.id)
             })
             DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = {
-                menu = false; host.copy(Formats.Hex.write(s.colour)); host.say(host.context.getString(R.string.copied))
+                // Says nothing more: below Android 13 copy() says what was copied, and above it the system does.
+                menu = false; host.copy(Formats.Hex.write(s.colour))
             })
             if (index > 0) DropdownMenuItem(text = { Text(left) }, leadingIcon = { Icon(Icons.Outlined.ChevronLeft, null) }, onClick = { menu = false; onMove(index - 1) })
             if (index < count - 1) DropdownMenuItem(text = { Text(right) }, leadingIcon = { Icon(Icons.Outlined.ChevronRight, null) }, onClick = { menu = false; onMove(index + 1) })

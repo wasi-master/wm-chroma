@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_playground.xml. Do not edit. -->
+<resources>
+    <string name="demo_mail_s2">Colors for the launch deck</string>
+    <string name="demo_article_caption">Five colors, used with care.</string>
+    <string name="demo_article_body">The best interfaces rarely use many colors. They pick a few, give each a job, and let the rest stay quiet, so the one that matters is the one you see.</string>
+    <string name="demo_article_quote">“Color is a promise: use it where you mean it.”</string>
+    <string name="demo_profile_bio">Drawing cities in five colors or fewer. Prints and commissions open.</string>
+</resources>

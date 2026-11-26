@@ -34,6 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.style.TextDecoration
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.ui.common.ChipRow
@@ -135,6 +140,9 @@ private fun Grid(list: List<Colour>, method: Method, target: Double, onPick: (In
     val cc = LocalChromaColors.current
     val cell = 52.dp
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val prefs = LocalHost.current.prefs
+    val names = list.map { spoken(prefs, it, nameOf(it)) }
+    val openPair = stringResource(R.string.contrast_open_pair)
     Column(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(stringResource(R.string.contrast_axis_text), Modifier.width(cell), style = MaterialTheme.typography.labelSmall, color = dim)
@@ -153,15 +161,16 @@ private fun Grid(list: List<Colour>, method: Method, target: Double, onPick: (In
                     val v = Contrast.measure(method, fg, bg)
                     val ok = v >= target
                     val label = if (method == Method.WCAG) "%.1f".format(java.util.Locale.ROOT, kotlin.math.floor(v * 10) / 10) else "${v.toInt()}"
-                    val said = stringResource(if (ok) R.string.contrast_cell_pass else R.string.contrast_cell_fail, Formats.Hex.write(fg), Formats.Hex.write(bg), label)
+                    val said = stringResource(if (ok) R.string.contrast_cell_pass else R.string.contrast_cell_fail, names[fi], names[bi], label)
                     Box(
                         Modifier.padding(2.dp).size(cell - 4.dp).clip(SquircleShape(10.dp)).background(bg.shown())
                             .border(if (ok) 0.dp else 2.dp, if (ok) Color.Transparent else cc.fail, SquircleShape(10.dp))
-                            .clickable { onPick(fi, bi) }
+                            .clickable(onClickLabel = openPair) { onPick(fi, bi) }
                             .semantics { contentDescription = said },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = fg.shown())
+                        // A miss is struck through as well as outlined, as the red outline is lost on reddish backgrounds.
+                        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", textDecoration = if (ok) null else TextDecoration.LineThrough), color = fg.shown())
                     }
                 }
             }
@@ -174,11 +183,15 @@ private fun Grid(list: List<Colour>, method: Method, target: Double, onPick: (In
 fun PairPreview(fg: Colour, bg: Colour) {
     val w = Contrast.wcag(fg, bg)
     val a = Contrast.apca(fg, bg)
+    val prefs = LocalHost.current.prefs
+    val line = stringResource(R.string.contrast_pair_line, Formats.Hex.write(fg), Formats.Hex.write(bg), Contrast.wcagText(w), Contrast.wcagLevel(w), abs(a).toInt())
+    val lineSaid = stringResource(R.string.contrast_pair_line_spoken, spoken(prefs, fg, nameOf(fg)), spoken(prefs, bg, nameOf(bg)), Contrast.wcagText(w), Contrast.wcagLevel(w), abs(a).toInt())
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(16.dp)).background(bg.shown()).padding(16.dp)) {
         Text(stringResource(R.string.sample_heading), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = fg.shown())
         Text(stringResource(R.string.sample_body), style = MaterialTheme.typography.bodyMedium, color = fg.shown())
         Text(stringResource(R.string.sample_small), style = MaterialTheme.typography.labelSmall, color = fg.shown())
         Spacer(Modifier.height(8.dp))
-        Text("${Formats.Hex.write(fg)} on ${Formats.Hex.write(bg)} · ${Contrast.wcagText(w)} ${Contrast.wcagLevel(w)} · Lc ${abs(a).toInt()}", style = MaterialTheme.typography.labelMedium, color = fg.shown())
+        // Said again when a fix changes the pair, or another pair is picked.
+        Text(line, Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = lineSaid }, style = MaterialTheme.typography.labelMedium, color = fg.shown())
     }
 }

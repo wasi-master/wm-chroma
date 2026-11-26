@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings.xml. Do not edit. -->
+<resources>
+    <string name="licence">Free and open source under the MIT license. No ads, no account, no network access.</string>
+    <string name="credits">Color names from meodai/color-names (MIT). Material color from material-color-utilities (Apache 2.0). Icons are Material Symbols (Apache 2.0).</string>
+    <string name="entry_title">Type a color</string>
+    <string name="entry_unknown">That is not a color the app can read.</string>
+    <string name="no_colour_in">No color in “%s”</string>
+    <string name="plane_name">Color plane</string>
+    <string name="diagnostics">Color on this screen</string>
+    <string name="diagnostics_sum">Check that wide color works on this phone</string>
+    <string name="diag_window_wide">The app is drawing in wide color.</string>
+    <string name="diag_test_help">The first three are Display P3 red drawn three ways; the last is the reddest sRGB can be. On a wide-color screen the first three look redder than the last and the same as each other.</string>
+    <string name="clip_colour">Color</string>
+</resources>

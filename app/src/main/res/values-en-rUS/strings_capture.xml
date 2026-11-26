@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_capture.xml. Do not edit. -->
+<resources>
+    <string name="capture_photo_sum">Pins on a photo\'s main colors; drag them where you like</string>
+    <string name="capture_recent_none">Colors you capture show up here.</string>
+    <string name="tile_pick">Pick color</string>
+    <string name="tile_copy">Copy color</string>
+    <string name="no_colour_in_text">No color found in that text</string>
+    <string name="photo_none">Choose a photo to find its colors.</string>
+    <string name="camera_why">The camera reads colors from the world. Pictures stay on the phone and are never saved unless you freeze one.</string>
+</resources>

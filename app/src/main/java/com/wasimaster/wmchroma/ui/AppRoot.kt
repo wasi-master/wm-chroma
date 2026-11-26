@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui
 
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import com.wasimaster.wmchroma.ui.common.coachTarget
@@ -75,6 +76,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -143,8 +147,9 @@ fun AppRoot() {
     val prism = p[S.prism]
     // When the screen was last touched: Prism steps only once it has been left alone a while.
     val lastTouch = remember { longArrayOf(0L) }
-    val prismHue by androidx.compose.runtime.produceState(30.0, prism) {
-        while (prism) {
+    // Held still while motion is reduced: every step re-themes the whole screen.
+    val prismHue by androidx.compose.runtime.produceState(30.0, prism, motion.reduced) {
+        while (prism && !motion.reduced) {
             kotlinx.coroutines.delay(6000)
             while (android.os.SystemClock.uptimeMillis() - lastTouch[0] < 2500) kotlinx.coroutines.delay(500)
             androidx.compose.runtime.snapshotFlow { host.session.colour == host.session.committed }.first { it }
@@ -189,12 +194,29 @@ fun AppRoot() {
                     ),
                     color = MaterialTheme.colorScheme.surface,
                 ) {
-                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val flight = androidx.compose.runtime.remember { com.wasimaster.wmchroma.ui.kit.FlightOrigin() }
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        Modifier.fillMaxSize().pointerInput(flight) {
+                            // Every press, seen first and taken by no one, so a swatch can tell where it sits.
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    e.changes.firstOrNull { it.changedToDownIgnoreConsumed() }?.let { flight.press(it.uptimeMillis, it.position) }
+                                }
+                            }
+                        },
+                    ) {
                       val room = com.wasimaster.wmchroma.ui.common.Room(maxWidth, maxHeight)
-                      CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalRoom provides room) {
+                      CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalRoom provides room, com.wasimaster.wmchroma.ui.kit.LocalFlightOrigin provides flight) {
                         SharedTransitionLayout {
                             CompositionLocalProvider(LocalSharedTransition provides this) {
-                                Shell()
+                                // The sheet and the tour are drawn in this window, not a dialog, so while
+                                // either shows the screen beneath is taken out of TalkBack's reach by hand.
+                                val coach = com.wasimaster.wmchroma.ui.common.LocalCoach.current
+                                val covered = host.detail != null || coach.tour != null
+                                Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
+                                    Shell()
+                                }
                             }
                         }
                         DetailSheet()
@@ -242,8 +264,10 @@ private fun Shell() {
         Wiring.pending.filterNotNull().collect { pending ->
             Wiring.pending.value = null
             when (pending) {
-                is Pending.Go -> nav.goTab(pending.route)
-                is Pending.Open -> nav.navigate(pending.route) { launchSingleTop = true }
+                // MainActivity is exported, so a route can come from any app: one the graph does not
+                // have makes navigate() throw, and is dropped here instead of ending the app.
+                is Pending.Go -> runCatching { nav.goTab(pending.route) }
+                is Pending.Open -> runCatching { nav.navigate(pending.route) { launchSingleTop = true } }
                 // Applied here, not in the Pick screen: this collector clears the value, so a second
                 // one there would miss it whenever this ran first or Pick was not on screen yet.
                 is Pending.Edit -> {
@@ -335,7 +359,7 @@ private fun Shell() {
             gesturesEnabled = drawer.isOpen,
             drawerContent = {
                 ModalDrawerSheet(Modifier.width(300.dp)) {
-                    Text(stringResource(com.wasimaster.wmchroma.R.string.app_name), Modifier.padding(horizontal = 28.dp, vertical = 20.dp), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(com.wasimaster.wmchroma.R.string.app_name), Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     for (t in tabs) NavigationDrawerItem(
                         label = { Text(stringResource(t.label)) },
                         icon = { Icon(t.icon(), null) },
@@ -369,7 +393,8 @@ private fun VisionBanner() {
     val phone by com.wasimaster.wmchroma.shell.PhoneFilter.showing.collectAsState()
     // The whole phone's filter colours this app too, so it is named here as well.
     val kind = phone?.let { Kind.of(it) } ?: Kind.of(host.prefs[S.vision])
-    AnimatedVisibility(kind != Kind.NONE) {
+    val motion = LocalMotion.current
+    AnimatedVisibility(kind != Kind.NONE, enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -377,6 +402,7 @@ private fun VisionBanner() {
                     stringResource(if (phone != null) com.wasimaster.wmchroma.R.string.vision_banner_phone else com.wasimaster.wmchroma.R.string.vision_banner, com.wasimaster.wmchroma.ui.lab.visionName(kind)),
                     Modifier.weight(1f).padding(horizontal = 10.dp),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 TextButton(onClick = {
                     host.prefs[S.vision] = "none"
@@ -522,11 +548,15 @@ private fun Graph(nav: NavHostController, start: String, tabs: List<Tab>, vertic
                 val start = e.arguments?.getString("colours")?.split(',')?.mapNotNull { com.wasimaster.wmchroma.engine.parse.Parse.colour("#$it") }?.takeIf { it.isNotEmpty() }
                 com.wasimaster.wmchroma.ui.lab.GeneratorScreen(e.arguments?.getString("daily") == "true", back, start, e.arguments?.getString("rule"))
             }
+            dest("lab/daily") { com.wasimaster.wmchroma.ui.lab.DailyScreen(back) }
             dest("lab/harmony") { com.wasimaster.wmchroma.ui.lab.HarmonyScreen(back) }
             dest("lab/scale") { com.wasimaster.wmchroma.ui.lab.ScaleScreen(back) }
             dest("lab/contrast") { com.wasimaster.wmchroma.ui.lab.ContrastScreen(back) }
             dest("lab/vision") { com.wasimaster.wmchroma.ui.lab.VisionScreen(back) }
             dest("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
+            dest("lab/code") { com.wasimaster.wmchroma.ui.lab.CodeThemeScreen(back) }
+            dest("lab/wallpaper") { com.wasimaster.wmchroma.ui.lab.WallpaperScreen(back) }
+            dest("lab/recolour") { com.wasimaster.wmchroma.ui.lab.RecolourScreen(back) }
         }
       }
     }

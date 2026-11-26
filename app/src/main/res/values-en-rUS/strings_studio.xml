@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_studio.xml. Do not edit. -->
+<resources>
+    <string name="pfr_label">Pick a color</string>
+    <string name="pfr_title">Choose a color</string>
+    <string name="pfr_use">Use color</string>
+    <string name="pfr_start_said">Starting color, %1$s</string>
+    <string name="pfr_back_to_start">Go back to the starting color</string>
+    <string name="tool_code_sum">Editor and terminal themes from your colors: VS Code, Neovim, Kitty and more</string>
+    <string name="code_terminal_colours">The terminal\'s sixteen colors: normal above, bright below</string>
+    <string name="code_where_vscode">A color theme file for a VS Code extension\'s themes folder, for when the theme is ready to package and publish. To try it first, choose VS Code instead.</string>
+    <string name="code_where_vscode_settings">Paste into your user settings.json (Preferences: Open User Settings (JSON)). It recolors the theme you already use at once, with no extension to build or publish.</string>
+    <string name="guide_code_what">A theme for your code editor and terminal, made from the Lab\'s colors. The lead color colors keywords; strings, numbers and the terminal\'s red, green and blue use your colors where their hues are close and are made to match where they are not.</string>
+    <string name="guide_code_1">Choose a dark or light ground. Every color that carries text is checked to read on it.</string>
+    <string name="guide_code_2">Change the colors in the set at the top and the theme follows. A dark, quiet color in the set becomes the dark ground.</string>
+    <string name="coach_code_mode_body">The theme\'s ground. More contrast raises every color that carries text to 7:1.</string>
+    <string name="coach_code_preview_body">Code in an editor and a terminal session, drawn in the theme, with the terminal\'s sixteen colors under them.</string>
+    <string name="tool_wall_sum">A phone wallpaper from your colors, set in a tap</string>
+    <string name="wall_notif_body">Five colors added to your library</string>
+    <string name="wall_ground_colour">Boldest color</string>
+    <string name="wall_tap_note">Tap the picture for a new layout in the same colors.</string>
+    <string name="wall_turn">Swap colors</string>
+    <string name="guide_wall_what">Wallpapers for this phone, drawn only from the Lab\'s colors and the ground made from them, at the size of its screen.</string>
+    <string name="guide_wall_1">Choose a template. Each card shows it in your colors.</string>
+    <string name="guide_wall_2">Tap the picture, or New layout, for the same idea placed afresh. Swap colors moves each color to another part.</string>
+    <string name="guide_wall_3">Detail sets how many pieces there are; the slider under it is the template\'s own, from softness to the angle of the stripes. Change the colors in the set at the top and the wallpaper follows.</string>
+    <string name="guide_wall_4">Set it on the home screen, the lock screen or both. On Android 12 and later the phone\'s own colors follow the new wallpaper.</string>
+    <string name="coach_wall_templates_body">Eight kinds of picture, each shown in your colors.</string>
+    <string name="tool_recolour">Recolor a photo</string>
+    <string name="tool_recolour_sum">See a photo in your colors, keeping its light and shade</string>
+    <string name="recolour_empty">Choose a photo to see it in the Lab\'s colors. Only the photo you choose is opened.</string>
+    <string name="recolour_said">The photo in the Lab\'s colors. Hold to see it as it was</string>
+    <string name="recolour_swap_sum">The photo\'s main colors each become one of yours, darkest for darkest. Shading and texture stay.</string>
+    <string name="recolour_map_sum">How light each part is picks a color along your palette, from its darkest to its lightest.</string>
+    <string name="recolour_duotone_sum">Two colors only, your darkest and your lightest, from shadow to highlight.</string>
+    <string name="recolour_poster_sum">Every part takes the nearest of your colors, in flat areas like a screen print.</string>
+    <string name="recolour_reverse">Light colors on the shadows</string>
+    <string name="recolour_grade">Color grade</string>
+    <string name="recolour_grade_sum">Like a film grade: your darkest tints the shadows, your boldest the midtones and your lightest the highlights. The photo keeps its light and much of its own color.</string>
+    <string name="recolour_keep_light_sum">Each part stays as light as it was and takes only the palette\'s color</string>
+    <string name="recolour_skin_sum">Faces and skin keep their own color</string>
+    <string name="recolour_greys">Grays, whites and blacks</string>
+    <string name="recolour_greys_none">Recolor</string>
+    <string name="recolour_colourfulness">Colorfulness</string>
+    <string name="guide_recolour_what">A photo in the Lab\'s colors, worked out in OKLab so it stays as light or dark as it was where it matters. Nothing leaves the phone.</string>
+    <string name="guide_recolour_2">Try the five ways. Color grade and Swap keep the photo most like itself; Poster changes it most. Hold the photo, or turn on Compare, to see the original.</string>
+    <string name="guide_recolour_3">Tune it: keep light and shade, protect skin and grays, then set strength, colorfulness and contrast. Change the colors in the set at the top and the photo follows.</string>
+    <string name="coach_recolour_photo_body">In your colors. Hold it to see it as it was.</string>
+    <string name="coach_recolour_modes_body">From Color grade, which keeps the photo\'s look, to Poster, which flattens it into your colors.</string>
+    <string name="coach_recolour_strength_body">Keep light and shade, protect skin and grays, then set strength, colorfulness and contrast.</string>
+</resources>

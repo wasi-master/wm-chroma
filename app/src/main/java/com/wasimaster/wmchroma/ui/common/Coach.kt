@@ -61,7 +61,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -141,7 +144,8 @@ fun CoachOverlay() {
     var lastStep by androidx.compose.runtime.remember { mutableStateOf<CoachStep?>(null) }
     val stepNow = live.getOrNull(index.coerceIn(0, (live.size - 1).coerceAtLeast(0)))
     if (stepNow != null) lastStep = stepNow
-    AnimatedVisibility(tour != null && live.isNotEmpty(), enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+    val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
+    AnimatedVisibility(tour != null && live.isNotEmpty(), enter = fadeIn(motion.fadeIn()), exit = fadeOut(motion.fadeOut())) {
         val step = stepNow ?: lastStep ?: return@AnimatedVisibility
         val target = coach.bounds[step.target] ?: return@AnimatedVisibility
         val density = LocalDensity.current
@@ -156,9 +160,9 @@ fun CoachOverlay() {
                 (target.left - pad).coerceAtLeast(edge), (target.top - pad).coerceAtLeast(edge),
                 (target.right + pad).coerceAtMost(w - edge), (target.bottom + pad).coerceAtMost(screenH - edge),
             )
-            val spring = androidx.compose.animation.core.spring<Rect>(dampingRatio = 0.85f, stiffness = 380f)
-            val hole by animateRectAsState(want, spring, label = "hole")
-            val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "ring")
+            val hole by animateRectAsState(want, motion.glide(), label = "hole")
+            // With motion reduced the ring stays still: no pulse at all, rather than a slower one.
+            val pulse = if (motion.reduced) null else rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "ring")
             val ring = MaterialTheme.colorScheme.primary
             val last = index >= live.lastIndex
             fun next() { haptics.tick(); if (last) done() else index++ }
@@ -173,32 +177,41 @@ fun CoachOverlay() {
                 val r = CornerRadius(16.dp.toPx())
                 drawRoundRect(Color.Transparent, hole.topLeft, hole.size, r, blendMode = BlendMode.Clear)
                 drawRoundRect(ring, hole.topLeft, hole.size, r, style = Stroke(3.dp.toPx()))
-                val grow = 10.dp.toPx() * pulse
-                drawRoundRect(
-                    ring.copy(alpha = 0.5f * (1 - pulse)), Offset(hole.left - grow, hole.top - grow), Size(hole.width + 2 * grow, hole.height + 2 * grow),
-                    CornerRadius(16.dp.toPx() + grow), style = Stroke(2.dp.toPx()),
-                )
+                if (pulse != null) {
+                    val t = pulse.value
+                    val grow = 10.dp.toPx() * t
+                    drawRoundRect(
+                        ring.copy(alpha = 0.5f * (1 - t)), Offset(hole.left - grow, hole.top - grow), Size(hole.width + 2 * grow, hole.height + 2 * grow),
+                        CornerRadius(16.dp.toPx() + grow), style = Stroke(2.dp.toPx()),
+                    )
+                }
             }
             // The note goes below the element when it is in the top half of the screen, above it otherwise.
             val below = want.center.y < screenH / 2
             val gap = with(density) { 16.dp.toPx() }
             var noteH by androidx.compose.runtime.remember { mutableIntStateOf(0) }
             val wantY = (if (below) want.bottom + gap else want.top - gap - noteH).coerceIn(0f, (screenH - noteH).coerceAtLeast(0f))
-            val y by androidx.compose.animation.core.animateFloatAsState(wantY, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f), label = "note")
+            val y by androidx.compose.animation.core.animateFloatAsState(wantY, motion.glide(), label = "note")
+            val pane = stringResource(R.string.coach_pane)
+            val said = stringResource(R.string.coach_said, stringResource(step.title), stringResource(step.body))
+            val count = stringResource(R.string.coach_count, index + 1, live.size)
             Surface(
                 Modifier.padding(horizontal = 20.dp).fillMaxWidth().widthIn(max = 420.dp)
                     .offset { IntOffset(0, y.roundToInt()) }
                     .graphicsLayer { alpha = if (noteH == 0) 0f else 1f }
                     .onGloballyPositioned { noteH = it.size.height }
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    .semantics { paneTitle = pane },
                 shape = com.wasimaster.wmchroma.ui.kit.SquircleShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 6.dp,
             ) {
-                Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp).animateContentSize(tween(200))) {
+                Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp).animateContentSize(motion.glide())) {
+                    // Only the words are a live region, read once per step; the buttons and the count are
+                    // not read again each time. One node that stays, so a new step is a change TalkBack hears.
                     androidx.compose.animation.AnimatedContent(
                         step,
-                        transitionSpec = { fadeIn(tween(180, delayMillis = 60)) togetherWith fadeOut(tween(120)) using androidx.compose.animation.SizeTransform(clip = false) },
+                        Modifier.clearAndSetSemantics { contentDescription = said; liveRegion = LiveRegionMode.Polite },
+                        transitionSpec = { fadeIn(motion.fadeIn()) togetherWith fadeOut(motion.fadeOut()) using androidx.compose.animation.SizeTransform(clip = false) },
                         label = "words",
                     ) { s ->
                         Column {
@@ -213,7 +226,7 @@ fun CoachOverlay() {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.coach_back))
                         }
                         Text(
-                            "${index + 1} / ${live.size}", Modifier.widthIn(min = 40.dp),
+                            "${index + 1} / ${live.size}", Modifier.widthIn(min = 40.dp).semantics { contentDescription = count },
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )

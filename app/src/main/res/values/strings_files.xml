@@ -83,15 +83,9 @@
     <string name="part_accent">Accent</string>
     <string name="playground_help">Tap part of the screen or a role, then a colour. A red mark shows where text fails WCAG AA.</string>
     <string name="playground_reset">Reset</string>
-    <string name="playground_shop">Shop</string>
     <string name="playground_profile">Profile</string>
-    <string name="pg_shop_title">New in</string>
-    <string name="pg_shop_item">Linen overshirt</string>
-    <string name="pg_shop_price">€89 · 4 colours</string>
-    <string name="pg_shop_buy">Add to bag</string>
     <string name="pg_profile_name">Robin Ash</string>
     <string name="pg_profile_row1">Notifications</string>
     <string name="pg_profile_row2">Privacy</string>
     <string name="pg_profile_row3">Payment</string>
-    <string name="pg_profile_note">Signed in since March</string>
 </resources>

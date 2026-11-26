@@ -35,6 +35,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
@@ -100,8 +103,8 @@ fun CompareScreen(onBack: () -> Unit) {
         val sides: @Composable (Modifier) -> Unit = { sizing ->
             Box(sizing) {
                 Row(Modifier.fillMaxWidth().fillMaxHeight().coachTarget("compare-sides").clip(SquircleShape(24.dp))) {
-                    Slot(a, "compare-a", Modifier.weight(1f), onDrop = { aText = Formats.Oklch.write(it) }) { editing = 0 }
-                    Slot(b, "compare-b", Modifier.weight(1f), onDrop = { bText = Formats.Oklch.write(it) }) { editing = 1 }
+                    Slot(a, stringResource(R.string.compare_first), "compare-a", Modifier.weight(1f), onDrop = { aText = Formats.Oklch.write(it) }) { editing = 0 }
+                    Slot(b, stringResource(R.string.compare_second), "compare-b", Modifier.weight(1f), onDrop = { bText = Formats.Oklch.write(it) }) { editing = 1 }
                 }
                 FilledTonalIconButton(onClick = {
                     haptics.click()
@@ -113,15 +116,15 @@ fun CompareScreen(onBack: () -> Unit) {
             ToolNote(stringResource(R.string.compare_drop))
             Text(readingText(Difference.reading(d00)), Modifier.padding(horizontal = 16.dp).coachTarget("compare-reading"), style = MaterialTheme.typography.headlineSmall)
             Column(Modifier.padding(16.dp).coachTarget("compare-de"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Metric("ΔE 2000", d00, highlight = true)
-                Metric("ΔE OK", dOk)
-                Metric("ΔE 76", d76)
+                Metric("ΔE 2000", "2000", d00, highlight = true)
+                Metric("ΔE OK", "OK", dOk)
+                Metric("ΔE 76", "76", d76)
             }
             ToolHeading(R.string.compare_where)
             Column(Modifier.padding(horizontal = 16.dp).coachTarget("compare-where"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Axis(stringResource(R.string.axis_lightness), dl, stringResource(if (dl >= 0) R.string.lighter else R.string.darker))
-                Axis(stringResource(R.string.axis_chroma), dc, stringResource(if (dc >= 0) R.string.more_vivid else R.string.more_muted))
-                if (la.c2 > 0.02 && lb.c2 > 0.02) Axis(stringResource(R.string.axis_hue), dh, Math.round(dh).toInt().let { d -> if (d > 0) "+$d°" else "$d°" })
+                Axis(stringResource(R.string.axis_lightness), dl, stringResource(if (dl >= 0) R.string.lighter else R.string.darker), "%.1f".format(java.util.Locale.ROOT, abs(dl)))
+                Axis(stringResource(R.string.axis_chroma), dc, stringResource(if (dc >= 0) R.string.more_vivid else R.string.more_muted), "%.1f".format(java.util.Locale.ROOT, abs(dc)))
+                if (la.c2 > 0.02 && lb.c2 > 0.02) Axis(stringResource(R.string.axis_hue), dh, Math.round(dh).toInt().let { d -> if (d > 0) "+$d°" else "$d°" }, null)
             }
         }
         // With room beside them, the two colours fill one side's height and the readings sit beside.
@@ -154,7 +157,7 @@ fun CompareScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Slot(c: Colour, id: String, modifier: Modifier, onDrop: (Colour) -> Unit, onTap: () -> Unit) {
+private fun Slot(c: Colour, side: String, id: String, modifier: Modifier, onDrop: (Colour) -> Unit, onTap: () -> Unit) {
     val drag = LocalDrag.current
     val fill by animateColorAsState(c.shown(), LocalMotion.current.glide(), label = id)
     val haptics = rememberHaptics()
@@ -162,21 +165,25 @@ private fun Slot(c: Colour, id: String, modifier: Modifier, onDrop: (Colour) -> 
     val grow by animateFloatAsState(if (hovering) 0.94f else 1f, LocalMotion.current.snap(), label = "hover")
     val ink = contentOn(fill)
     val hex = Formats.Hex.write(c)
+    // Which side, then the colour: two bare values would not say which is which.
+    val said = stringResource(R.string.compare_side, side, spoken(LocalHost.current.prefs, c, nameOf(c)))
     Box(
         modifier.fillMaxHeight().scale(grow).background(fill)
             .then(if (hovering) Modifier.border(3.dp, ink, androidx.compose.ui.graphics.RectangleShape) else Modifier)
-            .clickable(onClick = onTap)
+            .clickable(onClickLabel = stringResource(R.string.lab_set_change), onClick = onTap)
             .dropTarget(id) { o, _ -> haptics.click(); onDrop(o.colour) }
-            .semantics { contentDescription = hex },
+            .semantics { contentDescription = said },
         contentAlignment = Alignment.BottomStart,
     ) {
-        Text(hex, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+        Text(hex, Modifier.padding(16.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
     }
 }
 
 @Composable
-private fun Metric(label: String, v: Double, highlight: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun Metric(label: String, version: String, v: Double, highlight: Boolean = false) {
+    // "ΔE" is read out as a symbol, so the row says it in words, with its value.
+    val said = stringResource(R.string.compare_metric, version, "%.2f".format(java.util.Locale.ROOT, v))
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = said }, verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = if (highlight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
         Text("%.2f".format(java.util.Locale.ROOT, v), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal))
     }
@@ -184,11 +191,13 @@ private fun Metric(label: String, v: Double, highlight: Boolean = false) {
 
 /** One axis of the gap, as a bar out from the middle, and a word for which way it goes. */
 @Composable
-private fun Axis(label: String, v: Double, words: String) {
+private fun Axis(label: String, v: Double, words: String, amount: String?) {
     val bar = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val f by animateFloatAsState((abs(v) / 12.0).toFloat().coerceIn(0f, 1f), LocalMotion.current.glide(), label = label)
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The bar shows the size of the gap only by its length; the row says it.
+    val said = if (amount != null) stringResource(R.string.compare_axis_desc, label, words, amount) else stringResource(R.string.compare_axis_desc_short, label, words)
+    Row(Modifier.fillMaxWidth().height(40.dp).clearAndSetSemantics { contentDescription = said }, verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(0.3f), style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.weight(0.4f).height(8.dp).clip(SquircleShape(4.dp)).background(track)) {
             Box(Modifier.weight(1f)) {

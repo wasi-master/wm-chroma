@@ -22,7 +22,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.ArrowBack
@@ -84,6 +91,16 @@ val LocalNavMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** How tall a tab's top bar is: shorter than Material's 64dp, since every tab has little in it. */
 val TAB_BAR_HEIGHT = 52.dp
 
+/** [TAB_BAR_HEIGHT], grown with the font size so a large title is not cut off. */
+@Composable
+private fun barHeight(): androidx.compose.ui.unit.Dp {
+    val line = MaterialTheme.typography.titleLarge.lineHeight
+    if (!line.isSp) return TAB_BAR_HEIGHT
+    // 28sp of line and 24dp round it at the default size, which is the 52dp.
+    val grown = with(androidx.compose.ui.platform.LocalDensity.current) { line.toDp() } + 24.dp
+    return if (grown > TAB_BAR_HEIGHT) grown else TAB_BAR_HEIGHT
+}
+
 /**
  * A tab's frame: its name, its own actions, and the gear to settings. With [selecting] set
  * (things chosen with a long press, say) the bar turns into that mode's bar: a close button,
@@ -108,14 +125,18 @@ fun TabScaffold(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
+                val shown = if (on) lastTitle else title
+                // Said from one node that stays while the words cross-fade, so a new count is a change
+                // TalkBack hears: the count of things chosen is read out as each one is picked.
                 androidx.compose.animation.AnimatedContent(
-                    if (on) lastTitle else title,
+                    shown,
+                    Modifier.clearAndSetSemantics { contentDescription = shown; heading(); if (on) liveRegion = LiveRegionMode.Polite },
                     transitionSpec = { androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) },
                     label = "title",
-                ) { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+                ) { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             navigationIcon = {
-                androidx.compose.animation.AnimatedContent(on, transitionSpec = { androidx.compose.animation.scaleIn(initialScale = 0.6f) + androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "nav") { sel ->
+                androidx.compose.animation.AnimatedContent(on, transitionSpec = { androidx.compose.animation.scaleIn(motion.snap(), initialScale = 0.6f) + androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) }, label = "nav") { sel ->
                     when {
                         sel -> IconButton(onClick = { selecting?.onClose?.invoke() }) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
                         menu != null -> IconButton(onClick = menu, modifier = Modifier.coachTarget("nav-lab")) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) }
@@ -123,7 +144,7 @@ fun TabScaffold(
                     }
                 }
             },
-            expandedHeight = TAB_BAR_HEIGHT,
+            expandedHeight = barHeight(),
             actions = {
                 if (selecting != null) selecting.actions(this) else {
                     actions()
@@ -159,11 +180,11 @@ fun ToolScaffold(
             title = {
                 val m = if (titleKey != null) Modifier.sharedTitle(titleKey) else Modifier
                 if (titleSlot != null) titleSlot(m)
-                else Text(title, m, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                else Text(title, m.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } },
             actions = actions,
-            expandedHeight = TAB_BAR_HEIGHT,
+            expandedHeight = barHeight(),
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
         )
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }

@@ -73,6 +73,30 @@ fun spoken(p: PrefStore, c: Colour, name: String?): String = when (p[S.describe]
     else -> Describe.plain(c)
 }
 
+/** The whole name of a coordinate, for a screen reader: the sliders show only its letter. Channel 3 is opacity. */
+@Composable
+fun channelName(space: Space, i: Int): String {
+    if (i == 3) return androidx.compose.ui.res.stringResource(com.wasimaster.wmchroma.R.string.ch_name_alpha)
+    val id = when (space.channels[i].id) {
+        "h" -> com.wasimaster.wmchroma.R.string.ch_name_hue
+        "s" -> com.wasimaster.wmchroma.R.string.ch_name_saturation
+        "l" -> com.wasimaster.wmchroma.R.string.ch_name_lightness
+        "v" -> com.wasimaster.wmchroma.R.string.ch_name_value
+        "w" -> com.wasimaster.wmchroma.R.string.ch_name_whiteness
+        "b" -> if (space == Space.HWB) com.wasimaster.wmchroma.R.string.ch_name_blackness else if (space.channels[i].label == "Blue") com.wasimaster.wmchroma.R.string.ch_name_blue else com.wasimaster.wmchroma.R.string.ch_name_b
+        "r" -> com.wasimaster.wmchroma.R.string.ch_name_red
+        "g" -> com.wasimaster.wmchroma.R.string.ch_name_green
+        "c" -> com.wasimaster.wmchroma.R.string.ch_name_chroma
+        "t" -> com.wasimaster.wmchroma.R.string.ch_name_tone
+        "a" -> com.wasimaster.wmchroma.R.string.ch_name_a
+        "x" -> com.wasimaster.wmchroma.R.string.ch_name_x
+        "y" -> com.wasimaster.wmchroma.R.string.ch_name_y
+        "z" -> com.wasimaster.wmchroma.R.string.ch_name_z
+        else -> return space.channels[i].label
+    }
+    return androidx.compose.ui.res.stringResource(id)
+}
+
 /** A coordinate as a person reads it: 0 to 255 for RGB, percent for fractions, degrees for hue. */
 fun channelText(space: Space, i: Int, v: Double, precision: Int = 2): String {
     if (i == 3) return "${num(v * 100, 0)}%"

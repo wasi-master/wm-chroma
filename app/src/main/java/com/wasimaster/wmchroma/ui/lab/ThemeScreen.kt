@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
@@ -39,9 +41,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.ui.common.ChipRow
@@ -62,6 +70,8 @@ import com.wasimaster.wmchroma.formats.ThemeCode
 import com.wasimaster.wmchroma.formats.ThemeFormat
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import com.wasimaster.wmchroma.ui.common.wallpaperSeed
 import com.wasimaster.wmchroma.ui.files.OutFile
 import com.wasimaster.wmchroma.ui.files.shareFile
@@ -119,7 +129,7 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
     val title = stringResource(R.string.theme_palette_name, Formats.Hex.write(seedColour))
     LabScaffold(stringResource(R.string.tool_theme), onBack, guide = THEME_GUIDE, tour = THEME_TOUR, base = true) {
         val choices: @Composable () -> Unit = {
-            Text(stringResource(R.string.theme_seed), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.theme_seed), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChipRow(Modifier.padding(vertical = 4.dp).coachTarget("theme-seed")) {
                 for ((id, label, c) in seeds) FilterChip(
                     from == id, { from = id; haptics.tick() },
@@ -131,11 +141,11 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
                     },
                 )
             }
-            Text(stringResource(R.string.theme_style), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.theme_style), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChipRow(Modifier.padding(vertical = 4.dp).coachTarget("theme-style")) {
                 for (v in Variant.entries) FilterChip(
                     variant == v, { haptics.tick(); variantName = v.name },
-                    label = { Text(v.label) },
+                    label = { Text(stringResource(variantLabel(v))) },
                     leadingIcon = {
                         Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
                             for (argb in previews.getValue(v)) Box(Modifier.size(14.dp).clip(CircleShape).background(Color(argb)).border(1.dp, MaterialTheme.colorScheme.surface, CircleShape))
@@ -143,15 +153,19 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
                     },
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // One switch, label and all: the row is what TalkBack and a tap both toggle.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(dark, role = androidx.compose.ui.semantics.Role.Switch) { dark = it; haptics.click() }.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(stringResource(R.string.theme_dark), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(dark, { dark = it; haptics.click() })
+                Switch(dark, null)
             }
-            Text(
-                stringResource(when { contrast < -0.25f -> R.string.theme_contrast_reduced; contrast > 0.75f -> R.string.theme_contrast_high; contrast > 0.25f -> R.string.theme_contrast_medium; else -> R.string.theme_contrast_standard }),
-                Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge,
-            )
-            Slider(contrast, { contrast = it }, Modifier.padding(horizontal = 16.dp), valueRange = -1f..1f, steps = 3)
+            val level = stringResource(when { contrast < -0.25f -> R.string.theme_contrast_reduced; contrast > 0.75f -> R.string.theme_contrast_high; contrast > 0.25f -> R.string.theme_contrast_medium; else -> R.string.theme_contrast_standard })
+            val contrastName = stringResource(R.string.theme_contrast)
+            // The slider says the level itself.
+            Text(level, Modifier.padding(horizontal = 16.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+            Slider(contrast, { contrast = it }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = contrastName; stateDescription = level }, valueRange = -1f..1f, steps = 3)
             Preview(shown.toColorScheme())
         }
         val roles: @Composable () -> Unit = {
@@ -243,9 +257,13 @@ private fun PhoneColours(seed: Int, variant: Variant, fromSet: Boolean) {
 /** Common components drawn in [cs], so the scheme is judged in use, not as chips. */
 @Composable
 private fun Preview(cs: ColorScheme) {
+    val said = stringResource(R.string.theme_preview_said)
+    // The sample controls do nothing, so a keyboard skips them too.
+    val still = Modifier.focusProperties { canFocus = false }
     MaterialTheme(colorScheme = cs) {
+        // A picture of controls, not controls: one description instead of buttons that do nothing.
         Column(
-            Modifier.padding(16.dp).fillMaxWidth().clip(SquircleShape(24.dp)).background(cs.surface).padding(16.dp),
+            Modifier.padding(16.dp).fillMaxWidth().clip(SquircleShape(24.dp)).background(cs.surface).clearAndSetSemantics { contentDescription = said }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.theme_sample_title), style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
@@ -256,13 +274,13 @@ private fun Preview(cs: ColorScheme) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {}) { Text(stringResource(R.string.theme_sample_primary)) }
-                FilledTonalButton(onClick = {}) { Text(stringResource(R.string.theme_sample_tonal)) }
-                Checkbox(true, {})
-                Switch(true, {})
+                Button(onClick = {}, still) { Text(stringResource(R.string.theme_sample_primary)) }
+                FilledTonalButton(onClick = {}, still) { Text(stringResource(R.string.theme_sample_tonal)) }
+                Checkbox(true, {}, still)
+                Switch(true, {}, still)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(true, {}, label = { Text(stringResource(R.string.theme_sample_chip)) })
+                FilterChip(true, {}, label = { Text(stringResource(R.string.theme_sample_chip)) }, modifier = still)
                 Box(Modifier.clip(SquircleShape(8.dp)).background(cs.tertiaryContainer).padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(stringResource(R.string.theme_sample_tag), color = cs.onTertiaryContainer, style = MaterialTheme.typography.labelMedium)
                 }
@@ -270,7 +288,7 @@ private fun Preview(cs: ColorScheme) {
                     Text(stringResource(R.string.theme_sample_error), color = cs.onErrorContainer, style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.weight(1f))
-                ExtendedFloatingActionButton(onClick = {}) { Text(stringResource(R.string.theme_sample_fab)) }
+                ExtendedFloatingActionButton(onClick = {}, still) { Text(stringResource(R.string.theme_sample_fab)) }
             }
         }
     }
@@ -292,9 +310,14 @@ private fun Roles(s: Scheme) {
         pairs.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((bg, fg) in row) {
+                    val c = Colour.fromArgb(s[bg])
+                    // "primaryContainer" read as words, "primary container", then the colour.
+                    val words = bg.id.replace(Regex("[A-Z]")) { " " + it.value.lowercase() }
+                    val said = stringResource(R.string.theme_role_said, words, spoken(host.prefs, c, nameOf(c)))
                     Column(
                         Modifier.weight(1f).clip(SquircleShape(12.dp)).background(Color(s[bg]))
-                            .clickable { host.openDetail(Colour.fromArgb(s[bg])) }.padding(10.dp),
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.open_details)) { host.openDetail(c) }
+                            .clearAndSetSemantics { contentDescription = said }.padding(10.dp),
                     ) {
                         Text(bg.id, color = Color(s[fg]), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                         Text(Formats.Hex.write(Colour.fromArgb(s[bg])), color = Color(s[fg]).copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
@@ -303,6 +326,20 @@ private fun Roles(s: Scheme) {
             }
         }
     }
+}
+
+/** The style's name in the phone's language: the engine's own labels are English. */
+@androidx.annotation.StringRes
+private fun variantLabel(v: Variant): Int = when (v) {
+    Variant.TONAL_SPOT -> R.string.v_tonal_spot
+    Variant.VIBRANT -> R.string.v_vibrant
+    Variant.EXPRESSIVE -> R.string.v_expressive
+    Variant.FIDELITY -> R.string.v_fidelity
+    Variant.CONTENT -> R.string.v_content
+    Variant.NEUTRAL -> R.string.v_neutral
+    Variant.MONOCHROME -> R.string.v_monochrome
+    Variant.RAINBOW -> R.string.v_rainbow
+    Variant.FRUIT_SALAD -> R.string.v_fruit_salad
 }
 
 /**

@@ -100,6 +100,10 @@ class Names private constructor(private val names: Array<String>, private val rg
  * description changes when a person could see a change.
  */
 object Describe {
+    /** Says "gray" for "grey". The app sets it once from the phone's language; the words here are English either way. */
+    @Volatile var american = false
+    private val grey get() = if (american) "gray" else "grey"
+
     private val HUES = listOf(
         12.0 to "pink", 30.0 to "red", 50.0 to "orange", 75.0 to "brown-orange", 100.0 to "yellow", 125.0 to "olive",
         150.0 to "green", 175.0 to "green", 200.0 to "teal", 225.0 to "cyan", 250.0 to "blue", 275.0 to "blue",
@@ -117,15 +121,15 @@ object Describe {
             else -> "very light"
         }
         if (ch < 0.025) {
-            val grey = when {
+            val word = when {
                 l < 0.12 -> "black"
                 l > 0.96 -> "white"
-                else -> listOf(light, "grey").filter { it.isNotEmpty() }.joinToString(" ")
+                else -> listOf(light, grey).filter { it.isNotEmpty() }.joinToString(" ")
             }
-            return if (ch > 0.008) "$grey, slightly ${hueWord(ok.c3)}" else grey
+            return if (ch > 0.008) "$word, slightly ${hueWord(ok.c3)}" else word
         }
         val sat = when {
-            ch < 0.06 -> "greyish"
+            ch < 0.06 -> grey + "ish"
             ch < 0.11 -> "muted"
             ch < 0.20 -> ""
             else -> "vivid"
@@ -138,7 +142,7 @@ object Describe {
     }
 
     private fun hueWord(h: Double): String {
-        if (h.isNaN()) return "grey"
+        if (h.isNaN()) return grey
         return HUES.first { h <= it.first }.second
     }
 }

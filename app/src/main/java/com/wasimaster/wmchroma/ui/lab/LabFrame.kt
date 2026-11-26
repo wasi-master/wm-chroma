@@ -45,6 +45,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -176,7 +179,7 @@ fun BaseChip(modifier: Modifier = Modifier, showHex: Boolean = true) {
     var choosing by remember { mutableStateOf(false) }
     val fill by animateColorAsState(lab.base.shown(), LocalMotion.current.glide(), label = "base")
     val hex = Formats.Hex.write(lab.base)
-    val said = stringResource(R.string.lab_base_said, hex)
+    val said = stringResource(R.string.lab_base_said, spoken(host.prefs, lab.base, nameOf(lab.base)))
     Row(
         // The chip and its swatch move from the Lab's bar into a tool's, losing the hex there when the title needs the room.
         modifier.padding(horizontal = 2.dp).sharedPiece("base-chip", remeasure = true).clip(SquircleShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -210,6 +213,7 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
     val palettes by rememberQuery(emptyList<Palette>()) { s -> s.palettes().filter { it.swatches.size >= 2 }.take(20) }
     val captured by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(80).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN } }
     val loaded = stringResource(R.string.lab_set_loaded)
+    val untitled = stringResource(R.string.lab_palette_untitled)
     fun load(cs: List<Colour>, label: String) { if (cs.isNotEmpty()) { lab.replaceAll(cs, label); haptics.confirm(); host.say(loaded) } }
     val sourceName = when (val src = lab.source) {
         is LabSource.Loose -> src.label
@@ -224,13 +228,13 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
                         .padding(horizontal = 6.dp, vertical = 8.dp).widthIn(max = 110.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(sourceName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    Text(sourceName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 NestedMenu(loading, { loading = false }, listOfNotNull(
                     MenuEntry.Item(stringResource(R.string.lab_load_tray), Icons.Outlined.Inventory2) { lab.useTray(); haptics.click() },
                     MenuEntry.Sub(stringResource(R.string.lab_load_palette), Icons.Outlined.PaletteIcon, enabled = palettes.isNotEmpty(), children = palettes.map { p ->
-                        MenuEntry.Item(p.name.ifBlank { "—" }, Icons.Outlined.PaletteIcon) { lab.usePalette(p.id, p.name); haptics.click() }
+                        MenuEntry.Item(p.name.ifBlank { untitled }, Icons.Outlined.PaletteIcon) { lab.usePalette(p.id, p.name); haptics.click() }
                     }),
                     MenuEntry.Divider,
                     MenuEntry.Item(stringResource(R.string.lab_load_wallpaper), Icons.Outlined.Wallpaper) { load(wallpaperColours(context).take(LAB_MAX), context.getString(R.string.lab_load_wallpaper)) },
@@ -246,12 +250,12 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
             ChipRow(Modifier.weight(1f).padding(vertical = 8.dp), padding = 8.dp, spacing = 6.dp) {
                 lab.set.forEachIndexed { i, c ->
                     Box {
-                        val hex = Formats.Hex.write(c)
+                        val said = spoken(host.prefs, c, nameOf(c))
                         Box(
                             Modifier.size(36.dp).clip(SquircleShape(10.dp)).background(c.shown())
                                 .border(1.dp, Color.Black.copy(alpha = 0.12f), SquircleShape(10.dp))
                                 .clickable(onClickLabel = stringResource(R.string.lab_set_options)) { haptics.click(); menuFor = i }
-                                .semantics { contentDescription = "${Describe.plain(c)}, $hex" },
+                                .semantics { contentDescription = said },
                         )
                         NestedMenu(menuFor == i, { menuFor = null }, listOfNotNull(
                             MenuEntry.Item(stringResource(R.string.lab_set_change), Icons.Outlined.Edit) { choosing = i },
@@ -301,7 +305,8 @@ fun GuideSheet(guide: Guide, onDismiss: () -> Unit) {
             if (guide.steps.isNotEmpty()) {
                 Text(stringResource(R.string.guide_how), Modifier.padding(top = 20.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 guide.steps.forEachIndexed { i, s ->
-                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // The number and its step are read as one.
+                    Row(Modifier.padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(26.dp).clip(SquircleShape(9.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                             Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }

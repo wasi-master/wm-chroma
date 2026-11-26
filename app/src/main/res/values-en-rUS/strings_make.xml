@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_make.xml. Do not edit. -->
+<resources>
+    <string name="gradient_help">Tap the bar to add a stop, drag a stop to move it, drop a tray swatch on a stop to recolor it.</string>
+    <string name="gradient_use_editor">Use editor color</string>
+    <string name="mix_add">Add a color</string>
+    <string name="game_help">The ends stay put. Tap two colors to swap them until the row runs smoothly from one end to the other.</string>
+    <string name="widget_last">Last color</string>
+    <string name="widget_last_sum">The color in the editor, ready to copy</string>
+    <string name="widget_preview_palette_name">Harbor</string>
+</resources>

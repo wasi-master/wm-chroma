@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_access.xml. Do not edit. -->
+<resources>
+    <string name="colour_options">Color options</string>
+    <string name="loupe_keep">Keep color</string>
+    <string name="widget_last_said">Last color, %1$s. Opens the editor</string>
+    <string name="detail_scale_base">Your color</string>
+    <string name="gradient_centre_at">Center %1$d%% across, %2$d%% down</string>
+    <string name="gradient_centre_left">Move center left</string>
+    <string name="gradient_centre_right">Move center right</string>
+    <string name="gradient_centre_up">Move center up</string>
+    <string name="gradient_centre_down">Move center down</string>
+    <string name="mesh_give_colour">Give this color to the point</string>
+    <string name="harmony_wheel_desc">Color wheel, %1$s: %2$s</string>
+    <string name="chooser_value_invalid">Not a color value</string>
+    <string name="previous_colour_said">Previous color, %1$s</string>
+    <string name="aa_on_surface">The color as text on the background</string>
+    <string name="use_colour">Use this color</string>
+    <plurals name="probe_found_n"><item quantity="one">Found %1$d color</item><item quantity="other">Found %1$d colors</item></plurals>
+    <string name="game_colour_said">Color to guess: %1$s</string>
+    <string name="game_visual_only">This game is about what the eye sees. A screen reader can\'t describe its colors without giving the answer away.</string>
+    <string name="poster_said">A sample poster in these colors</string>
+    <string name="recolour_showing_new">Showing the recolored photo</string>
+    <string name="recolour_toggle_original">Switch between original and recolored</string>
+</resources>
