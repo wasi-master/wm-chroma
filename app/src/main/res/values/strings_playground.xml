@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Playground's sample screens: the names of the screens, then the words on them. -->
+<resources>
+    <string name="demo_store">Store</string>
+    <string name="demo_music">Music</string>
+    <string name="demo_bank">Banking</string>
+    <string name="demo_chat">Chat</string>
+    <string name="demo_site">Website</string>
+    <string name="demo_food">Food</string>
+    <string name="demo_fitness">Fitness</string>
+    <string name="demo_mail">Mail</string>
+    <string name="demo_article">Article</string>
+    <string name="demo_see_all">See all</string>
+    <string name="demo_tab_home">Home</string>
+    <string name="demo_tab_pay">Payments</string>
+    <string name="demo_tab_explore">Explore</string>
+    <string name="demo_tab_me">Me</string>
+    <string name="demo_tab_search">Search</string>
+    <string name="demo_tab_orders">Orders</string>
+
+    <string name="demo_store_new">NEW</string>
+    <string name="demo_store_brand">Outdoor · Running shoes</string>
+    <string name="demo_store_item">Trail Runner 2</string>
+    <string name="demo_store_reviews">(1,284 reviews)</string>
+    <string name="demo_store_delivery">Free delivery · Arrives Thu</string>
+    <string name="demo_store_left">Only 3 left</string>
+    <string name="demo_store_size">Size</string>
+    <string name="demo_store_add">Add to bag</string>
+
+    <string name="demo_music_from">PLAYING FROM PLAYLIST</string>
+    <string name="demo_music_list">Late night drive</string>
+    <string name="demo_music_track">Neon Rivers</string>
+    <string name="demo_music_artist">The Paper Lanterns</string>
+    <string name="demo_music_device">Kitchen speaker</string>
+
+    <string name="demo_bank_hello">Good morning</string>
+    <string name="demo_bank_name">Alex Kim</string>
+    <string name="demo_bank_total">Total balance</string>
+    <string name="demo_bank_up">+2.4% this month</string>
+    <string name="demo_bank_send">Send</string>
+    <string name="demo_bank_request">Request</string>
+    <string name="demo_bank_exchange">Exchange</string>
+    <string name="demo_bank_more">More</string>
+    <string name="demo_bank_recent">Recent activity</string>
+    <string name="demo_bank_t1">Corner Coffee</string>
+    <string name="demo_bank_t1_sub">Food and drink · 8:14</string>
+    <string name="demo_bank_t2">Salary</string>
+    <string name="demo_bank_t2_sub">Income · Yesterday</string>
+    <string name="demo_bank_t3">Green Grocer</string>
+    <string name="demo_bank_t3_sub">Groceries · Mon</string>
+
+    <string name="demo_chat_name">Maya Lin</string>
+    <string name="demo_chat_online">online</string>
+    <string name="demo_chat_today">Today</string>
+    <string name="demo_chat_m1">Found the perfect paint for the hallway!</string>
+    <string name="demo_chat_m2">Ooh, that green is lovely</string>
+    <string name="demo_chat_m3">Does it come in a softer shade? Send me the code</string>
+    <string name="demo_chat_hint">Message</string>
+
+    <string name="demo_site_brand">Northwind</string>
+    <string name="demo_site_badge">New · Version 3 is here</string>
+    <string name="demo_site_head1">Ship your ideas </string>
+    <string name="demo_site_head2">faster</string>
+    <string name="demo_site_head3"> than ever</string>
+    <string name="demo_site_sub">Plan, build and launch together, with every update in one calm place.</string>
+    <string name="demo_site_start">Start free</string>
+    <string name="demo_site_demo">Book a demo</string>
+    <string name="demo_site_nocard">No card needed · Cancel any time</string>
+    <string name="demo_site_proof">TRUSTED BY 4,000+ TEAMS</string>
+    <string name="demo_site_feature">Instant previews</string>
+    <string name="demo_site_feature_sum">Every change gets its own link to share and review.</string>
+
+    <string name="demo_food_to">Deliver to</string>
+    <string name="demo_food_home">Home · 12 Elm St</string>
+    <string name="demo_food_search">Search dishes and restaurants</string>
+    <string name="demo_food_offer">40% off your first order</string>
+    <string name="demo_food_order">Order now</string>
+    <string name="demo_food_all">All</string>
+    <string name="demo_food_pizza">Pizza</string>
+    <string name="demo_food_sushi">Sushi</string>
+    <string name="demo_food_vegan">Vegan</string>
+    <string name="demo_food_popular">Popular near you</string>
+    <string name="demo_food_free">Free delivery</string>
+    <string name="demo_food_place">Little Lisbon Kitchen</string>
+    <string name="demo_food_meta">(500+) · Portuguese · 20–30 min</string>
+
+    <string name="demo_fit_date">Friday, 27 November</string>
+    <string name="demo_fit_title">Today</string>
+    <string name="demo_fit_streak">5 days</string>
+    <string name="demo_fit_move">Move, kcal</string>
+    <string name="demo_fit_exercise">Exercise, min</string>
+    <string name="demo_fit_stand">Stand, hours</string>
+    <string name="demo_fit_steps">Steps</string>
+    <string name="demo_fit_burn">kcal burned</string>
+    <string name="demo_fit_week">This week</string>
+    <string name="demo_fit_delta">▲ 8% on last week</string>
+    <string name="demo_fit_run">Morning run</string>
+    <string name="demo_fit_run_sub">5.2 km · 6:11 per km</string>
+
+    <string name="demo_mail_search">Search in mail</string>
+    <string name="demo_mail_inbox">PRIMARY</string>
+    <string name="demo_mail_f1">Studio Hale</string>
+    <string name="demo_mail_s1">Your invoice for November</string>
+    <string name="demo_mail_f2">Priya Shah</string>
+    <string name="demo_mail_s2">Colours for the launch deck</string>
+    <string name="demo_mail_f3">Weekend Market</string>
+    <string name="demo_mail_s3">Stalls open at nine this Saturday</string>
+    <string name="demo_mail_f4">Tom Becker</string>
+    <string name="demo_mail_s4">Re: photos from the trip</string>
+    <string name="demo_mail_f5">Library</string>
+    <string name="demo_mail_s5">A book you asked for is ready</string>
+    <string name="demo_mail_snippet">Thanks again, and have a lovely week. Let me know if…</string>
+    <string name="demo_mail_compose">Compose</string>
+
+    <string name="demo_article_kind">DESIGN</string>
+    <string name="demo_article_title">The quiet power of a small palette</string>
+    <string name="demo_article_author">Sam Rivera</string>
+    <string name="demo_article_meta">6 min read · Nov 12</string>
+    <string name="demo_article_follow">Follow</string>
+    <string name="demo_article_caption">Five colours, used with care.</string>
+    <string name="demo_article_body">The best interfaces rarely use many colours. They pick a few, give each a job, and let the rest stay quiet, so the one that matters is the one you see.</string>
+    <string name="demo_article_quote">“Colour is a promise: use it where you mean it.”</string>
+
+    <string name="demo_profile_handle">@robin.ash · Illustrator</string>
+    <string name="demo_profile_bio">Drawing cities in five colours or fewer. Prints and commissions open.</string>
+    <string name="demo_profile_posts">Posts</string>
+    <string name="demo_profile_followers">Followers</string>
+    <string name="demo_profile_following">Following</string>
+</resources>

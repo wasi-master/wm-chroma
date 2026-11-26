@@ -52,6 +52,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntOffset
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.ui.common.ChipRow
 import androidx.compose.material.icons.Icons
@@ -96,6 +114,15 @@ fun meshPng(m: Mesh, size: Int = 1080): ByteArray {
     return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 }
 
+/** The mesh stretched to [w] by [h] pixels, for a wallpaper. */
+fun meshWallpaper(m: Mesh, w: Int, h: Int): Bitmap {
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = AndroidCanvas(b)
+    c.drawColor(m.colours[0].toArgb())
+    c.drawMesh(m.tessellate(32), w.toFloat(), h.toFloat())
+    return b
+}
+
 /**
  * A mesh gradient: a grid of points, each with its own colour, that can be dragged to bend the
  * colour between them. Tap a point to choose it, then a colour below to give it that colour.
@@ -110,6 +137,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
     var mesh by remember { mutableStateOf<Mesh?>(null) }
     var selected by remember { mutableIntStateOf(4) }
     var choosing by remember { mutableStateOf<Int?>(null) }
+    var asking by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val saved = withContext(Dispatchers.IO) { host.store.sessionGet(SESSION_KEY) }?.let { Mesh.parse(it) }
         // Sent from another tool: start from the colours sent, not the mesh kept from last time.
@@ -127,15 +155,19 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
     LabScaffold(name, onBack, guide = MESH_GUIDE, tour = MESH_TOUR, set = true) {
         val grid: @Composable () -> Unit = {
             Row(Modifier.padding(horizontal = 16.dp).coachTarget("mesh-grid"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (n in 3..4) FilterChip(m.cols == n, {
-                    if (m.cols != n) { keep(Mesh.grid(n, n, palette)); selected = 0; haptics.click() }
-                }, label = { Text("$n × $n") })
+                for (n in 3..4) {
+                    val said = stringResource(R.string.mesh_grid_n, n, n)
+                    FilterChip(m.cols == n, {
+                        if (m.cols != n) { keep(Mesh.grid(n, n, palette)); selected = 0; haptics.click() }
+                    }, label = { Text("$n × $n", Modifier.semantics { contentDescription = said }) })
+                }
             }
         }
         val canvas: @Composable (Modifier) -> Unit = { sizing ->
             val ring = LocalChromaColors.current.surround
+            BoxWithConstraints(sizing.coachTarget("mesh-canvas")) {
             Canvas(
-                sizing.coachTarget("mesh-canvas").clip(SquircleShape(24.dp)).background(ring)
+                Modifier.fillMaxSize().clip(SquircleShape(24.dp)).background(ring)
                     .semantics { contentDescription = name }
                     .pointerInput(Unit) {
                         detectTapGestures(
@@ -178,6 +210,54 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                     drawCircle(Color.White, r, at, style = Stroke(if (i == selected) 4.dp.toPx() else 2.dp.toPx()))
                 }
             }
+            // Each point as a thing of its own for a screen reader, Switch Access or the arrow keys:
+            // it can be chosen, moved and given a colour without a finger. Touch still goes to the canvas.
+            val density = LocalDensity.current
+            val cw = with(density) { maxWidth.toPx() }; val ch = with(density) { maxHeight.toPx() }
+            val half = with(density) { 24.dp.toPx() }
+            val prefs = host.prefs
+            val selectLabel = stringResource(R.string.mesh_point_select)
+            val colourLabel = stringResource(R.string.mesh_any_colour)
+            val upLabel = stringResource(R.string.mesh_move_up); val downLabel = stringResource(R.string.mesh_move_down)
+            val leftLabel = stringResource(R.string.move_left); val rightLabel = stringResource(R.string.move_right)
+            fun nudge(i: Int, dx: Double, dy: Double) { val mm = latest; keep(mm.moved(i, mm.xs[i] + dx, mm.ys[i] + dy)); selected = i; haptics.tick() }
+            for (i in 0 until m.size) key(i) {
+                val c = m.colours[i]
+                val desc = stringResource(R.string.mesh_point_desc, i / m.cols + 1, i % m.cols + 1, spoken(prefs, c, nameOf(c)))
+                val where = stringResource(R.string.mesh_point_at, (m.xs[i] * 100).roundToInt(), (m.ys[i] * 100).roundToInt())
+                val on = i == selected
+                Box(
+                    Modifier.offset { IntOffset((inset + m.xs[i] * (cw - 2 * inset) - half).roundToInt(), (inset + m.ys[i] * (ch - 2 * inset) - half).roundToInt()) }
+                        .size(48.dp)
+                        .semantics {
+                            contentDescription = desc
+                            stateDescription = where
+                            this.selected = on
+                            onClick(selectLabel) { selected = i; haptics.tick(); true }
+                            customActions = listOf(
+                                CustomAccessibilityAction(upLabel) { nudge(i, 0.0, -0.05); true },
+                                CustomAccessibilityAction(downLabel) { nudge(i, 0.0, 0.05); true },
+                                CustomAccessibilityAction(leftLabel) { nudge(i, -0.05, 0.0); true },
+                                CustomAccessibilityAction(rightLabel) { nudge(i, 0.05, 0.0); true },
+                                CustomAccessibilityAction(colourLabel) { selected = i; choosing = i; true },
+                            )
+                        }
+                        .onKeyEvent { e ->
+                            if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when (e.key) {
+                                Key.DirectionUp -> nudge(i, 0.0, -0.05)
+                                Key.DirectionDown -> nudge(i, 0.0, 0.05)
+                                Key.DirectionLeft -> nudge(i, -0.05, 0.0)
+                                Key.DirectionRight -> nudge(i, 0.05, 0.0)
+                                Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { selected = i; haptics.tick() }
+                                else -> return@onKeyEvent false
+                            }
+                            true
+                        }
+                        .focusable(),
+                )
+            }
+            }
         }
         val rest: @Composable () -> Unit = {
             ToolNote(stringResource(R.string.mesh_help))
@@ -198,6 +278,7 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                         shareFile(context, OutFile("mesh-gradient.png", "image/png", png), name)
                     }
                 }) { Text(stringResource(R.string.gradient_png)) }
+                OutlinedButton(onClick = { asking = true }) { Text(stringResource(R.string.wall_set)) }
                 OutlinedButton(onClick = { keep(m.shuffled()); haptics.click() }) { Text(stringResource(R.string.mesh_shuffle)) }
                 OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, m.colours)); haptics.click() }) { Text(stringResource(R.string.mesh_straighten)) }
                 OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, palette)); haptics.click() }) { Text(stringResource(R.string.mesh_from_lab)) }
@@ -216,6 +297,21 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
             grid()
             canvas(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).padding(16.dp).fillMaxWidth().aspectRatio(1f))
             rest()
+        }
+    }
+    if (asking) {
+        val done = stringResource(R.string.wall_set_done)
+        val refused = stringResource(R.string.wall_set_failed)
+        com.wasimaster.wmchroma.ui.common.WallpaperTargetDialog({ asking = false }) { target ->
+            // The mesh stretched to the screen's shape, at the screen's size.
+            scope.launch {
+                val (w, h) = com.wasimaster.wmchroma.ui.common.screenPixels(context)
+                val ok = runCatching {
+                    val bmp = withContext(Dispatchers.Default) { meshWallpaper(m, w, h) }
+                    withContext(Dispatchers.IO) { com.wasimaster.wmchroma.ui.common.applyWallpaper(context.applicationContext, bmp, target) }
+                }.getOrDefault(false)
+                android.widget.Toast.makeText(context.applicationContext, if (ok) done else refused, android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
     }
     val which = choosing
@@ -237,10 +333,11 @@ private fun nearestPoint(m: Mesh, p: Offset, w: Float, h: Float, inset: Float, r
 
 @Composable
 private fun Swatch44(c: Colour, isCurrent: Boolean, onClick: () -> Unit) {
+    val said = spoken(LocalHost.current.prefs, c, nameOf(c))
     Box(
         Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(c.shown())
             .border(if (isCurrent) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, SquircleShape(12.dp))
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = Formats.Hex.write(c) },
+            .clickable(onClickLabel = stringResource(R.string.mesh_give_colour), onClick = onClick)
+            .semantics { contentDescription = said; selected = isCurrent },
     )
 }

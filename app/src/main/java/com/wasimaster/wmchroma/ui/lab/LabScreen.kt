@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +57,9 @@ import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.BlurOn
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Code
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.InvertColors
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Wallpaper
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Contrast
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Difference
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Gradient
@@ -77,6 +81,7 @@ private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
         Tool("lab/harmony", R.string.tool_harmony, R.string.tool_harmony_sum, Icons.Outlined.Interests),
         Tool("lab/scale", R.string.tool_scale, R.string.tool_scale_sum, Icons.Outlined.LinearScale),
         Tool("lab/theme", R.string.tool_theme, R.string.tool_theme_sum, Icons.Outlined.PaletteIcon),
+        Tool("lab/code", R.string.tool_code, R.string.tool_code_sum, Icons.Outlined.Code),
     ),
     R.string.lab_group_check to listOf(
         Tool("lab/contrast", R.string.tool_contrast, R.string.tool_contrast_sum, Icons.Outlined.Contrast),
@@ -90,11 +95,13 @@ private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
     ),
     R.string.lab_group_try to listOf(
         Tool("lab/playground", R.string.tool_playground, R.string.tool_playground_sum, Icons.Outlined.Smartphone),
+        Tool("lab/wallpaper", R.string.tool_wall, R.string.tool_wall_sum, Icons.Outlined.Wallpaper),
+        Tool("lab/recolour", R.string.tool_recolour, R.string.tool_recolour_sum, Icons.Outlined.InvertColors),
         Tool("lab/game", R.string.tool_game, R.string.tool_game_sum, Icons.Outlined.SportsEsports),
     ),
 )
 
-/** Today's palette's own key for its shared title, apart from the Generator tile's. */
+/** Today's palette's own screen, whose route is also the key of its shared title. */
 const val DAILY_ROUTE = "lab/daily"
 
 /** The shared key of today's [i]th colour, in the Lab's card and in the Generator's bands. */
@@ -125,10 +132,11 @@ fun LabScreen(open: (String) -> Unit) {
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val daily = Generator.daily(today)
-                Surface(shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { open("lab/generate?daily=true") }) {
+                Surface(shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { open(DAILY_ROUTE) }) {
                     Column(Modifier.padding(16.dp)) {
+                        val mood = remember(today) { com.wasimaster.wmchroma.engine.make.Daily.moodOf(today) }
                         Text(stringResource(R.string.daily_title), Modifier.sharedTitle(DAILY_ROUTE), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.daily_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.daily_card_sum, stringResource(moodName(mood))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Each colour grows into its band on the Generator, so it is its own shared piece.
                         Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(40.dp).clip(SquircleShape(12.dp))) {
                             daily.forEachIndexed { i, c ->
@@ -163,8 +171,8 @@ private fun ToolCard(t: Tool, index: Int, onClick: () -> Unit) {
             Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(fill), contentAlignment = Alignment.Center) {
                 Icon(t.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(fill))
             }
-            Text(stringResource(t.title), Modifier.padding(top = 10.dp).sharedTitle(t.route), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            Text(stringResource(t.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+            Text(stringResource(t.title), Modifier.padding(top = 10.dp).sharedTitle(t.route), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(stringResource(t.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

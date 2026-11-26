@@ -7,13 +7,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,9 +37,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.ui.common.coachTarget
@@ -43,6 +56,7 @@ import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.mix.Mix
+import com.wasimaster.wmchroma.engine.names.Describe
 import com.wasimaster.wmchroma.ui.LocalHost
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -54,11 +68,19 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LinearScale
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Psychology
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tag
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Window
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Flip
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Bolt
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.TextFields
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Label
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.contentOn
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** One round: the colours in their true order, and the order shown. */
@@ -132,6 +154,10 @@ enum class Game(val id: String, @androidx.annotation.StringRes val title: Int, @
     LIGHTER("lighter", R.string.game_lighter, R.string.game_lighter_sum, Icons.Outlined.LightMode),
     COMPLEMENT("complement", R.string.game_complement, R.string.game_complement_sum, Icons.Outlined.Contrast),
     MIXGUESS("mixguess", R.string.game_mixguess, R.string.game_mixguess_sum, Icons.Outlined.Brush),
+    MOSAIC("mosaic", R.string.game_mosaic, R.string.game_mosaic_sum, Icons.Outlined.Window),
+    PAIRS("pairs", R.string.game_pairs, R.string.game_pairs_sum, Icons.Outlined.Flip),
+    RUSH("rush", R.string.game_rush, R.string.game_rush_sum, Icons.Outlined.Bolt),
+    READABLE("readable", R.string.game_read, R.string.game_read_sum, Icons.Outlined.TextFields),
 }
 
 /** The games: a hub of cards, each opening its own game, with its best score kept. */
@@ -152,6 +178,10 @@ fun GameScreen(onBack: () -> Unit) {
             Game.LIGHTER -> LighterGame()
             Game.COMPLEMENT -> ComplementGame()
             Game.MIXGUESS -> MixGuessGame()
+            Game.MOSAIC -> MosaicGame()
+            Game.PAIRS -> PairsGame()
+            Game.RUSH -> RushGame()
+            Game.READABLE -> ReadableGame()
         }
     }
 }
@@ -159,6 +189,7 @@ fun GameScreen(onBack: () -> Unit) {
 @Composable
 private fun Hub(open: (Game) -> Unit) {
     val lab = LocalHost.current.lab
+    val exploring = touchExploring()
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         com.wasimaster.wmchroma.ui.common.TwoOrMore, Modifier.fillMaxSize().coachTarget("game-grid"),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
@@ -173,7 +204,8 @@ private fun Hub(open: (Game) -> Unit) {
                         androidx.compose.material3.Icon(g.icon, null, Modifier.size(22.dp), tint = com.wasimaster.wmchroma.ui.kit.contentOn(tint.shown()))
                     }
                     Text(stringResource(g.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(g.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
+                    Text(stringResource(g.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    if (exploring && (g == Game.ODD || g == Game.LIGHTER)) Text(stringResource(R.string.game_visual_only), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -213,24 +245,45 @@ private fun androidx.compose.foundation.layout.ColumnScope.HueOrderGame() {
     }
     Levels(level) { level = it; seed = System.currentTimeMillis() }
             Text(stringResource(R.string.game_help), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(20.dp))) {
+            val fixedSaid = stringResource(R.string.game_fixed)
+            val rightSaid = stringResource(R.string.game_right)
+            val pickLabel = stringResource(R.string.game_pick)
+            val swapLabel = stringResource(R.string.game_swap)
+            val upLabel = stringResource(R.string.game_move_up)
+            val downLabel = stringResource(R.string.game_move_down)
+            fun swap(a: Int, b: Int) { val t = order[a]; order[a] = order[b]; order[b] = t; picked = null; haptics.click() }
+            // The cells share the space, but never shrink under 48dp: on Hard on a small phone the column scrolls.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(20.dp))) {
+            val cell = maxOf(48.dp, maxHeight / order.size)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 order.forEachIndexed { pos, idx ->
                     val fixed = pos == 0 || pos == order.lastIndex
                     val isPicked = picked == pos
                     val fill by animateColorAsState(round.truth[idx].shown(), LocalMotion.current.glide(), label = "cell")
                     val grow by animateFloatAsState(if (isPicked) 0.94f else 1f, LocalMotion.current.snap(), label = "pick")
                     val wrong = result != null && idx != pos
+                    // Said by numbers, so the order can be worked out by ear: hue then lightness.
+                    val ok = round.truth[idx].oklch
+                    val said = stringResource(R.string.game_cell_said, pos + 1, (if (ok.c3.isNaN()) 0.0 else (ok.c3 % 360.0 + 360.0) % 360.0).roundToInt(), (ok.c1 * 100).roundToInt())
+                    val state = when { fixed -> fixedSaid; result == null -> null; wrong -> stringResource(R.string.game_belongs_at, idx + 1); else -> rightSaid }
+                    val open = !fixed && result == null
                     Box(
-                        Modifier.weight(1f).fillMaxWidth().scale(grow).background(fill)
-                            .then(if (isPicked) Modifier.border(3.dp, Color.White) else Modifier)
-                            .clickable(enabled = !fixed && result == null) {
+                        Modifier.height(cell).fillMaxWidth().scale(grow).background(fill)
+                            .then(if (isPicked) Modifier.border(3.dp, contentOn(fill)) else Modifier)
+                            .clickable(enabled = open, role = Role.Button, onClickLabel = if (picked == null) pickLabel else swapLabel) {
                                 val p = picked
-                                if (p == null) { picked = pos; haptics.tick() } else {
-                                    val t = order[p]; order[p] = order[pos]; order[pos] = t
-                                    picked = null; haptics.click()
-                                }
+                                if (p == null) { picked = pos; haptics.tick() } else swap(p, pos)
                             }
-                            .semantics { contentDescription = if (fixed) "Fixed colour ${pos + 1}" else "Colour ${pos + 1}" },
+                            .semantics {
+                                contentDescription = said
+                                selected = isPicked
+                                if (state != null) stateDescription = state
+                                // Moves by one place, for those who can't pick out two cells to swap.
+                                if (open) customActions = buildList {
+                                    if (pos > 1) add(CustomAccessibilityAction(upLabel) { swap(pos, pos - 1); true })
+                                    if (pos < order.lastIndex - 1) add(CustomAccessibilityAction(downLabel) { swap(pos, pos + 1); true })
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (fixed) Box(Modifier.background(Color.Black.copy(alpha = 0.35f), SquircleShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -241,10 +294,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.HueOrderGame() {
                     }
                 }
             }
+            }
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     val r = result
-                    Text(if (r == null) stringResource(R.string.game_best, best) else stringResource(R.string.game_score, r), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (r == null) stringResource(R.string.game_best, best) else stringResource(R.string.game_score, r),
+                        Modifier.semantics { if (r != null) liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium,
+                    )
                     if (r != null) Text(stringResource(if (r >= 99) R.string.game_perfect else if (r >= 90) R.string.game_great else R.string.game_again), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (result == null) {
@@ -275,7 +332,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.GuessGame(level: Int)
     }
     val fill by animateColorAsState(round.answer.shown(), LocalMotion.current.glide(), label = "guess")
     Text(stringResource(R.string.guess_help), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(28.dp)).background(fill).semantics { contentDescription = "Colour to guess" })
+    val targetSaid = stringResource(R.string.game_colour_said, Describe.plain(round.answer))
+    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(SquircleShape(28.dp)).background(fill).semantics { contentDescription = targetSaid })
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0..1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (col in 0..1) {
@@ -287,6 +345,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.GuessGame(level: Int)
                     done && i == chosen -> com.wasimaster.wmchroma.ui.kit.LocalChromaColors.current.fail
                     else -> MaterialTheme.colorScheme.outlineVariant
                 }
+                val hex = Formats.Hex.write(c)
+                val state = answerState(done, i == round.right, i == chosen)
                 OutlinedButton(
                     onClick = {
                         if (done) return@OutlinedButton
@@ -296,14 +356,22 @@ private fun androidx.compose.foundation.layout.ColumnScope.GuessGame(level: Int)
                             if (streak > best) { best = streak; val s = streak; host.write { host.store.sessionPut("guess_best_$level", s.toString()) } }
                         } else { haptics.reject(); streak = 0 }
                     },
-                    modifier = Modifier.weight(1f),
+                    // Spelt out digit by digit, the same way for all four.
+                    modifier = Modifier.weight(1f).semantics { contentDescription = hex.drop(1).toList().joinToString(" "); if (state != null) stateDescription = state },
                     border = androidx.compose.foundation.BorderStroke(if (done && (i == round.right || i == chosen)) 2.dp else 1.dp, tint),
-                ) { Text(com.wasimaster.wmchroma.engine.format.Formats.Hex.write(c), style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
+                ) {
+                    if (state != null) Icon(if (i == round.right) Icons.Outlined.Check else Icons.Outlined.Close, null, Modifier.padding(end = 6.dp).size(18.dp))
+                    Text(hex, style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                }
             }
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        val c = chosen
+        Text(
+            when { c == null -> stringResource(R.string.guess_streak, streak, best); c == round.right -> stringResource(R.string.game_right_streak, streak); else -> stringResource(R.string.game_wrong_was, Formats.Hex.write(round.answer)) },
+            Modifier.weight(1f).semantics { if (c != null) liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium,
+        )
         Button(enabled = chosen != null, onClick = { seed = System.currentTimeMillis(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
     }
 }

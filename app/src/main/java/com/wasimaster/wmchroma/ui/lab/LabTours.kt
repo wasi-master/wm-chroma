@@ -22,6 +22,7 @@ val GRADIENT_TOUR = listOf(
     CoachStep("grad-preview", R.string.coach_grad_preview_title, R.string.coach_grad_preview_body),
     CoachStep("grad-stops", R.string.coach_grad_stops_title, R.string.coach_grad_stops_body),
     CoachStep("grad-stop", R.string.coach_grad_stop_title, R.string.coach_grad_stop_body),
+    CoachStep("grad-presets", R.string.coach_grad_presets_title, R.string.coach_grad_presets_body),
     CoachStep("grad-kind", R.string.coach_grad_kind_title, R.string.coach_grad_kind_body),
     CoachStep("grad-shape", R.string.coach_grad_shape_title, R.string.coach_grad_shape_body),
     CoachStep("grad-space", R.string.coach_grad_space_title, R.string.coach_grad_space_body),
@@ -90,4 +91,25 @@ val GAME_TOUR = listOf(
     CoachStep("game-grid", R.string.coach_game_grid_title, R.string.coach_game_grid_body),
     CoachStep("game-card", R.string.coach_game_card_title, R.string.coach_game_card_body),
     CoachStep("game-tint", R.string.coach_game_tint_title, R.string.coach_game_tint_body),
+)
+
+val CODE_TOUR = listOf(
+    CoachStep("code-mode", R.string.coach_code_mode_title, R.string.coach_code_mode_body),
+    CoachStep("code-preview", R.string.coach_code_preview_title, R.string.coach_code_preview_body),
+    CoachStep("code-formats", R.string.coach_code_formats_title, R.string.coach_code_formats_body),
+    CoachStep("code-actions", R.string.coach_code_actions_title, R.string.coach_code_actions_body),
+)
+
+val WALL_TOUR = listOf(
+    CoachStep("wall-preview", R.string.coach_wall_preview_title, R.string.coach_wall_preview_body),
+    CoachStep("wall-templates", R.string.coach_wall_templates_title, R.string.coach_wall_templates_body),
+    CoachStep("wall-controls", R.string.coach_wall_controls_title, R.string.coach_wall_controls_body),
+    CoachStep("wall-actions", R.string.coach_wall_actions_title, R.string.coach_wall_actions_body),
+)
+
+val RECOLOUR_TOUR = listOf(
+    CoachStep("recolour-photo", R.string.coach_recolour_photo_title, R.string.coach_recolour_photo_body),
+    CoachStep("recolour-modes", R.string.coach_recolour_modes_title, R.string.coach_recolour_modes_body),
+    CoachStep("recolour-strength", R.string.coach_recolour_strength_title, R.string.coach_recolour_strength_body),
+    CoachStep("recolour-actions", R.string.coach_recolour_actions_title, R.string.coach_recolour_actions_body),
 )

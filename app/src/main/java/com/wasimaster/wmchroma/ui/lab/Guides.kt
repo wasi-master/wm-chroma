@@ -16,6 +16,11 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.ui.kit.toCompose
 
+val DAILY_GUIDE = Guide(
+    "daily", R.string.daily_title, R.string.guide_daily_what,
+    listOf(R.string.guide_daily_1, R.string.guide_daily_2, R.string.guide_daily_3),
+)
+
 val GENERATOR_GUIDE = Guide(
     "generate", R.string.tool_generate, R.string.guide_generate_what,
     listOf(R.string.guide_generate_1, R.string.guide_generate_2, R.string.guide_generate_3, R.string.guide_generate_4),
@@ -54,7 +59,7 @@ val COMPARE_GUIDE = Guide(
 
 val GRADIENT_GUIDE = Guide(
     "gradient", R.string.tool_gradient, R.string.guide_gradient_what,
-    listOf(R.string.guide_gradient_1, R.string.guide_gradient_2, R.string.guide_gradient_3, R.string.guide_gradient_4),
+    listOf(R.string.guide_gradient_1, R.string.guide_gradient_midpoints, R.string.guide_gradient_hard, R.string.guide_gradient_2, R.string.guide_gradient_3, R.string.guide_gradient_4),
 )
 
 val MESH_GUIDE = Guide(
@@ -74,6 +79,21 @@ val PLAYGROUND_GUIDE = Guide(
 
 val GAME_GUIDE = Guide(
     "game", R.string.tool_game, R.string.guide_game_what, emptyList(),
+)
+
+val WALL_GUIDE = Guide(
+    "wall", R.string.tool_wall, R.string.guide_wall_what,
+    listOf(R.string.guide_wall_1, R.string.guide_wall_2, R.string.guide_wall_3, R.string.guide_wall_4),
+)
+
+val RECOLOUR_GUIDE = Guide(
+    "recolour", R.string.tool_recolour, R.string.guide_recolour_what,
+    listOf(R.string.guide_recolour_1, R.string.guide_recolour_2, R.string.guide_recolour_3),
+)
+
+val CODE_GUIDE = Guide(
+    "code", R.string.tool_code, R.string.guide_code_what,
+    listOf(R.string.guide_code_1, R.string.guide_code_2, R.string.guide_code_3, R.string.guide_code_4),
 )
 
 /** What each mark on the harmony wheel means, drawn as it appears there. */

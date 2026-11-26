@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Generator -->
+    <string name="guide_daily_what">One palette a day, the same on every phone, each made from a mood such as Harbour, Desert or Neon. Unlike the Generator it does not roll: come back tomorrow for the next.</string>
+    <string name="guide_daily_1">Tap a day along the top to see the palettes of the last month.</string>
+    <string name="guide_daily_2">Tap a colour for its values. The poster shows the five at work: paper, ink, a band, a tag and a button.</string>
+    <string name="guide_daily_3">Try them in another tool, save them, or Remix to change them in the Generator.</string>
     <string name="guide_generate_what">Makes whole palettes for you. Each press, or a shake of the phone, swaps every colour you have not locked.</string>
     <string name="guide_generate_1">Press Generate, or shake the phone. The phone buzzes when it feels the shake.</string>
     <string name="guide_generate_2">Tap the lock on a colour you like. It stays put while the rest change.</string>
@@ -49,7 +53,9 @@
 
     <!-- Gradient -->
     <string name="guide_gradient_what">Builds CSS gradients with any number of colours, and gives you the code.</string>
-    <string name="guide_gradient_1">Tap the bar to add a colour stop; drag a stop to move it; tap a stop to change its colour.</string>
+    <string name="guide_gradient_1">Tap the bar or Add stop to add a colour; drag a stop to move it; tap a stop, then its swatch, to change its colour.</string>
+    <string name="guide_gradient_midpoints">The diamonds under the bar are midpoints: where two neighbouring colours are mixed half and half. Drag one towards a stop to make that colour give way sooner.</string>
+    <string name="guide_gradient_hard">For a hard edge, put two stops in the same place: duplicate a stop and change the copy\'s colour. Start from shows hard edges, stripes, a glow and more, made from your colours.</string>
     <string name="guide_gradient_2">Pick the shape: linear, radial or conic, with repeating versions. The settings under it match CSS\'s own.</string>
     <string name="guide_gradient_3">Blending sets how the colours mix between stops. sRGB is what browsers use for plain colours; OKLab keeps the middle bright and even.</string>
     <string name="guide_gradient_4">The samples show the gradient on a button, a card and text before you copy the code.</string>
@@ -67,7 +73,7 @@
     <string name="guide_mix_3">Match finds how many parts of your paints come closest to a colour you choose.</string>
 
     <!-- Playground -->
-    <string name="guide_playground_what">Tries your colours on a sample app screen, so you can judge them in use rather than as squares.</string>
+    <string name="guide_playground_what">Tries your colours on ten sample screens laid out the way real apps and sites are: a store, a music player, a bank, a chat, a website, food delivery, fitness, mail, an article and a profile. Judge them in use rather than as squares.</string>
     <string name="guide_playground_1">The colours come from the Lab\'s set at the top. Each part of the screen, such as the background or the buttons, takes one of them.</string>
     <string name="guide_playground_2">The app arranges them for you: text that reads well on its background, a quiet background, and the most colourful colour that stands out for buttons. The list under the screen shows who plays what.</string>
     <string name="guide_playground_3">Tap a part on the screen or in the list, then a colour, to change it. A red badge marks text that is hard to read.</string>
@@ -89,7 +95,7 @@
     <string name="coach_swatch_title">Your colour</string>
     <string name="coach_swatch_body">Tap to copy it, hold for every detail. The strip on its left is the colour before; tap it to go back.</string>
     <string name="coach_aa_title">Readable as text?</string>
-    <string name="coach_aa_body">How text reads in and on your colour. Tap to switch between white and black backgrounds and text.</string>
+    <string name="coach_aa_body">How text reads on your colour, in white or black, whichever reads better. Tap for the colour as text on white and black; hold for every number.</string>
     <string name="coach_tray_title">The tray</string>
     <string name="coach_tray_body">Tap + to keep the colour here. Tap a kept colour to edit it, hold it to move or remove it, or drag it into a tool.</string>
     <string name="coach_capture_title">Capture</string>
@@ -107,19 +113,19 @@
     <string name="coach_gen_stripes_title">The palette</string>
     <string name="coach_gen_stripes_body">Pull it down, or shake, for a new one. Lock a colour to keep it through every roll.</string>
     <string name="coach_gen_rule_title">Rule</string>
-    <string name="coach_gen_rule_body">How the colours relate: one hue in many shades, opposites, neighbours and more. Each comes with a sample.</string>
+    <string name="coach_gen_rule_body">How the colours relate: one hue in many shades, opposites, neighbours and more. Each comes with a sample, and the Generator starts on the one you chose last.</string>
     <string name="coach_gen_variety_title">Variety</string>
     <string name="coach_gen_variety_body">From calm to wild. Letting go rolls a new palette; Undo brings the last one back.</string>
     <string name="coach_gen_try_title">Try it</string>
-    <string name="coach_gen_try_body">See the palette as a whole Material theme, its colours as primary, secondary and tertiary.</string>
+    <string name="coach_gen_try_body">Choose where to see the palette: on app screens, as a Material theme, a wallpaper, a code theme and more.</string>
     <string name="coach_harmony_tabs_title">Harmonies</string>
     <string name="coach_harmony_tabs_body">Each tab turns the base colour\'s hue round the wheel in a different pattern.</string>
     <string name="coach_harmony_wheel_title">On the wheel</string>
     <string name="coach_harmony_wheel_body">A dot\'s angle is its hue and its distance from the middle how vivid it is. The ringed dot is the base.</string>
     <string name="coach_grad_preview_title">The gradient</string>
-    <string name="coach_grad_preview_body">Drawn as a browser would. For radial and conic ones, drag to move the centre.</string>
+    <string name="coach_grad_preview_body">Drawn as a browser would. Drag on it to point a linear gradient, or to move the centre of a radial or conic one.</string>
     <string name="coach_grad_stops_title">Stops</string>
-    <string name="coach_grad_stops_body">Drag a stop to move it, tap the bar to add one, tap a stop to change its colour below.</string>
+    <string name="coach_grad_stops_body">Drag a stop to move it and tap the bar to add one. The diamonds under the bar are midpoints: drag one to move where its two colours meet halfway.</string>
     <string name="coach_mesh_title">The mesh</string>
     <string name="coach_mesh_body">Drag a point to bend the colours, tap to choose it, hold to give it any colour.</string>
     <string name="coach_theme_seed_title">Seed</string>
@@ -131,7 +137,9 @@
     <string name="coach_play_roles_title">Who plays what</string>
     <string name="coach_play_roles_body">The first guess favours readable text and a vivid primary. Pick a part here, then give it a colour below.</string>
     <string name="coach_grad_stop_title">This stop</string>
-    <string name="coach_grad_stop_body">The stop you chose. Tap its swatch to change the colour or the bin to remove it. The slider sets where the blend to the next stop is halfway.</string>
+    <string name="coach_grad_stop_body">The stop you chose. Tap its swatch to change the colour; the arrows step to the stops either side. Duplicate it to make a hard edge, or set its exact position and midpoint with the sliders.</string>
+    <string name="coach_grad_presets_title">Start from</string>
+    <string name="coach_grad_presets_body">Ready-made gradients in your own colours: a hard edge, stripes, a glow, a colour wheel and a fade. Tap one, then change anything.</string>
     <string name="coach_grad_kind_title">Shape</string>
     <string name="coach_grad_kind_body">Linear runs in a straight line, radial spreads out from a centre and conic sweeps round it like a clock hand.</string>
     <string name="coach_grad_shape_title">Shape settings</string>

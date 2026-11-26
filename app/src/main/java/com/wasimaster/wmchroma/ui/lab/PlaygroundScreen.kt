@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +62,8 @@ import com.wasimaster.wmchroma.engine.measure.Contrast
 import com.wasimaster.wmchroma.engine.measure.Difference
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
@@ -149,7 +154,8 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     var dark by rememberSaveable { mutableStateOf(false) }
     var assigned by rememberSaveable(colours.map { Formats.Hex.write(it) }.joinToString(), dark) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var selected by rememberSaveable { mutableStateOf(Part.PRIMARY.name) }
-    var screen by rememberSaveable { mutableStateOf(0) }
+    var screen by rememberSaveable { mutableStateOf(DEMOS.first().id) }
+    val demo = DEMOS.firstOrNull { it.id == screen } ?: DEMOS.first()
     val guess = remember(choices, dark) { guessParts(choices, colours.size, dark) }
     fun of(p: Part): Colour = choices[(assigned[p.name] ?: guess[p] ?: 0).coerceIn(0, choices.lastIndex)]
     val parts = Part.entries.associateWith { of(it) }
@@ -159,27 +165,28 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     }) {
         val chips: @Composable () -> Unit = {
             ChipRow {
-                FilterChip(screen == 0, { screen = 0 }, label = { Text(stringResource(R.string.playground_shop)) })
-                FilterChip(screen == 1, { screen = 1 }, label = { Text(stringResource(R.string.playground_profile)) })
-                VerticalDivider(Modifier.height(24.dp))
                 FilterChip(dark, { dark = !dark; haptics.click() }, label = { Text(stringResource(R.string.playground_dark)) })
+                VerticalDivider(Modifier.height(24.dp))
+                for (d in DEMOS) FilterChip(screen == d.id, { screen = d.id; haptics.tick() }, label = { Text(stringResource(d.label)) })
             }
         }
         val mock: @Composable (Modifier) -> Unit = { sizing ->
             Box(sizing.coachTarget("play-screen").clip(SquircleShape(28.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(28.dp))) {
-                if (screen == 0) Shop(parts, Part.valueOf(selected), select) else Profile(parts, Part.valueOf(selected), select)
+                demo.draw(rememberKit(parts, Part.valueOf(selected), select))
             }
         }
         val roles: @Composable () -> Unit = {
             ToolHeading(R.string.playground_roles)
             ToolNote(stringResource(if (assigned.isEmpty()) R.string.playground_guessed else R.string.playground_help))
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).coachTarget("play-roles").clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).coachTarget("play-roles").clip(SquircleShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).selectableGroup()) {
                 for (p in Part.entries) {
                     val on = selected == p.name
                     val c = of(p)
+                    // The colour in words rather than its hex read out letter by letter.
+                    val said = stringResource(R.string.playground_role_said, stringResource(p.label), spoken(host.prefs, c, nameOf(c)))
                     Row(
                         Modifier.fillMaxWidth().background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                            .clickable { select(p) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            .selectable(on, role = Role.RadioButton) { select(p) }.semantics { contentDescription = said }.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(28.dp).clip(SquircleShape(8.dp)).background(c.shown()).border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(8.dp)))
@@ -189,14 +196,15 @@ fun PlaygroundScreen(onBack: () -> Unit) {
                 }
             }
             Text(stringResource(R.string.playground_give, stringResource(Part.valueOf(selected).label)), Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), style = MaterialTheme.typography.labelLarge)
-            ChipRow(Modifier.padding(vertical = 8.dp)) {
+            ChipRow(Modifier.padding(vertical = 8.dp).selectableGroup()) {
                 choices.forEachIndexed { i, c ->
                     val on = of(Part.valueOf(selected)) == c
+                    val said = spoken(host.prefs, c, nameOf(c))
                     Box(
-                        Modifier.size(44.dp).clip(SquircleShape(12.dp)).background(c.shown())
+                        Modifier.size(48.dp).clip(SquircleShape(12.dp)).background(c.shown())
                             .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, SquircleShape(12.dp))
-                            .clickable { haptics.click(); assigned = assigned + (selected to i) }
-                            .semantics { contentDescription = Formats.Hex.write(c) },
+                            .selectable(on, role = Role.RadioButton) { haptics.click(); assigned = assigned + (selected to i) }
+                            .semantics { contentDescription = said },
                     )
                 }
             }
@@ -230,96 +238,20 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     }
 }
 
-@Composable
-private fun c(x: Colour): Color {
-    val target = x.shown()
-    val v by animateColorAsState(target, LocalMotion.current.glide(), label = "part")
-    return v
-}
-
-/** A part of the sample screen: tappable, outlined while chosen. */
-@Composable
-private fun Modifier.part(p: Part, selected: Part, select: (Part) -> Unit): Modifier {
-    val ring = MaterialTheme.colorScheme.primary
-    return this.then(if (p == selected) Modifier.border(2.dp, ring, SquircleShape(10.dp)) else Modifier).clickable { select(p) }
-}
-
 /** A small warning where text fails AA against what it sits on. */
 @Composable
-private fun BoxScope.Fails(fg: Colour, bg: Colour, large: Boolean = false) {
+internal fun BoxScope.Fails(fg: Colour, bg: Colour, large: Boolean = false) {
     val r = Contrast.wcag(fg, bg)
     val need = if (large) 3.0 else 4.5
     if (r >= need) return
     val cc = LocalChromaColors.current
+    val said = stringResource(R.string.playground_contrast_fails, Contrast.wcagText(r))
     Row(
         Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).clip(CircleShape).background(cc.fail).padding(horizontal = 6.dp, vertical = 2.dp)
-            .semantics { contentDescription = "Contrast ${Contrast.wcagText(r)} fails" },
+            .semantics { contentDescription = said },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Warning, null, Modifier.size(12.dp), tint = Color.White)
         Text(Contrast.wcagText(r), color = Color.White, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@Composable
-private fun Shop(p: Map<Part, Colour>, sel: Part, select: (Part) -> Unit) {
-    val bg = p.getValue(Part.BACKGROUND); val surface = p.getValue(Part.SURFACE); val text = p.getValue(Part.TEXT)
-    val primary = p.getValue(Part.PRIMARY); val onPrimary = p.getValue(Part.ON_PRIMARY); val accent = p.getValue(Part.ACCENT)
-    Column(Modifier.fillMaxSize().background(c(bg)).part(Part.BACKGROUND, sel, select).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box {
-            Text(stringResource(R.string.pg_shop_title), Modifier.part(Part.TEXT, sel, select).padding(4.dp), color = c(text), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-            Fails(text, bg, large = true)
-        }
-        Box {
-            Column(Modifier.fillMaxWidth().clip(SquircleShape(20.dp)).background(c(surface)).border(1.dp, c(text).copy(alpha = 0.14f), SquircleShape(20.dp)).part(Part.SURFACE, sel, select).padding(14.dp)) {
-                Box(Modifier.fillMaxWidth().height(110.dp).clip(SquircleShape(14.dp)).background(c(accent)).part(Part.ACCENT, sel, select))
-                Spacer(Modifier.height(10.dp))
-                Text(stringResource(R.string.pg_shop_item), color = c(text), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.pg_shop_price), color = c(text), style = MaterialTheme.typography.bodyMedium)
-            }
-            Fails(text, surface)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (k in 0 until 3) Box(Modifier.weight(1f).height(36.dp).clip(SquircleShape(18.dp)).background(c(if (k == 0) accent else surface)).border(1.dp, c(text).copy(alpha = 0.14f), SquircleShape(18.dp)).part(if (k == 0) Part.ACCENT else Part.SURFACE, sel, select))
-        }
-        Spacer(Modifier.weight(1f))
-        Box {
-            Box(Modifier.fillMaxWidth().height(52.dp).clip(SquircleShape(26.dp)).background(c(primary)).part(Part.PRIMARY, sel, select), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.pg_shop_buy), Modifier.part(Part.ON_PRIMARY, sel, select).padding(6.dp), color = c(onPrimary), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-            }
-            Fails(onPrimary, primary)
-        }
-    }
-}
-
-@Composable
-private fun Profile(p: Map<Part, Colour>, sel: Part, select: (Part) -> Unit) {
-    val bg = p.getValue(Part.BACKGROUND); val surface = p.getValue(Part.SURFACE); val text = p.getValue(Part.TEXT)
-    val primary = p.getValue(Part.PRIMARY); val onPrimary = p.getValue(Part.ON_PRIMARY); val accent = p.getValue(Part.ACCENT)
-    Column(Modifier.fillMaxSize().background(c(bg)).part(Part.BACKGROUND, sel, select)) {
-        Box {
-            Column(Modifier.fillMaxWidth().background(c(primary)).part(Part.PRIMARY, sel, select).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(72.dp).clip(CircleShape).background(c(accent)).part(Part.ACCENT, sel, select))
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.pg_profile_name), Modifier.part(Part.ON_PRIMARY, sel, select).padding(4.dp), color = c(onPrimary), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-            }
-            Fails(onPrimary, primary, large = true)
-        }
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (label in listOf(R.string.pg_profile_row1, R.string.pg_profile_row2, R.string.pg_profile_row3)) {
-                Box {
-                    Row(Modifier.fillMaxWidth().clip(SquircleShape(14.dp)).background(c(surface)).border(1.dp, c(text).copy(alpha = 0.14f), SquircleShape(14.dp)).part(Part.SURFACE, sel, select).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).clip(CircleShape).background(c(accent)))
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(label), Modifier.part(Part.TEXT, sel, select), color = c(text), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (label == R.string.pg_profile_row1) Fails(text, surface)
-                }
-            }
-            Box {
-                Text(stringResource(R.string.pg_profile_note), Modifier.padding(4.dp), color = c(text), style = MaterialTheme.typography.bodySmall)
-                Fails(text, bg)
-            }
-        }
     }
 }

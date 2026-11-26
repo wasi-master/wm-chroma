@@ -131,8 +131,9 @@ class Generator(seed: Long) {
     }
 
     companion object {
-        /** The same palette for everyone on a given day. */
+        /** The same palette for everyone on a given day: [Daily]'s five, or a roll seeded by the day for other sizes. */
         fun daily(epochDay: Long, size: Int = 5): List<Colour> =
-            Generator(epochDay * 7919 + 17).next(List(size) { Slot(Colour.White) }).map { it.colour }
+            if (size == 5) Daily.of(epochDay).colours
+            else Generator(epochDay * 7919 + 17).next(List(size) { Slot(Colour.White) }).map { it.colour }
     }
 }
