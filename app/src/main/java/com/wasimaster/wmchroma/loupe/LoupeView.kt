@@ -13,6 +13,9 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import com.wasimaster.wmchroma.R
 import kotlin.math.hypot
 
 /**
@@ -23,6 +26,10 @@ import kotlin.math.hypot
  *
  * Near the top of the screen the layout turns upside down, target above and magnifier below, so
  * the target can reach every row.
+ *
+ * For a screen reader the whole loupe is one control: it says the colour under the target once
+ * the colour has held still for a moment, a double tap keeps it, and its actions move the target
+ * a step or a single pixel, or close it. A drag would only explore the screen under TalkBack.
  */
 @SuppressLint("ViewConstructor")
 class LoupeView(context: Context, private val listener: Listener) : View(context) {
@@ -33,6 +40,8 @@ class LoupeView(context: Context, private val listener: Listener) : View(context
     }
 
     private val d = resources.displayMetrics.density
+    /** Text follows the font size setting, up to what the pill can hold. */
+    private val sp = d * resources.configuration.fontScale.coerceIn(1f, 1.3f)
     val widthPx = (176 * d).toInt()
     val heightPx = (256 * d).toInt()
 
@@ -41,6 +50,7 @@ class LoupeView(context: Context, private val listener: Listener) : View(context
     private var hex = ""
     private var name: String? = null
     private var kept = false
+    private var said = ""
 
     var flipped = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -50,8 +60,8 @@ class LoupeView(context: Context, private val listener: Listener) : View(context
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5 * d; color = 0x66000000 }
     private val centre = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d }
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15 * d; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.5f * d; textAlign = Paint.Align.CENTER }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15 * sp; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.5f * sp; textAlign = Paint.Align.CENTER }
     private val button = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE61E1F22.toInt() }
     private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * d; color = Color.WHITE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val cross = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * d; strokeCap = Paint.Cap.ROUND }
@@ -74,12 +84,62 @@ class LoupeView(context: Context, private val listener: Listener) : View(context
     /** Where the target sits inside the view. */
     fun anchor(): PointF = PointF(cx, y(rowY))
 
-    fun show(px: IntArray, hexText: String, colourName: String?) {
-        pixels = px; hex = hexText; name = colourName; kept = false
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        contentDescription = context.getString(R.string.loupe_channel)
+    }
+
+    /** Tells a screen reader the colour, once it has stopped changing: frames keep coming while a video plays beneath. */
+    private val sayIt = Runnable { contentDescription = context.getString(R.string.loupe_said, said) }
+
+    /** [spokenText] is the colour as a screen reader should say it. */
+    fun show(px: IntArray, hexText: String, colourName: String?, spokenText: String) {
+        pixels = px; hex = hexText; name = colourName
+        if (spokenText != said) {
+            said = spokenText; kept = false
+            removeCallbacks(sayIt); postDelayed(sayIt, SAY_AFTER_MS)
+        }
         invalidate()
     }
 
-    fun flashKept() { kept = true; invalidate(); performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+    fun flashKept() {
+        kept = true; invalidate(); performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        removeCallbacks(sayIt)
+        contentDescription = context.getString(R.string.loupe_kept, said)
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = android.widget.Button::class.java.name
+        info.isClickable = true
+        info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.loupe_keep)))
+        for ((id, label) in MOVES) info.addAction(AccessibilityAction(id, context.getString(label)))
+        info.addAction(AccessibilityAction(R.id.loupe_close, context.getString(R.string.close)))
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
+        val step = 12 * d
+        when (action) {
+            AccessibilityNodeInfo.ACTION_CLICK -> listener.onKeep()
+            R.id.loupe_close -> listener.onClose()
+            R.id.loupe_up -> listener.onMove(0f, -step)
+            R.id.loupe_down -> listener.onMove(0f, step)
+            R.id.loupe_left -> listener.onMove(-step, 0f)
+            R.id.loupe_right -> listener.onMove(step, 0f)
+            R.id.loupe_nudge_up -> listener.onMove(0f, -1f)
+            R.id.loupe_nudge_down -> listener.onMove(0f, 1f)
+            R.id.loupe_nudge_left -> listener.onMove(-1f, 0f)
+            R.id.loupe_nudge_right -> listener.onMove(1f, 0f)
+            else -> return super.performAccessibilityAction(action, arguments)
+        }
+        return true
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(sayIt)
+        super.onDetachedFromWindow()
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(widthPx, heightPx)
 
@@ -112,10 +172,11 @@ class LoupeView(context: Context, private val listener: Listener) : View(context
         shade.strokeWidth = 5 * d
         text.color = ink; small.color = ink
         val label = if (kept) "✓ $hex" else hex
-        if (name.isNullOrBlank()) canvas.drawText(label, cx, (pt + pb) / 2 + 5 * d, text)
+        val mid2 = (pt + pb) / 2
+        if (name.isNullOrBlank()) canvas.drawText(label, cx, mid2 + text.textSize / 3, text)
         else {
-            canvas.drawText(label, cx, pt + 18 * d, text)
-            canvas.drawText(name!!.take(22), cx, pt + 33 * d, small)
+            canvas.drawText(label, cx, mid2 - 2 * d, text)
+            canvas.drawText(name!!.take(22), cx, mid2 + small.textSize + 1 * d, small)
         }
 
         // Keep and Close.
@@ -198,5 +259,12 @@ class LoupeView(context: Context, private val listener: Listener) : View(context
         /** Pixels across the magnifier; odd, so one sits in the middle. */
         const val GRID = 11
         private const val FINE_AFTER_MS = 350L
+        private const val SAY_AFTER_MS = 700L
+        private val MOVES = listOf(
+            R.id.loupe_up to R.string.loupe_move_up, R.id.loupe_down to R.string.loupe_move_down,
+            R.id.loupe_left to R.string.loupe_move_left, R.id.loupe_right to R.string.loupe_move_right,
+            R.id.loupe_nudge_up to R.string.loupe_nudge_up, R.id.loupe_nudge_down to R.string.loupe_nudge_down,
+            R.id.loupe_nudge_left to R.string.loupe_nudge_left, R.id.loupe_nudge_right to R.string.loupe_nudge_right,
+        )
     }
 }

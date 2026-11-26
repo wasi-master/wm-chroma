@@ -40,7 +40,12 @@ import com.wasimaster.wmchroma.data.HistoryItem
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.tiles.PickTileService
 import com.wasimaster.wmchroma.ui.LocalHost
-import com.wasimaster.wmchroma.ui.common.MiniSwatch
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
+import com.wasimaster.wmchroma.ui.kit.Swatch
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.wasimaster.wmchroma.ui.common.TabScaffold
 import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
@@ -110,10 +115,16 @@ fun CaptureScreen(open: (String) -> Unit) {
                 }
             }
             if (recent.isNotEmpty()) {
-                item(span = full) { Text(stringResource(R.string.capture_recent), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+                item(span = full) { Text(stringResource(R.string.capture_recent), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
                 item(span = full) {
+                    val openLabel = stringResource(R.string.open_details)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(recent, key = { it.id }) { h -> MiniSwatch(h.colour) { host.openDetail(h.colour) } }
+                        items(recent, key = { it.id }) { h ->
+                            Swatch(
+                                h.colour, Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = openLabel) { host.openDetail(h.colour) },
+                                SquircleShape(10.dp), label = spoken(host.prefs, h.colour, nameOf(h.colour)),
+                            )
+                        }
                     }
                 }
             } else {
@@ -126,7 +137,7 @@ fun CaptureScreen(open: (String) -> Unit) {
 @Composable
 private fun Way(icon: ImageVector, @StringRes title: Int, @StringRes summary: Int, onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.clickable(onClick = onClick).heightIn(min = 88.dp).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 88.dp).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f).padding(start = 20.dp)) {
                 Text(stringResource(title), style = MaterialTheme.typography.titleMedium)

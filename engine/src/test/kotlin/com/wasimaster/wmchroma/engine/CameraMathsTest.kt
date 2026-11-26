@@ -63,4 +63,29 @@ class CameraMathsTest {
         assertTrue(r.steadiness() < 0.5)
         assertEquals(4, r.size)
     }
+    @Test fun cellsAverageBlocksAndTurnUpright() {
+        // A 4×4 frame: left half red, right half blue. Two cells a side, each a 2×2 block.
+        val w = 4; val h = 4; val stride = 16
+        val buf = ByteArray(stride * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * stride + x * 4
+            if (x < 2) buf[i] = -1 else buf[i + 2] = -1
+            buf[i + 3] = -1
+        }
+        val red = 0xFFFF0000.toInt(); val blue = 0xFF0000FF.toInt()
+        val flat = CameraMaths.windowCells(buf, w, h, stride, 2, 2, 4, 2)
+        assertEquals(2, flat.side)
+        assertEquals(listOf(red, blue, red, blue), flat.argb.toList())
+        // Turned a quarter clockwise, the left (red) column becomes the top row.
+        val turned = CameraMaths.windowCells(buf, w, h, stride, 2, 2, 4, 2, rotation = 90)
+        assertEquals(listOf(red, red, blue, blue), turned.argb.toList())
+    }
+
+    @Test fun cellsNeverOutnumberPixels() {
+        val buf = rgba(3, 3, 12, 10, 20, 30)
+        val c = CameraMaths.windowCells(buf, 3, 3, 12, 1, 1, 3, 12)
+        assertEquals(3, c.side)
+        assertEquals(3, c.pixels)
+        assertEquals("#0a141e", Formats.Hex.write(Colour.fromArgb(c.argb[4])))
+    }
 }

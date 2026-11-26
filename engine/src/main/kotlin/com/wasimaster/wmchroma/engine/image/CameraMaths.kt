@@ -1,6 +1,7 @@
 package com.wasimaster.wmchroma.engine.image
 
 import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Convert
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.deltaEOk
 import kotlin.math.pow
@@ -41,6 +42,51 @@ object CameraMaths {
         return doubleArrayOf(r / n, g / n, b / n)
     }
 
+    /**
+     * The window [windowMean] reads, as a grid to look at: at most [cells]×[cells] opaque sRGB
+     * ARGB ints, each the linear-light mean of the pixels it covers, turned upright by
+     * [rotation] degrees clockwise (a camera frame's rotationDegrees). Averaging the cells gives
+     * the same colour as [windowMean] when the window divides evenly.
+     */
+    fun windowCells(rgba: ByteArray, width: Int, height: Int, rowStride: Int, cx: Int, cy: Int, size: Int, cells: Int, rotation: Int = 0): Cells {
+        val half = size / 2
+        val x0 = (cx - half).coerceIn(0, width - 1); val x1 = (cx + half).coerceIn(0, width - 1)
+        val y0 = (cy - half).coerceIn(0, height - 1); val y1 = (cy + half).coerceIn(0, height - 1)
+        val mw = x1 - x0 + 1; val mh = y1 - y0 + 1
+        val n = minOf(cells.coerceAtLeast(1), mw, mh)
+        val grid = IntArray(n * n)
+        for (j in 0 until n) for (i in 0 until n) {
+            var r = 0.0; var g = 0.0; var b = 0.0; var k = 0
+            for (y in y0 + j * mh / n until y0 + (j + 1) * mh / n) {
+                val row = y * rowStride
+                for (x in x0 + i * mw / n until x0 + (i + 1) * mw / n) {
+                    val p = row + x * 4
+                    if (p + 2 >= rgba.size) continue
+                    r += toLinear[rgba[p].toInt() and 0xFF]; g += toLinear[rgba[p + 1].toInt() and 0xFF]; b += toLinear[rgba[p + 2].toInt() and 0xFF]
+                    k++
+                }
+            }
+            grid[j * n + i] = if (k == 0) 0xFF000000.toInt() else encode(r / k, g / k, b / k)
+        }
+        val up = IntArray(n * n)
+        for (v in 0 until n) for (u in 0 until n) {
+            // Where upright cell (u, v) sits in the frame as the sensor delivered it.
+            val (x, y) = when (((rotation % 360) + 360) % 360) {
+                90 -> v to n - 1 - u
+                180 -> n - 1 - u to n - 1 - v
+                270 -> n - 1 - v to u
+                else -> u to v
+            }
+            up[v * n + u] = grid[y * n + x]
+        }
+        return Cells(n, up, maxOf(mw, mh))
+    }
+
+    private fun encode(r: Double, g: Double, b: Double): Int {
+        fun ch(v: Double) = (Convert.linearToSrgb(v.coerceIn(0.0, 1.0)) * 255.0 + 0.5).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
+    }
+
     /** Same as [windowMean], for ARGB ints such as a bitmap's pixels. */
     fun windowMean(argb: IntArray, width: Int, height: Int, cx: Int, cy: Int, size: Int): DoubleArray {
         val half = size / 2
@@ -78,10 +124,16 @@ object CameraMaths {
 }
 
 /**
+ * A sample window drawn as [side]×[side] cells, row by row, as opaque ARGB; [pixels] is how many
+ * frame pixels the window spans on a side.
+ */
+class Cells(val side: Int, val argb: IntArray, val pixels: Int)
+
+/**
  * The last [capacity] readings, averaged in linear light, and how steady they are: 1 when the
  * readings agree to under a just-noticeable difference, falling toward 0 as they spread.
  */
-class Rolling(private val capacity: Int) {
+class Rolling(val capacity: Int) {
     private val buf = ArrayDeque<DoubleArray>()
 
     fun add(linear: DoubleArray) {
@@ -92,6 +144,9 @@ class Rolling(private val capacity: Int) {
     fun clear() = buf.clear()
 
     val size: Int get() = buf.size
+
+    /** The readings held, oldest first, as linear channels. */
+    fun readings(): List<DoubleArray> = buf.toList()
 
     fun mean(): DoubleArray {
         if (buf.isEmpty()) return doubleArrayOf(0.0, 0.0, 0.0)

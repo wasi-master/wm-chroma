@@ -50,6 +50,8 @@ class ScreenPickActivity : ComponentActivity() {
         if (r.resultCode != Activity.RESULT_OK || r.data == null) { finish(); return@registerForActivityResult }
         if (intent.getBooleanExtra(EXTRA_LIVE, false)) {
             com.wasimaster.wmchroma.loupe.LiveLoupeService.start(this, r.resultCode, r.data!!)
+            // The loupe appears over the home screen: say so, or a screen reader user lands there with no idea it is on.
+            Toast.makeText(this, R.string.loupe_started, Toast.LENGTH_LONG).show()
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
             return@registerForActivityResult
@@ -208,12 +210,19 @@ class ScreenPickActivity : ComponentActivity() {
             nm.notify(SHELL_NOTE_ID, note)
         } else {
             val app = applicationContext
+            val seconds = (COUNTDOWN_MS / 1000).toInt()
+            // Without a notification the countdown is the only cue, so it is said as well as shown.
+            Toast.makeText(this, resources.getQuantityString(R.plurals.snap_countdown, seconds, seconds), Toast.LENGTH_LONG).show()
             Wiring.io.launch {
                 delay(COUNTDOWN_MS)
-                ScreenCap.take(app)?.takeUnless { ScreenCap.blank(it) }?.let { b ->
+                val b = ScreenCap.take(app)?.takeUnless { ScreenCap.blank(it) }
+                if (b != null) {
                     // The app opens it when it is next shown; see ChromaApp.
                     Snapshots.last = b
                     Snapshots.result.value = Snap.Ready(b)
+                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    Toast.makeText(app, if (b != null) R.string.snap_taken else R.string.snap_failed, Toast.LENGTH_LONG).show()
                 }
             }
         }

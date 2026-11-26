@@ -44,10 +44,25 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -145,7 +160,27 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
     val shadow = Color.Black.copy(alpha = 0.45f)
     val full = stringResource(R.string.probe_full)
     val addCentre = stringResource(R.string.probe_add_centre)
-    val pinsWord = stringResource(R.string.probe_pins, state.pins.size)
+    val pinsWord = pluralStringResource(R.plurals.probe_pins_said, state.pins.size, state.pins.size)
+    val res = LocalContext.current.resources
+    val openLabel = stringResource(R.string.open_details)
+    val moveLeft = stringResource(R.string.probe_pin_left)
+    val moveRight = stringResource(R.string.probe_pin_right)
+    val moveUp = stringResource(R.string.probe_pin_up)
+    val moveDown = stringResource(R.string.probe_pin_down)
+    val removeLabel = stringResource(R.string.probe_pin_remove)
+    fun remove(i: Int) {
+        if (i !in state.pins.indices) return
+        state.pins.removeAt(i)
+        host.say(res.getQuantityString(R.plurals.probe_removed_n, state.pins.size, state.pins.size))
+    }
+    // A step for an action or an arrow key: a fiftieth of the picture's width.
+    fun move(i: Int, dx: Float, dy: Float): Boolean {
+        if (i !in state.pins.indices) return false
+        val step = state.width / 50f
+        val at = state.pins[i]
+        state.pins[i] = Offset((at.x + dx * step).coerceIn(0f, state.width - 1f), (at.y + dy * step).coerceIn(0f, state.height - 1f))
+        return true
+    }
     Box(
         modifier
             .onSizeChanged { view = it }
@@ -156,7 +191,7 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
                         if (i != null) { haptics.click(); host.openDetail(state.colourAt(state.pins[i])) }
                         else if (inImage(v)) { if (state.add(toImage(v))) haptics.click() else { haptics.reject(); host.say(full) } }
                     },
-                    onLongPress = { v -> pinAt(v)?.let { haptics.confirm(); state.pins.removeAt(it) } },
+                    onLongPress = { v -> pinAt(v)?.let { haptics.confirm(); remove(it) } },
                 )
             }
             .pointerInput(state, scale, origin) {
@@ -175,7 +210,11 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
             .semantics {
                 contentDescription = pinsWord
                 customActions = listOf(
-                    CustomAccessibilityAction(addCentre) { state.add(Offset(state.width / 2f, state.height / 2f)) },
+                    CustomAccessibilityAction(addCentre) {
+                        val added = state.add(Offset(state.width / 2f, state.height / 2f))
+                        host.say(if (added) res.getQuantityString(R.plurals.probe_added_n, state.pins.size, state.pins.size) else full)
+                        added
+                    },
                 )
             },
     ) {
@@ -216,6 +255,46 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
                 drawCircle(outline, 3.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
             }
         }
+        // Each pin as a target of its own for a screen reader, Switch Access or a keyboard: a
+        // click opens its colour, actions move it a step or take it out, the arrow keys move it.
+        val half = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+        for (i in state.pins.indices) {
+            val c = colours.getOrNull(i)
+            if (c != null) {
+                val said = stringResource(R.string.probe_pin_n, i + 1, spoken(host.prefs, c, nameOf(c)))
+                val at = toView(state.pins[i])
+                Box(
+                    Modifier
+                        .offset { IntOffset((at.x - half).roundToInt(), (at.y - half).roundToInt()) }
+                        .size(48.dp)
+                        .onKeyEvent { e ->
+                            if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when (e.key) {
+                                Key.DirectionLeft -> move(i, -1f, 0f)
+                                Key.DirectionRight -> move(i, 1f, 0f)
+                                Key.DirectionUp -> move(i, 0f, -1f)
+                                Key.DirectionDown -> move(i, 0f, 1f)
+                                Key.Enter, Key.NumPadEnter -> { host.openDetail(c); true }
+                                Key.Delete, Key.Backspace -> { remove(i); true }
+                                else -> false
+                            }
+                        }
+                        .focusable()
+                        .semantics {
+                            contentDescription = said
+                            role = Role.Button
+                            onClick(openLabel) { host.openDetail(c); true }
+                            customActions = listOf(
+                                CustomAccessibilityAction(moveLeft) { move(i, -1f, 0f) },
+                                CustomAccessibilityAction(moveRight) { move(i, 1f, 0f) },
+                                CustomAccessibilityAction(moveUp) { move(i, 0f, -1f) },
+                                CustomAccessibilityAction(moveDown) { move(i, 0f, 1f) },
+                                CustomAccessibilityAction(removeLabel) { remove(i); true },
+                            )
+                        },
+                )
+            }
+        }
     }
 }
 
@@ -223,15 +302,28 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
 @Composable
 fun PinStrip(state: ProbeState, onUse: ((Colour) -> Unit)? = null) {
     val host = LocalHost.current
+    val res = LocalContext.current.resources
+    val clickLabel = stringResource(if (onUse != null) R.string.use_colour else R.string.open_details)
+    val removeLabel = stringResource(R.string.probe_pin_remove)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         state.colours.forEachIndexed { i, c ->
             val fill = c.shown()
             val hex = Formats.Hex.write(c)
+            val said = stringResource(R.string.probe_pin_n, i + 1, spoken(host.prefs, c, nameOf(c)))
             Column(
                 Modifier.clip(SquircleShape(14.dp)).background(fill)
-                    .combinedClickable(onClick = { if (onUse != null) onUse(c) else host.openDetail(c) }, onLongClick = { state.pins.removeAt(i) })
+                    .combinedClickable(
+                        onClickLabel = clickLabel, onLongClickLabel = removeLabel,
+                        onClick = { if (onUse != null) onUse(c) else host.openDetail(c) },
+                        onLongClick = {
+                            if (i in state.pins.indices) {
+                                state.pins.removeAt(i)
+                                host.say(res.getQuantityString(R.plurals.probe_removed_n, state.pins.size, state.pins.size))
+                            }
+                        },
+                    )
                     .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .semantics { contentDescription = hex },
+                    .clearAndSetSemantics { contentDescription = said },
                 horizontalAlignment = Alignment.Start,
             ) {
                 Box(Modifier.size(width = 56.dp, height = 20.dp))

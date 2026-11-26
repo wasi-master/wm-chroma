@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -122,7 +126,10 @@ fun PhotoScreen(onBack: () -> Unit) {
         IconButton(onClick = { choose() }) { Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.choose_photo)) }
     }) {
         when {
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val working = stringResource(R.string.working)
+                CircularProgressIndicator(Modifier.semantics { contentDescription = working })
+            }
             b != null -> ProbeBody(b, Source.PHOTO, autoFind = true, onDelivered = onBack)
             else -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(stringResource(if (failed) R.string.photo_failed else R.string.photo_none), Modifier.padding(32.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -152,15 +159,25 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
     var saving by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
     // How many colours to find: starts at the setting, and can be changed here for this picture.
-    var count by remember { mutableIntStateOf(host.prefs[S.photoCount].coerceIn(3, MAX_PINS)) }
+    var count by remember { mutableIntStateOf(host.prefs[S.photoCount].coerceIn(1, MAX_PINS)) }
+    val res = context.resources
+    // The pins land on the picture with no sound: what was found is said.
+    suspend fun find() {
+        finding = true
+        findPalette(state, count)
+        finding = false
+        host.say(res.getQuantityString(R.plurals.probe_found_n, state.pins.size, state.pins.size))
+    }
     LaunchedEffect(bitmap) {
-        if (autoFind) { finding = true; findPalette(state, count); finding = false }
+        if (autoFind) find()
     }
     val added = stringResource(R.string.added_to_tray)
+    val working = stringResource(R.string.working)
+    val countName = stringResource(R.string.s_photo_count)
     val picture: @Composable (Modifier) -> Unit = { sizing ->
         Box(sizing.background(LocalChromaColors.current.surround)) {
             Probe(state, Modifier.fillMaxSize())
-            if (finding) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            if (finding) CircularProgressIndicator(Modifier.align(Alignment.Center).semantics { contentDescription = working })
         }
     }
     val controls: @Composable () -> Unit = {
@@ -172,21 +189,21 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
         )
         PinStrip(state, onUse = if (collect == null) null else { c -> haptics.confirm(); host.remember(c, source); if (host.deliver(c)) onDelivered() })
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.probe_count, count), Modifier.width(96.dp), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.probe_count, count), Modifier.widthIn(min = 96.dp), style = MaterialTheme.typography.labelLarge)
             Slider(
                 count.toFloat(),
                 { v -> val n = v.toInt(); if (n != count) { count = n; haptics.tick() } },
-                Modifier.weight(1f),
-                valueRange = 3f..MAX_PINS.toFloat(),
-                steps = MAX_PINS - 4,
-                onValueChangeFinished = { scope.launch { finding = true; findPalette(state, count); finding = false; haptics.confirm() } },
+                Modifier.weight(1f).semantics { contentDescription = countName; stateDescription = count.toString() },
+                valueRange = 1f..MAX_PINS.toFloat(),
+                steps = MAX_PINS - 2,
+                onValueChangeFinished = { scope.launch { find(); haptics.confirm() } },
             )
         }
         extra()
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(onClick = {
                 round++
-                scope.launch { finding = true; findPalette(state, count); finding = false }
+                scope.launch { find() }
             }) { Text(stringResource(R.string.find_palette)) }
             com.wasimaster.wmchroma.ui.common.TrayButton({ state.colours }, after = { cs -> haptics.confirm(); cs.forEach { host.remember(it, source) } }) { click ->
                 FilledTonalButton(enabled = state.pins.isNotEmpty(), onClick = click) { Text(stringResource(R.string.to_tray)) }

@@ -52,4 +52,15 @@
     <string name="camera_use">Use</string>
     <string name="camera_steady">Steady</string>
     <string name="camera_settling">Settling</string>
+    <string name="camera_sample_toggle">Show the sample</string>
+    <string name="camera_sample_px">%1$d × %1$d px</string>
+    <plurals name="camera_sample_frames">
+        <item quantity="one">%1$d frame</item>
+        <item quantity="other">%1$d frames</item>
+    </plurals>
+    <string name="camera_sample_reading">Reading</string>
+    <string name="camera_sample_window">Window</string>
+    <string name="camera_sample_average">Frames</string>
+    <string name="camera_sample_less">Less: %1$s</string>
+    <string name="camera_sample_more">More: %1$s</string>
 </resources>

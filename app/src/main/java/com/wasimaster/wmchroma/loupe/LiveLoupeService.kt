@@ -37,6 +37,7 @@ import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.ui.common.copyFormat
 import com.wasimaster.wmchroma.ui.common.formatOptions
+import com.wasimaster.wmchroma.ui.common.spoken
 import kotlinx.coroutines.launch
 
 /**
@@ -73,6 +74,7 @@ class LiveLoupeService : Service(), LoupeView.Listener {
     /** The colour under the target in the last frame read, and its name. */
     private var current: Colour? = null
     private var currentName: String? = null
+    private var currentSaid = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -157,9 +159,12 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         val mid = px[px.size / 2]
         val c = Colour.fromArgb(mid)
         // Names are looked up only when the colour changes, not on every frame.
-        if (current?.toArgb() != mid) currentName = Wiring.names.value.takeIf { it.size > 0 }?.nearest(c)?.firstOrNull()?.name
+        if (current?.toArgb() != mid) {
+            currentName = Wiring.names.value.takeIf { it.size > 0 }?.nearest(c)?.firstOrNull()?.name
+            currentSaid = spoken(Wiring.prefs(this), c, currentName)
+        }
         current = c
-        v.show(px, Formats.Hex.write(c), currentName)
+        v.show(px, Formats.Hex.write(c), currentName, currentSaid)
     }
 
     private fun addOverlay() {
@@ -173,7 +178,7 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            title = "WM Chroma loupe"
+            title = getString(R.string.loupe_channel)
         }
         params = lp
         place()
@@ -220,7 +225,7 @@ class LiveLoupeService : Service(), LoupeView.Listener {
             }
         }
         val text = copyFormat(prefs).write(c, formatOptions(prefs))
-        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Colour", text))
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(getString(R.string.clip_colour), text))
         view?.flashKept()
     }
 
