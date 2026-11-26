@@ -10,6 +10,7 @@ import com.wasimaster.wmchroma.prefs.Portability
 import com.wasimaster.wmchroma.prefs.PrefStore
 import com.wasimaster.wmchroma.prefs.Setting
 import com.wasimaster.wmchroma.prefs.SettingsRegistry
+import com.wasimaster.wmchroma.ui.files.BrandIcons
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Accessibility
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Animation
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Code
@@ -18,9 +19,14 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Dashboard
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Info
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Palette
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Science
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Style
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tag
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Terminal
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tv
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.WaterDrop
 import com.wasimaster.wmsuite.settings.SettingLevel
 
 /** The settings pages, in the order the settings home lists them. Each keeps its own colour, so a colour comes to mean a place. */
@@ -104,6 +110,16 @@ object S : SettingsRegistry() {
         Page.VALUES.route, R.string.g_detail, R.string.s_formats_shown, R.string.s_formats_shown_sum, level = SettingLevel.STANDARD,
         control = Control.Multi(formatOptions),
     ))
+    /** Glyphs for the options of a several-choice setting that have a fitting one, by setting key. */
+    val optionIcons: Map<String, Map<String, ImageVector>> by lazy {
+        val formats = mapOf(
+            "hex" to Icons.Outlined.Tag, "rgb" to Icons.Outlined.Tune, "oklch" to Icons.Outlined.Visibility, "oklab" to Icons.Outlined.Visibility,
+            "lab" to Icons.Outlined.Science, "lch" to Icons.Outlined.Science, "p3" to Icons.Outlined.Tv, "compose" to BrandIcons.Compose,
+            "android" to BrandIcons.Android, "swiftui" to BrandIcons.Swift, "flutter" to BrandIcons.Flutter,
+            "cmyk" to Icons.Outlined.WaterDrop,
+        )
+        mapOf("formats_shown" to formats, "slider_spaces" to formats + ("srgb" to Icons.Outlined.Tune))
+    }
     val customFormat = add(Setting("custom_format", "", Codecs.word(null), Page.VALUES.route, R.string.g_detail, R.string.s_custom_format, R.string.s_custom_format_sum, level = SettingLevel.ADVANCED, control = Control.Custom))
     val names = choice("names", "full", listOf("full" to R.string.c_names_full, "css" to R.string.c_names_css, "off" to R.string.c_off), Page.VALUES, R.string.g_names, R.string.s_names, R.string.s_names_sum)
 
@@ -138,7 +154,8 @@ object S : SettingsRegistry() {
         "picker_model", "wheel",
         listOf(
             "wheel" to R.string.p_wheel, "hsv" to R.string.p_square, "spectrum" to R.string.p_spectrum, "grid" to R.string.p_grid,
-            "rgb" to R.string.p_rgb, "hsl" to R.string.p_hsl, "oklch" to R.string.p_oklch, "lch" to R.string.p_lch,
+            "rgb" to R.string.p_rgb, "hsl" to R.string.p_hsl, "okhsv" to R.string.p_okhsv, "oklch" to R.string.p_oklch, "lch" to R.string.p_lch,
+            "hct" to R.string.p_hct,
         ),
         Page.PICKER, R.string.g_plane, R.string.s_model, R.string.s_model_sum,
     )
@@ -167,8 +184,9 @@ object S : SettingsRegistry() {
     val sampleSize = stepper("sample_size", 5, listOf(1, 3, 5, 9, 15, 25), Page.CAPTURE, R.string.g_sampling, R.string.s_sample_size, R.string.s_sample_size_sum, level = SettingLevel.BASIC) { "$it × $it px" }
     val averaging = stepper("averaging", 8, listOf(1, 2, 4, 8, 12, 16), Page.CAPTURE, R.string.g_camera, R.string.s_averaging, R.string.s_averaging_sum) { if (it == 1) "Off" else "$it frames" }
     val lockOnWhite = toggle("lock_on_white", true, Page.CAPTURE, R.string.g_camera, R.string.s_lock_on_white, R.string.s_lock_on_white_sum, level = SettingLevel.STANDARD)
+    val cameraSample = toggle("camera_sample", false, Page.CAPTURE, R.string.g_camera, R.string.s_camera_sample, R.string.s_camera_sample_sum, level = SettingLevel.STANDARD)
     val torch = toggle("torch_default", false, Page.CAPTURE, R.string.g_camera, R.string.s_torch, level = SettingLevel.ADVANCED, portability = Portability.DEVICE)
-    val photoCount = stepper("photo_count", 6, (3..8).toList(), Page.CAPTURE, R.string.g_photo, R.string.s_photo_count) { it.toString() }
+    val photoCount = stepper("photo_count", 6, (1..8).toList(), Page.CAPTURE, R.string.g_photo, R.string.s_photo_count) { it.toString() }
     val keepPhotos = toggle("keep_photos", true, Page.CAPTURE, R.string.g_photo, R.string.s_keep_photos, R.string.s_keep_photos_sum, level = SettingLevel.STANDARD)
     val historyFromCapture = toggle("history_capture", true, Page.CAPTURE, R.string.g_history, R.string.s_history_capture, level = SettingLevel.STANDARD)
 
@@ -182,6 +200,8 @@ object S : SettingsRegistry() {
     val historyCoalesce = toggle("history_coalesce", true, Page.LIBRARY, R.string.g_history, R.string.s_history_coalesce, R.string.s_history_coalesce_sum, level = SettingLevel.ADVANCED)
     val undoSeconds = stepper("undo_seconds", 8, listOf(4, 8, 15, 30, 60), Page.LIBRARY, R.string.g_safety, R.string.s_undo_seconds) { "$it s" }
     val confirmDelete = toggle("confirm_delete", false, Page.LIBRARY, R.string.g_safety, R.string.s_confirm_delete, level = SettingLevel.STANDARD)
+    /** Off until asked for: see system/ChromaBackupAgent. This phone's choice, so a settings file never turns it on. */
+    val androidBackup = toggle("android_backup", false, Page.LIBRARY, R.string.g_backup, R.string.s_android_backup, R.string.s_android_backup_sum, portability = Portability.DEVICE)
     val pasteChip = toggle("paste_chip", true, Page.LIBRARY, R.string.g_clipboard, R.string.s_paste_chip, R.string.s_paste_chip_sum)
     val readClipboard = toggle("read_clipboard", false, Page.LIBRARY, R.string.g_clipboard, R.string.s_read_clipboard, R.string.s_read_clipboard_sum, level = SettingLevel.ADVANCED, portability = Portability.DEVICE)
 
@@ -228,4 +248,6 @@ object S : SettingsRegistry() {
     /** Done once: the first run was walked or skipped. */
     val onboarded = add(Setting("onboarded", false, Codecs.bool, Page.ABOUT.route, R.string.g_settings, R.string.app_name, control = Control.Custom, portability = Portability.DEVICE, level = SettingLevel.ADVANCED, visibleWhen = { false }))
     val lastTab = hidden("last_tab", "pick", Page.NAVIGATION)
+    /** The Generator's rule, as last chosen there; "any" lets each roll choose. */
+    val genRule = hidden("gen_rule", "monochromatic", Page.NAVIGATION)
 }

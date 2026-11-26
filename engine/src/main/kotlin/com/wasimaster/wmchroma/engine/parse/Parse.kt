@@ -198,13 +198,28 @@ object Parse {
     }
 }
 
-/** The naive CMYK every web tool uses. Labelled approximate wherever it is shown. */
+/**
+ * CMYK as the app writes and reads it. With a printer's [profile] it goes through that profile,
+ * relative colorimetric; without one it is the naive formula every web tool uses, labelled
+ * approximate wherever it is shown.
+ */
 object Cmyk {
+    /** The printer's profile the person chose, or null for the plain formula. Set by the app. */
+    @Volatile var profile: com.wasimaster.wmchroma.engine.icc.IccProfile? = null
+
+    /** What ink amounts [c], [m], [y] and [k], each 0 to 1, print as. */
     fun toColour(c: Double, m: Double, y: Double, k: Double): Colour =
+        profile?.toColour(c, m, y, k) ?: plainColour(c, m, y, k)
+
+    /** c, m, y, k from 0 to 1 for [colour]. */
+    fun of(colour: Colour): DoubleArray = profile?.cmykOf(colour) ?: plainOf(colour)
+
+    /** The naive formula: each ink takes its share of red, green or blue away, and black the rest. */
+    fun plainColour(c: Double, m: Double, y: Double, k: Double): Colour =
         Colour.srgb((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
 
-    /** c, m, y, k from 0 to 1, from a colour mapped into sRGB. */
-    fun of(colour: Colour): DoubleArray {
+    /** The naive formula's c, m, y, k from 0 to 1, from a colour mapped into sRGB. */
+    fun plainOf(colour: Colour): DoubleArray {
         val s = colour.mapped()
         val r = s.c1; val g = s.c2; val b = s.c3
         val k = 1 - maxOf(r, g, b)

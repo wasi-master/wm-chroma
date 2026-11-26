@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same list as backup_rules.xml, for Android 12 and later, where a backup to an account
+     and a transfer to a new phone are named apart. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

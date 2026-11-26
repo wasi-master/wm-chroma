@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android's backup may take, on Android 11 and earlier, once the person has turned it on
+     (ChromaBackupAgent hands over nothing until then): the library and the settings. The files
+     that describe this phone (what has been explained, a pick waiting for the keyboard) stay. -->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="prefs.xml" />
+</full-backup-content>

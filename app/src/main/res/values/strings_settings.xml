@@ -23,6 +23,14 @@
     <!-- Groups -->
     <string name="g_copy">Copying</string>
     <string name="g_detail">Colour detail</string>
+    <string name="g_print">Print</string>
+    <string name="s_printer_profile">Printer profile</string>
+    <string name="s_printer_none">None, so CMYK comes from the plain formula and is approximate. Choose your printer\'s ICC profile (a CMYK one, such as FOGRA39 or GRACoL) to write and read CMYK through it</string>
+    <string name="s_printer_in_use">%1$s. CMYK is written and read through it, relative colorimetric. Kept on this phone only</string>
+    <string name="s_printer_remove">Stop using the profile</string>
+    <string name="printer_adopted">CMYK now goes through %1$s</string>
+    <string name="printer_refused">Not a printer profile WM Chroma can use: %1$s</string>
+    <string name="printer_removed">CMYK is approximate again</string>
     <string name="g_names">Names</string>
     <string name="g_theme">Theme</string>
     <string name="g_screen">Screen</string>
@@ -38,6 +46,7 @@
     <string name="g_history">History</string>
     <string name="g_order">Order</string>
     <string name="g_safety">Safety</string>
+    <string name="g_backup">Android\'s backup</string>
     <string name="g_clipboard">Clipboard</string>
     <string name="g_bar">Bottom bar</string>
     <string name="g_tray">Tray</string>
@@ -101,6 +110,8 @@
     <string name="s_averaging_sum">Camera frames averaged into one reading</string>
     <string name="s_lock_on_white">Lock after the white card</string>
     <string name="s_lock_on_white_sum">Hold exposure and white balance once a white card has been measured</string>
+    <string name="s_camera_sample">Show the sample on the camera</string>
+    <string name="s_camera_sample_sum">The pixels read, the frames averaged and the reading they make</string>
     <string name="s_torch">Light on when the camera opens</string>
     <string name="s_photo_count">Colours from a photo</string>
     <string name="s_keep_photos">Keep photos with their palette</string>
@@ -112,6 +123,8 @@
     <string name="s_history_coalesce_sum">A colour picked again within a minute replaces the last one</string>
     <string name="s_undo_seconds">Undo stays for</string>
     <string name="s_confirm_delete">Ask before deleting</string>
+    <string name="s_android_backup">Include in Android\'s backup</string>
+    <string name="s_android_backup_sum">Off, WM Chroma gives Android\'s backup nothing. On, your palettes, history and settings go with your phone\'s backup, to your Google account where that is set up, and come back on a new phone</string>
     <string name="s_paste_chip">Paste button</string>
     <string name="s_paste_chip_sum">Offer to paste when the clipboard has text</string>
     <string name="s_read_clipboard">Read the clipboard when opened</string>
@@ -212,7 +225,7 @@
     <string name="f_android">Android int</string>
     <string name="f_swiftui">SwiftUI</string>
     <string name="f_flutter">Flutter</string>
-    <string name="f_cmyk">CMYK (approximate)</string>
+    <string name="f_cmyk">CMYK</string>
 
     <!-- Picker models and scheme styles -->
     <string name="m_oklch">OKLCH</string>

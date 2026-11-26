@@ -23,11 +23,16 @@ class ChromaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.wasimaster.wmchroma.engine.names.Describe.american = resources.getBoolean(R.bool.us_spelling)
         // Shizuku's binder arrives on its own; root is asked for only once Use root is on.
         com.wasimaster.wmchroma.shell.ShellAccess.rootAllowed = { Wiring.prefs(this)[S.root] }
         com.wasimaster.wmchroma.shell.ShellAccess.init(this)
         scope.launch(Dispatchers.IO) { com.wasimaster.wmchroma.system.FilterNote.sync(this@ChromaApp) }
         scope.launch(Dispatchers.IO) { Wiring.loadNames(this@ChromaApp) }
+        scope.launch(Dispatchers.IO) { com.wasimaster.wmchroma.system.PrinterProfile.load(this@ChromaApp) }
+        // Opens the database and reads the last colour while the activity is still being made, so
+        // the first frame finds the session ready instead of reading the disk on the main thread.
+        scope.launch(Dispatchers.IO) { Wiring.session(this@ChromaApp) }
         // Widgets follow the library and the editor, at most once a second.
         scope.launch {
             kotlinx.coroutines.flow.merge(Wiring.store(this@ChromaApp).changes, Wiring.commits)
@@ -46,6 +51,12 @@ class ChromaApp : Application() {
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The phone's language changed under a running app.
+        com.wasimaster.wmchroma.engine.names.Describe.american = resources.getBoolean(R.bool.us_spelling)
     }
 }
 

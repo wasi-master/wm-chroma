@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.wasimaster.wmchroma.BuildConfig
@@ -44,9 +47,9 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.RestartAlt
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Search
 import com.wasimaster.wmsuite.settings.ActionRow
 import com.wasimaster.wmsuite.settings.ChoiceSetting
+import com.wasimaster.wmsuite.settings.ControlSetting
 import com.wasimaster.wmsuite.settings.DepthControl
 import com.wasimaster.wmsuite.settings.LocalSettingsDepth
-import com.wasimaster.wmsuite.settings.MultiChoiceSetting
 import com.wasimaster.wmsuite.settings.NavRow
 import com.wasimaster.wmsuite.settings.SettingsDepth
 import com.wasimaster.wmsuite.settings.SettingsGroup
@@ -114,6 +117,7 @@ fun SettingsPageScreen(page: Page, onBack: () -> Unit, open: (String) -> Unit) {
                 for (s in shown) item(visible = p.visible(s), level = s.level) { AutoRow(s) }
             }
         }
+        if (page == Page.VALUES) PrinterRows()
         if (page == Page.LOOK) SettingsGroup(stringResource(R.string.diag_screen)) {
             item { NavRow(title = stringResource(R.string.diagnostics), subtitle = stringResource(R.string.diagnostics_sum), route = "settings/diagnostics") { open("settings/diagnostics") } }
         }
@@ -152,9 +156,13 @@ fun AutoRow(s: Setting<*>) {
         }
         is Control.Multi -> {
             val t = s as Setting<List<String>>
-            MultiChoiceSetting(title = s.title, subtitle = summary, options = c.labels.map { it.first to stringResource(it.second) }, selected = p[t].toSet(), default = t.default.toSet()) { picked ->
-                // Keep the declared order, so a list reads the way it was declared.
-                p[t] = c.labels.map { it.first }.filter { it in picked }.ifEmpty { listOf(c.labels.first().first) }
+            val picked = p[t].toSet()
+            ControlSetting(title = s.title, subtitle = summary) {
+                ChipGrid(options = c.labels.map { it.first to stringResource(it.second) }, selected = picked, icons = S.optionIcons[s.key].orEmpty()) { option ->
+                    val next = if (option in picked) picked - option else picked + option
+                    // Keep the declared order, so a list reads the way it was declared.
+                    p[t] = c.labels.map { it.first }.filter { it in next }.ifEmpty { listOf(c.labels.first().first) }
+                }
             }
         }
         Control.Custom -> when (s.key) {
@@ -163,6 +171,10 @@ fun AutoRow(s: Setting<*>) {
     }
 }
 
+/** The tokens Formats.template fills in; anything else in braces is left as it is. */
+private val TOKENS = setOf("hex", "HEX", "r", "g", "b", "a", "h", "s", "l", "L", "C", "H", "name")
+private val TOKEN = Regex("\\{([A-Za-z]+)\\}")
+
 @Composable
 private fun TextRow(s: Setting<String>, title: String, summary: String?) {
     val p = LocalHost.current.prefs
@@ -170,18 +182,62 @@ private fun TextRow(s: Setting<String>, title: String, summary: String?) {
     WmRow(title = title, subtitle = p[s].ifEmpty { stringResource(R.string.none) } + (summary?.let { "\n$it" } ?: ""), onClick = { open = true })
     if (open) {
         var text by remember { mutableStateOf(p[s]) }
+        // A token the template does not know is written out as typed: said here, before it is saved.
+        val unknown = TOKEN.findAll(text).map { it.value }.firstOrNull { it.trim('{', '}') !in TOKENS }
+        val unknownSaid = unknown?.let { stringResource(R.string.s_custom_format_unknown, it) }
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
                 Column {
-                    OutlinedTextField(text, { text = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("{r}, {g}, {b}") })
+                    OutlinedTextField(
+                        text, { text = it.take(200) },
+                        Modifier.fillMaxWidth().semantics { if (unknownSaid != null) error(unknownSaid) },
+                        singleLine = true,
+                        label = { Text(title) },
+                        placeholder = { Text("{r}, {g}, {b}") },
+                        isError = unknownSaid != null,
+                        supportingText = if (unknownSaid != null) ({ Text(unknownSaid) }) else null,
+                    )
                     Text(stringResource(R.string.template_help), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = { TextButton(onClick = { p[s] = text.trim(); open = false }) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/**
+ * The printer's ICC profile: none (CMYK by the plain formula, approximate) until the person
+ * chooses one, then its name and a way to stop using it. Kept on this phone only.
+ */
+@Composable
+private fun PrinterRows() {
+    val host = LocalHost.current
+    val context = LocalContext.current
+    val name by com.wasimaster.wmchroma.system.PrinterProfile.name.collectAsState()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        host.scope.launch {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.wasimaster.wmchroma.system.PrinterProfile.adopt(context, uri) }
+            host.say(r.fold({ context.getString(R.string.printer_adopted, it) }, { context.getString(R.string.printer_refused, it.message ?: "") }))
+        }
+    }
+    SettingsGroup(stringResource(R.string.g_print)) {
+        item {
+            WmRow(
+                title = stringResource(R.string.s_printer_profile),
+                subtitle = name?.let { stringResource(R.string.s_printer_in_use, it) } ?: stringResource(R.string.s_printer_none),
+                onClick = { pick.launch(arrayOf("application/vnd.iccprofile", "application/octet-stream", "*/*")) },
+            )
+        }
+        item(visible = name != null) {
+            ActionRow(R.string.s_printer_remove, subtitle = null, action = stringResource(R.string.s_printer_remove)) {
+                com.wasimaster.wmchroma.system.PrinterProfile.remove(context)
+                host.say(context.getString(R.string.printer_removed))
+            }
+        }
     }
 }
 
@@ -249,7 +305,7 @@ fun SettingsSearchScreen(open: (String) -> Unit, onBack: () -> Unit) {
         .sortedBy { (s, _) -> if (context.getString(s.title).contains(terms.first(), ignoreCase = true)) 0 else 1 }
     WmScreen(title = stringResource(R.string.settings_search_hint), onBack = onBack, route = "settings/search") {
         val focus = remember { FocusRequester() }
-        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus), singleLine = true, placeholder = { Text(stringResource(R.string.settings_search_hint)) })
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus), singleLine = true, label = { Text(stringResource(R.string.settings_search_hint)) })
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         if (terms.isNotEmpty() && hits.isEmpty()) Text(stringResource(R.string.settings_search_none), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         SettingsGroup {

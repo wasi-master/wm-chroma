@@ -210,7 +210,7 @@ object Formats {
 
     val Cmyk = object : Format {
         override val id = "cmyk"
-        override val label = "CMYK (approximate)"
+        override val label: String get() = com.wasimaster.wmchroma.engine.parse.Cmyk.profile?.let { "CMYK (${it.name})" } ?: "CMYK (approximate)"
         override fun write(c: Colour, o: FormatOptions): String {
             val v = com.wasimaster.wmchroma.engine.parse.Cmyk.of(c)
             val p = (o.precision - 2).coerceAtLeast(0)
