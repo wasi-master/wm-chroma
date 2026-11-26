@@ -70,6 +70,8 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.AltRoute
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.CheckCircle
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Delete
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Edit
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Folder
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Layers
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Inventory2
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LibraryAdd
@@ -82,6 +84,18 @@ import com.wasimaster.wmchroma.ui.common.sharedTitle
 import com.wasimaster.wmchroma.ui.common.sharedMorph
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -118,7 +132,11 @@ fun LibraryScreen(open: (String) -> Unit) {
     var creating by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
-    val palettes by rememberQuery(emptyList<Palette>(), query, tag) { it.palettes(tag, query) }
+    var folder by rememberSaveable { mutableStateOf<Long?>(null) }
+    val folders by rememberQuery(emptyList<com.wasimaster.wmchroma.data.Folder>()) { it.folders() }
+    // A folder deleted while it was showing: back to every palette.
+    LaunchedEffect(folders) { if (folder != null && folders.none { it.id == folder }) folder = null }
+    val palettes by rememberQuery(emptyList<Palette>(), query, tag, folder) { it.palettes(tag, query, folder) }
     LaunchedEffect(palettes) { palettes.forEach { knownPalettes[it.id] = it } }
     // Palettes chosen with a long press; while any are, the bar acts on them.
     val selected = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Long>, Long>({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf() }
@@ -149,11 +167,11 @@ fun LibraryScreen(open: (String) -> Unit) {
         // The import button is on both pages; the others come and go beside it as the page
         // changes, so the one that stays slides over instead of the whole row blinking.
         // Where the window is short the floating button would sit on the first palettes, so it moves up here.
-        AnimatedVisibility(tab == 0 && short) {
+        AnimatedVisibility(tab == 0 && short, enter = fadeIn(motion.fadeIn()) + expandHorizontally(motion.glide()), exit = fadeOut(motion.fadeOut()) + shrinkHorizontally(motion.glide())) {
             IconButton(onClick = { creating = true }) { Icon(Icons.Outlined.Add, stringResource(R.string.new_palette)) }
         }
         IconButton(onClick = { open("library/import") }) { Icon(Icons.Outlined.FileOpen, stringResource(R.string.import_title)) }
-        AnimatedVisibility(tab == 1) {
+        AnimatedVisibility(tab == 1, enter = fadeIn(motion.fadeIn()) + expandHorizontally(motion.glide()), exit = fadeOut(motion.fadeOut()) + shrinkHorizontally(motion.glide())) {
             IconButton(onClick = { host.change(cleared) { host.store.clearHistory() } }) { Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.history_clear)) }
         }
     }) {
@@ -165,7 +183,7 @@ fun LibraryScreen(open: (String) -> Unit) {
             }
             Box(Modifier.weight(1f)) {
                 HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !anyChosen, beyondViewportPageCount = 1, key = { it }) { page ->
-                    if (page == 0) Palettes(palettes, query, { query = it }, tag, { tag = it }, selected, open) else History(history, source, { source = it }, picked)
+                    if (page == 0) Palettes(palettes, query, { query = it }, tag, { tag = it }, folders, folder, { folder = it }, selected, open) else History(history, source, { source = it }, picked)
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     tab == 0 && !short && selected.isEmpty(),
@@ -198,6 +216,7 @@ private fun androidx.compose.foundation.layout.RowScope.SelectionActions(chosen:
     val haptics = rememberHaptics()
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     val allPinned = chosen.isNotEmpty() && chosen.all { it.pinned }
     IconButton(onClick = {
         val ids = chosen.map { it.id }
@@ -239,7 +258,30 @@ private fun androidx.compose.foundation.layout.RowScope.SelectionActions(chosen:
                 host.write { ids.forEach { host.store.duplicatePalette(it) } }
                 selected.clear()
             },
+            com.wasimaster.wmchroma.ui.common.MenuEntry.Item(stringResource(R.string.folder_move), Icons.Outlined.Folder) { moving = true },
         ))
+    }
+    if (moving) MoveToFolder(chosen, onDismiss = { moving = false }) { moving = false; selected.clear() }
+}
+
+/** Asks which folder [palettes] go in and puts them there, with Undo. [onDone] runs once a choice is made. */
+@Composable
+fun MoveToFolder(palettes: List<Palette>, onDismiss: () -> Unit, onDone: () -> Unit) {
+    val host = LocalHost.current
+    val context = LocalContext.current
+    val ids = palettes.map { it.id }
+    // Marked only when they all share one place.
+    val shared = palettes.map { it.folderId }.distinct().singleOrNull()
+    com.wasimaster.wmchroma.ui.common.FolderDialog(
+        if (palettes.isNotEmpty() && palettes.all { it.folderId == shared }) shared else -1L,
+        onDismiss,
+        onNew = { name -> host.change(context.getString(R.string.folder_moved, name)) { host.store.setFolder(ids, host.store.folderNamed(name)) }; onDone() },
+    ) { f ->
+        host.scope.launch {
+            val name = withContext(Dispatchers.IO) { host.store.folders().firstOrNull { it.id == f }?.name }
+            host.change(if (name == null) context.getString(R.string.folder_unfiled) else context.getString(R.string.folder_moved, name)) { host.store.setFolder(ids, f) }
+        }
+        onDone()
     }
 }
 
@@ -248,10 +290,19 @@ private fun Palettes(
     palettes: List<Palette>,
     query: String, onQuery: (String) -> Unit,
     tag: String?, onTag: (String?) -> Unit,
+    folders: List<com.wasimaster.wmchroma.data.Folder>, folder: Long?, onFolder: (Long?) -> Unit,
     selected: MutableList<Long>,
     open: (String) -> Unit,
 ) {
+    val host = LocalHost.current
     val tags by rememberQuery(emptyList<String>()) { it.tags() }
+    var folderMenu by remember { mutableStateOf(false) }
+    var renamingFolder by remember { mutableStateOf(false) }
+    val folderDeleted = stringResource(R.string.folder_deleted)
+    val openWord = stringResource(R.string.open)
+    val selectWord = stringResource(R.string.lib_select)
+    val deselectWord = stringResource(R.string.lib_deselect)
+    val tagWord = stringResource(R.string.lib_tag_filter)
     val motion = LocalMotion.current
     val haptics = rememberHaptics()
     // One column on a phone; on a wider window the palettes sit side by side, each still a phone's width.
@@ -260,8 +311,33 @@ private fun Palettes(
         item(span = full) {
             OutlinedTextField(
                 query, onQuery, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(stringResource(R.string.library_search)) },
+                singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) }, label = { Text(stringResource(R.string.library_search)) },
             )
+        }
+        // Folders: tap one to see only what it holds. They are made from a palette's "Move to folder".
+        if (folders.isNotEmpty()) item(span = full) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(folders, key = { it.id }) { f ->
+                    FilterChip(
+                        selected = folder == f.id, onClick = { onFolder(if (folder == f.id) null else f.id) },
+                        label = { Text(stringResource(R.string.folder_chip, f.name, f.count)) },
+                        leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(androidx.compose.material3.FilterChipDefaults.IconSize)) },
+                    )
+                }
+                if (folder != null) item {
+                    Box {
+                        IconButton(onClick = { folderMenu = true }) { Icon(Icons.Outlined.Edit, stringResource(R.string.folder_options)) }
+                        com.wasimaster.wmchroma.ui.common.NestedMenu(folderMenu, { folderMenu = false }, listOf(
+                            com.wasimaster.wmchroma.ui.common.MenuEntry.Item(stringResource(R.string.rename), Icons.Outlined.Edit) { renamingFolder = true },
+                            com.wasimaster.wmchroma.ui.common.MenuEntry.Item(stringResource(R.string.folder_delete), Icons.Outlined.Delete) {
+                                val id = folder ?: return@Item
+                                onFolder(null)
+                                host.change(folderDeleted) { host.store.deleteFolder(id) }
+                            },
+                        ))
+                    }
+                }
+            }
         }
         if (tags.isNotEmpty()) item(span = full) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,23 +349,36 @@ private fun Palettes(
                 }
             }
         }
-        if (palettes.isEmpty()) item(span = full) { EmptyNote(stringResource(if (query.isBlank() && tag == null) R.string.palettes_empty else R.string.palettes_none), Modifier.height(240.dp)) }
+        if (palettes.isEmpty()) item(span = full) { EmptyNote(stringResource(if (query.isBlank() && tag == null && folder == null) R.string.palettes_empty else R.string.palettes_none), Modifier.height(240.dp)) }
         gridItems(palettes, key = { it.id }) { p ->
             val on = p.id in selected
             val toggle = { haptics.click(); if (on) selected.remove(p.id) else selected.add(p.id); Unit }
+            val toggleWord = if (on) deselectWord else selectWord
             PaletteRow(
                 p, on, Modifier.animateItem(fadeInSpec = motion.fadeIn(), placementSpec = motion.glide(), fadeOutSpec = motion.fadeOut()),
+                clickLabel = if (selected.isNotEmpty()) toggleWord else openWord,
+                longClickLabel = if (selected.isEmpty()) selectWord else toggleWord,
+                tagLabel = tagWord,
                 onClick = { if (selected.isNotEmpty()) toggle() else open("palette/${p.id}") },
                 onLongClick = { if (selected.isEmpty()) { haptics.lift(); selected.add(p.id) } else toggle() },
                 onTag = { t -> onTag(t) },
             )
         }
     }
+    val shown = folders.firstOrNull { it.id == folder }
+    if (renamingFolder && shown != null) NameDialog(stringResource(R.string.folder_rename), shown.name, onDismiss = { renamingFolder = false }) { name ->
+        renamingFolder = false
+        host.write { host.store.renameFolder(shown.id, name) }
+    }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PaletteRow(p: Palette, chosen: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit, onTag: (String) -> Unit) {
+private fun PaletteRow(
+    p: Palette, chosen: Boolean, modifier: Modifier,
+    clickLabel: String, longClickLabel: String, tagLabel: String,
+    onClick: () -> Unit, onLongClick: () -> Unit, onTag: (String) -> Unit,
+) {
     val host = LocalHost.current
     val motion = LocalMotion.current
     val bg by androidx.compose.animation.animateColorAsState(if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, motion.snap(), label = "chosen")
@@ -300,7 +389,9 @@ private fun PaletteRow(p: Palette, chosen: Boolean, modifier: Modifier, onClick:
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .clip(SquircleShape(20.dp))
             .background(bg)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClickLabel = clickLabel, onLongClickLabel = longClickLabel, onClick = onClick, onLongClick = onLongClick)
+            // Chosen shows as a tint and a tick; said as well.
+            .semantics { selected = chosen }
             .dropTarget("palette-${p.id}", accept = { it.paletteId != p.id }) { o, _ -> host.write { host.store.addSwatch(p.id, o.colour) } }
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
@@ -322,20 +413,20 @@ private fun PaletteRow(p: Palette, chosen: Boolean, modifier: Modifier, onClick:
             // Each band grows into its own square in the palette as it opens, and shrinks back.
             for (sw in p.swatches.take(24)) Swatch(sw.colour, Modifier.weight(1f).fillMaxHeight().sharedMorph("palette-cell-${sw.id}"), androidx.compose.ui.graphics.RectangleShape)
         }
-        if (p.tags.isNotEmpty()) TagPills(p.tags, Modifier.padding(top = 6.dp), onTag)
+        if (p.tags.isNotEmpty()) TagPills(p.tags, Modifier.padding(top = 6.dp), onTag, tagLabel)
     }
 }
 
-/** A palette's tags as small labels, each one a way to show only the palettes that share it. */
+/** A palette's tags as small labels, each one a way to show only the palettes that share it. [tagLabel] names what a tap does. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun TagPills(tags: List<String>, modifier: Modifier = Modifier, onTag: ((String) -> Unit)? = null) {
+fun TagPills(tags: List<String>, modifier: Modifier = Modifier, onTag: ((String) -> Unit)? = null, tagLabel: String? = null) {
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (t in tags) Row(
             Modifier
                 .clip(SquircleShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .then(if (onTag != null) Modifier.clickable { onTag(t) } else Modifier)
+                .then(if (onTag != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = tagLabel) { onTag(t) } else Modifier)
                 .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -396,6 +487,13 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
     val motion = LocalMotion.current
     val o = formatOptions(p)
     val removed = stringResource(R.string.removed)
+    val openWord = stringResource(R.string.open_details)
+    val selectWord = stringResource(R.string.lib_select)
+    val deselectWord = stringResource(R.string.lib_deselect)
+    val deleteWord = stringResource(R.string.delete)
+    val saveWord = stringResource(R.string.save_to_palette)
+    // A colour to add to a palette without dragging it onto one.
+    var saving by remember { mutableStateOf<com.wasimaster.wmchroma.engine.Colour?>(null) }
     val haptics = rememberHaptics()
     val choosing = picked.isNotEmpty()
     val days = items.groupBy { DateUtils.formatDateTime(context, it.ts, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL) }
@@ -414,7 +512,7 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(day, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     // While choosing, a day's colours can be taken all at once.
-                    AnimatedVisibility(choosing) {
+                    AnimatedVisibility(choosing, enter = fadeIn(motion.fadeIn()) + expandHorizontally(motion.glide()), exit = fadeOut(motion.fadeOut()) + shrinkHorizontally(motion.glide())) {
                         val all = list.all { it.id in picked }
                         androidx.compose.material3.TextButton(onClick = {
                             haptics.click()
@@ -429,6 +527,10 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
                 // Swipe left to remove it from history; it springs back, and removal is offered back
                 // through Undo. A swipe right belongs to the pages, back to Palettes.
                 val bg by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, motion.snap(), label = "picked")
+                val toggleWord = if (on) deselectWord else selectWord
+                val tapWord = if (choosing) toggleWord else openWord
+                val holdWord = if (choosing) toggleWord else selectWord
+                val said = spoken(p, h.colour, nameOf(h.colour))
                 SwipeLeftToRemove(
                     enabled = !choosing,
                     onRemove = { haptics.confirm(); host.change(removed) { host.store.deleteHistory(h.id) } },
@@ -437,27 +539,42 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
                 Row(
                     Modifier.fillMaxWidth().background(bg)
                         .combinedClickable(
+                            onClickLabel = tapWord, onLongClickLabel = holdWord,
                             onClick = { if (choosing) toggle() else host.openDetail(h.colour) },
                             onLongClick = { if (!choosing) { haptics.lift(); picked.add(h.id) } else toggle() },
                         )
+                        .semantics {
+                            selected = on
+                            // The swipe and the row's buttons, which go while choosing, as actions that are always there.
+                            customActions = listOf(
+                                CustomAccessibilityAction(deleteWord) { host.change(removed) { host.store.deleteHistory(h.id) }; true },
+                                CustomAccessibilityAction(saveWord) { saving = h.colour; true },
+                            )
+                        }
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box {
                         Swatch(
                             h.colour,
-                            Modifier.size(44.dp).dragSource({ DragOrigin(h.colour) }, onTap = { if (choosing) toggle() else host.openDetail(h.colour) }, onHold = { if (choosing) toggle() else { haptics.lift(); picked.add(h.id) } }),
+                            Modifier.size(44.dp).dragSource(
+                                { DragOrigin(h.colour) },
+                                onTap = { if (choosing) toggle() else host.openDetail(h.colour) },
+                                onHold = { if (choosing) toggle() else { haptics.lift(); picked.add(h.id) } },
+                                tapLabel = tapWord, holdLabel = holdWord,
+                            ),
                             SquircleShape(12.dp),
                         )
-                        androidx.compose.animation.AnimatedVisibility(on, Modifier.align(Alignment.Center), enter = androidx.compose.animation.scaleIn(motion.lively()) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()) {
+                        androidx.compose.animation.AnimatedVisibility(on, Modifier.align(Alignment.Center), enter = androidx.compose.animation.scaleIn(motion.lively()) + androidx.compose.animation.fadeIn(motion.fadeIn()), exit = androidx.compose.animation.scaleOut(motion.glide()) + androidx.compose.animation.fadeOut(motion.fadeOut())) {
                             Icon(Icons.Outlined.CheckCircle, null, Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape), tint = MaterialTheme.colorScheme.onPrimary)
                         }
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(Formats.Hex.write(h.colour, o), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
-                        Text("${stringResource(sourceLabel(h.source))} · ${DateFormat.getTimeFormat(context).format(java.util.Date(h.ts))}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Shown as hex, said as the accessibility settings ask: a hex is read a letter at a time.
+                        Text(Formats.Hex.write(h.colour, o), Modifier.clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
+                        Text(stringResource(R.string.source_at, stringResource(sourceLabel(h.source)), DateFormat.getTimeFormat(context).format(java.util.Date(h.ts))), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    AnimatedVisibility(!choosing) {
+                    AnimatedVisibility(!choosing, enter = fadeIn(motion.fadeIn()) + expandHorizontally(motion.glide()), exit = fadeOut(motion.fadeOut()) + shrinkHorizontally(motion.glide())) {
                         Row {
                             com.wasimaster.wmchroma.ui.common.TrayButton({ listOf(h.colour) }, after = { haptics.confirm() }) { click ->
                                 IconButton(onClick = click) {
@@ -474,6 +591,7 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
             }
         }
     }
+    saving?.let { c -> com.wasimaster.wmchroma.ui.common.SaveToPaletteDialog(listOf(c)) { saving = null } }
 }
 
 /**

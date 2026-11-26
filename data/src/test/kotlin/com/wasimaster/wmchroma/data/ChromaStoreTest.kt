@@ -131,4 +131,97 @@ class ChromaStoreTest {
         val ms = (System.nanoTime() - t0) / 1_000_000
         assertTrue("took $ms ms", ms < 1500)
     }
+
+    @Test fun foldersHoldPalettesAndGiveThemBack() {
+        val s = store()
+        val a = s.createPalette("A", listOf(red))
+        val b = s.createPalette("B", listOf(blue))
+        val work = s.folderNamed("Work")
+        assertEquals(work, s.folderNamed("work"))
+        val undo = s.setFolder(listOf(a), work)
+        assertEquals(listOf(Folder(work, "Work", 1)), s.folders())
+        assertEquals(listOf(a), s.palettes(folder = work).map { it.id })
+        assertEquals(setOf(a, b), s.palettes().map { it.id }.toSet())
+        assertEquals(work, s.palette(a)!!.folderId)
+        // A copy stays in the folder.
+        assertEquals(work, s.palette(s.duplicatePalette(a)!!)!!.folderId)
+        undo.run()
+        assertNull(s.palette(a)!!.folderId)
+    }
+
+    @Test fun deletingAFolderKeepsItsPalettesAndCanBeUndone() {
+        val s = store()
+        val a = s.createPalette("A", listOf(red))
+        val f = s.folderNamed("Old")
+        s.setFolder(listOf(a), f)
+        s.renameFolder(f, "Older")
+        val undo = s.deleteFolder(f)
+        assertTrue(s.folders().isEmpty())
+        assertNull(s.palette(a)!!.folderId)
+        undo.run()
+        assertEquals(listOf(Folder(f, "Older", 1)), s.folders())
+        assertEquals(f, s.palette(a)!!.folderId)
+    }
+
+    @Test fun searchFindsWordsAcrossNameNoteTagsAndColours() {
+        val s = store()
+        val brand = s.createPalette("Brand kit", listOf(red, blue), names = listOf("Signal", "Deep sea"))
+        val autumn = s.createPalette("Autumn", listOf(green))
+        s.setNote(autumn, "for the harvest poster")
+        s.setTags(autumn, listOf("warm tones"))
+        fun found(q: String) = s.palettes(query = q).map { it.id }
+        assertEquals(listOf(brand), found("brand"))
+        // The start of a word, in any order, across the palette and its colours.
+        assertEquals(listOf(brand), found("sea bra"))
+        assertEquals(listOf(autumn), found("harvest"))
+        assertEquals(listOf(autumn), found("warm"))
+        // A hex, with or without its #, whole or begun.
+        assertEquals(listOf(brand), found("#ff0000"))
+        assertEquals(listOf(brand), found("0000f"))
+        // Not a word's start: found the old way, anywhere in a name.
+        assertEquals(listOf(autumn), found("utum"))
+        assertTrue(found("nothing here").isEmpty())
+        // Words that are operators to the index, and punctuation, are only words here.
+        assertTrue(found("OR \"NEAR ( *").isEmpty())
+    }
+
+    @Test fun theIndexFollowsRenamesTagsAndDeletes() {
+        val s = store()
+        val id = s.createPalette("First", listOf(red), names = listOf("Poppy"))
+        s.renamePalette(id, "Second")
+        assertTrue(s.palettes(query = "first").isEmpty())
+        assertEquals(1, s.palettes(query = "second").size)
+        s.setTags(id, listOf("spring"))
+        s.setTags(id, listOf("summer"))
+        assertTrue(s.palettes(query = "spring").isEmpty())
+        assertEquals(1, s.palettes(query = "summer").size)
+        val sw = s.swatches(id).single()
+        assertEquals(listOf(sw.id), s.searchSwatches("pop").map { it.id })
+        s.renameSwatch(sw.id, "Tomato")
+        assertTrue(s.searchSwatches("poppy").isEmpty())
+        s.updateSwatch(sw.id, blue)
+        assertEquals(listOf(sw.id), s.searchSwatches("0000ff").map { it.id })
+        // In the middle of a hex: the old way still finds it.
+        assertEquals(listOf(sw.id), s.searchSwatches("00ff").map { it.id })
+        s.deleteSwatch(sw.id)
+        assertTrue(s.searchSwatches("tomato").isEmpty())
+        s.deletePalette(id)
+        assertTrue(s.palettes(query = "second").isEmpty())
+    }
+
+    @Test fun aVersionOneDatabaseGainsFoldersAndItsIndex() {
+        val sql = JdbcSql()
+        Schema.steps[0].forEach { sql.exec(it) }
+        sql.exec("INSERT INTO meta(key, value) VALUES('schema', '1')")
+        val p = sql.insert("INSERT INTO palette(name, note, created, modified) VALUES('Legacy', 'kept from before', 1, 1)")
+        sql.exec("INSERT INTO tag(name) VALUES('archive')")
+        sql.exec("INSERT INTO tagging(tag_id, palette_id) VALUES(1, ?)", p)
+        sql.exec("INSERT INTO swatch(palette_id, space, c1, c2, c3, argb, ok_l, ok_a, ok_b, name, created, modified) VALUES(?, 'srgb', 1, 0, 0, ?, 0.6, 0.2, 0.1, 'Brick', 1, 1)", p, 0xFFFF0000.toInt())
+        val s = store(sql)
+        assertEquals("2", sql.one("SELECT value FROM meta WHERE key = 'schema'") { it.string(0) })
+        for (q in listOf("legacy", "before", "archive", "brick", "ff0000")) assertEquals(q, listOf(p), s.palettes(query = q).map { it.id })
+        assertNull(s.palette(p)!!.folderId)
+        s.setFolder(listOf(p), s.folderNamed("Kept"))
+        assertEquals(1, s.folders().single().count)
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.Palette
@@ -34,6 +36,9 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.Swatch
+import androidx.compose.material.icons.Icons
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Folder
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.FolderOpen
 
 /** Hands [text] to the system's share sheet. */
 fun shareText(context: Context, text: String, title: String? = null) {
@@ -61,15 +66,17 @@ fun SaveToPaletteDialog(colours: List<Colour>, kind: com.wasimaster.wmchroma.dat
     val palettes by rememberQuery(emptyList<Palette>()) { it.palettes() }
     var name by remember { mutableStateOf("") }
     val saved = stringResource(R.string.saved_to)
+    val fallback = stringResource(R.string.palette_default_name)
+    val addTo = stringResource(R.string.save_to_palette)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.save_to_palette)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(name, { name = it.take(80) }, Modifier.weight(1f), singleLine = true, placeholder = { Text(stringResource(R.string.new_palette_name)) })
+                    OutlinedTextField(name, { name = it.take(80) }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.new_palette)) }, placeholder = { Text(stringResource(R.string.new_palette_name)) })
                     TextButton(onClick = {
-                        val n = name.trim().ifEmpty { "Palette" }
+                        val n = name.trim().ifEmpty { fallback }
                         host.write { val id = host.store.createPalette(n, colours, kind = kind); onCreated?.invoke(id) }
                         host.say(saved.format(n)); onDismiss()
                     }) { Text(stringResource(R.string.create)) }
@@ -77,7 +84,7 @@ fun SaveToPaletteDialog(colours: List<Colour>, kind: com.wasimaster.wmchroma.dat
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     items(palettes, key = { it.id }) { p ->
                         Row(
-                            Modifier.fillMaxWidth().clickable {
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = addTo) {
                                 host.write { host.store.addSwatches(p.id, colours) }
                                 host.say(saved.format(p.name)); onDismiss()
                             }.padding(vertical = 10.dp),
@@ -94,6 +101,48 @@ fun SaveToPaletteDialog(colours: List<Colour>, kind: com.wasimaster.wmchroma.dat
     )
 }
 
+/**
+ * Picks where some palettes are kept: a folder there is, a new one by name, or none.
+ * [current] is the folder they are all in now, which is marked.
+ */
+@Composable
+fun FolderDialog(current: Long?, onDismiss: () -> Unit, onNew: (String) -> Unit, onPick: (Long?) -> Unit) {
+    val folders by rememberQuery(emptyList<com.wasimaster.wmchroma.data.Folder>()) { it.folders() }
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.folder_move)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(name, { name = it.take(80) }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.folder_new)) })
+                    TextButton(onClick = { onNew(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) }
+                }
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    item {
+                        FolderRow(stringResource(R.string.folder_none), Icons.Outlined.FolderOpen, current == null) { onPick(null) }
+                    }
+                    items(folders, key = { it.id }) { f ->
+                        FolderRow(f.name, Icons.Outlined.Folder, current == f.id) { onPick(f.id) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun FolderRow(name: String, icon: androidx.compose.ui.graphics.vector.ImageVector, here: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(SquircleShape(12.dp)).selectable(here, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(icon, null, tint = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(name, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
 /** A one-field dialog for a name. */
 @Composable
 fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
@@ -101,7 +150,7 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(text, { text = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true) },
+        text = { OutlinedTextField(text, { text = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.field_name)) }) },
         confirmButton = { TextButton(onClick = { onDone(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
@@ -110,5 +159,6 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
 /** A small swatch row item that opens the detail sheet. */
 @Composable
 fun MiniSwatch(c: Colour, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Swatch(c, modifier.size(40.dp).clickable(onClick = onClick), SquircleShape(10.dp))
+    val p = LocalHost.current.prefs
+    Swatch(c, modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.open_details), onClick = onClick), SquircleShape(10.dp), label = spoken(p, c, nameOf(c)))
 }

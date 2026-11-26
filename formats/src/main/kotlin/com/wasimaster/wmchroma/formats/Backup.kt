@@ -4,8 +4,8 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 
 /**
- * The whole library as one JSON file the person keeps: palettes with their swatches, tags and
- * notes, the tray, history, gradients and portable settings. Colours are written in the space
+ * The whole library as one JSON file the person keeps: palettes with their swatches, tags,
+ * notes and folder, the tray, history, gradients and portable settings. Colours are written in the space
  * they were made in, so nothing is rounded on the way out or back.
  */
 object Backup {
@@ -13,7 +13,7 @@ object Backup {
     const val VERSION = 1
 
     data class Sw(val name: String, val colour: Colour, val locked: Boolean = false, val note: String = "")
-    data class Pal(val name: String, val kind: String, val note: String, val pinned: Boolean, val tags: List<String>, val extra: String, val swatches: List<Sw>)
+    data class Pal(val name: String, val kind: String, val note: String, val pinned: Boolean, val tags: List<String>, val extra: String, val swatches: List<Sw>, val folder: String = "")
     data class Hist(val ts: Long, val colour: Colour, val source: String, val ref: String)
     data class Grad(val name: String, val json: String)
     data class Data(
@@ -43,7 +43,7 @@ object Backup {
             "version" to VERSION,
             "created" to createdAt,
             "palettes" to d.palettes.map { p ->
-                mapOf("name" to p.name, "kind" to p.kind, "note" to p.note, "pinned" to p.pinned, "tags" to p.tags, "extra" to p.extra, "swatches" to p.swatches.map(::sw))
+                mapOf("name" to p.name, "kind" to p.kind, "note" to p.note, "pinned" to p.pinned, "tags" to p.tags, "extra" to p.extra, "swatches" to p.swatches.map(::sw), "folder" to p.folder)
             },
             "tray" to d.tray.map(::sw),
             "history" to d.history.map { h -> mapOf("ts" to h.ts, "colour" to colourJson(h.colour), "source" to h.source, "ref" to h.ref) },
@@ -73,6 +73,7 @@ object Backup {
                 (p["tags"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let(::clean) }.filter { it.isNotBlank() }.take(50),
                 (p["extra"] as? String) ?: "{}",
                 (p["swatches"] as? List<*>).orEmpty().take(Limits.MAX_COLOURS).mapNotNull(::swOf),
+                clean(p["folder"] as? String ?: "").take(80),
             )
         }
         val tray = (m["tray"] as? List<*>).orEmpty().take(1000).mapNotNull(::swOf)

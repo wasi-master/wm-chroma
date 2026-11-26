@@ -64,8 +64,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -124,6 +130,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Sort
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SortByAlpha
 import com.wasimaster.wmsuite.settings.LocalSharedTransition
 import com.wasimaster.wmsuite.settings.ReorderableColumn
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Folder
 
 /**
  * Palettes as the library last listed them, so one opening from its row is drawn from the first
@@ -182,6 +189,7 @@ fun PaletteScreen(id: Long, open: (String) -> Unit, onBack: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var tagging by rememberSaveable { mutableStateOf(false) }
+    var filing by rememberSaveable { mutableStateOf(false) }
     var reordering by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val haptics = rememberHaptics()
@@ -232,6 +240,7 @@ fun PaletteScreen(id: Long, open: (String) -> Unit, onBack: () -> Unit) {
                             NestedMenu(menu, { menu = false }, listOf(
                                 MenuEntry.Item(stringResource(R.string.rename), Icons.Outlined.DriveFileRenameOutline) { renaming = true },
                                 MenuEntry.Item(stringResource(R.string.tags_edit), Icons.Outlined.Sell) { tagging = true },
+                                MenuEntry.Item(stringResource(R.string.folder_move), Icons.Outlined.Folder) { filing = true },
                                 MenuEntry.Item(stringResource(if (pal?.pinned == true) R.string.unpin else R.string.pin), Icons.Outlined.PushPin) { host.write { host.store.setPinned(id, pal?.pinned != true) } },
                                 MenuEntry.Sub(stringResource(R.string.arrange), Icons.Outlined.Sort, children = listOf<MenuEntry>(
                                     MenuEntry.Item(stringResource(R.string.reorder), Icons.Outlined.DragIndicator, enabled = (pal?.swatches?.size ?: 0) > 1) { reordering = true },
@@ -264,7 +273,7 @@ fun PaletteScreen(id: Long, open: (String) -> Unit, onBack: () -> Unit) {
                     Surface(shape = SquircleShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         ReorderableColumn(
                             items = pal.swatches,
-                            label = { it.name.ifEmpty { Formats.Hex.write(it.colour, o) } },
+                            label = { it.name.ifEmpty { spoken(p, it.colour, null) } },
                             onReorder = { list -> host.write { host.store.reorderSwatches(id, list.map { it.id }) } },
                             modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             onDelete = { s -> host.change(removed) { host.store.deleteSwatch(s.id) } },
@@ -297,7 +306,7 @@ fun PaletteScreen(id: Long, open: (String) -> Unit, onBack: () -> Unit) {
                 if (pal.note.isNotBlank() || pal.tags.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
                     Column(Modifier.padding(horizontal = 4.dp)) {
                         if (pal.note.isNotBlank()) Text(pal.note, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.bodyMedium)
-                        if (pal.tags.isNotEmpty()) TagPills(pal.tags, onTag = { tagging = true })
+                        if (pal.tags.isNotEmpty()) TagPills(pal.tags, onTag = { tagging = true }, tagLabel = stringResource(R.string.tags_edit))
                     }
                 }
                 if (list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { EmptyNote(stringResource(R.string.palette_empty)) }
@@ -323,6 +332,7 @@ fun PaletteScreen(id: Long, open: (String) -> Unit, onBack: () -> Unit) {
         host.write { host.store.addSwatch(id, c) }
     }
     CollectedEffect(addKey) { _, c -> host.write { host.store.addSwatch(id, c) } }
+    if (filing && pal != null) MoveToFolder(listOf(pal), onDismiss = { filing = false }) { filing = false }
     if (tagging && pal != null) TagsDialog(pal.tags, { tagging = false }) { tagging = false; host.write { host.store.setTags(id, it) } }
 }
 
@@ -356,10 +366,13 @@ private fun EditableTitle(name: String, modifier: Modifier, editing: Boolean, on
     LaunchedEffect(Unit) { focus.requestFocus() }
     androidx.activity.compose.BackHandler { finish(false) }
     val line = MaterialTheme.colorScheme.primary
+    // A bare field with no label of its own: named for a screen reader.
+    val fieldName = stringResource(R.string.lib_palette_name)
     BasicTextField(
         value, { value = it.copy(text = it.text.take(200)) },
         Modifier
             .fillMaxWidth()
+            .semantics { contentDescription = fieldName }
             .focusRequester(focus)
             .onFocusChanged { if (it.isFocused) focused = true else if (focused) finish(true) }
             .drawWithContent {
@@ -403,7 +416,20 @@ private fun SwatchCell(
     val before = over && (drag.pointer.x - (drag.boundsOf(target)?.left ?: 0f)) < width / 2
     val bar = MaterialTheme.colorScheme.primary
     val hex = Formats.Hex.write(s.colour, o)
-    Column(modifier) {
+    val said = spoken(host.prefs, s.colour, nameOf(s.colour))
+    val openLabel = stringResource(R.string.open_details)
+    val optionsLabel = stringResource(R.string.colour_options)
+    // One stop for a screen reader: the colour as the settings ask, then its own name, with the
+    // swatch's tap and hold and the moves below. The hex alone would be read a letter at a time.
+    Column(
+        modifier.semantics(mergeDescendants = true) {
+            customActions = listOfNotNull(
+                if (canMove && index > 0) CustomAccessibilityAction(left) { onMove(index - 1); true } else null,
+                if (canMove && index < count - 1) CustomAccessibilityAction(right) { onMove(index + 1); true } else null,
+                CustomAccessibilityAction(remove) { host.change(removed) { host.store.deleteSwatch(s.id) }; true },
+            )
+        },
+    ) {
         Box {
             Swatch(
                 s.colour,
@@ -420,13 +446,6 @@ private fun SwatchCell(
                             drawRect(bar, Offset(x, 0f), Size(4.dp.toPx(), size.height))
                         }
                     }
-                    .semantics {
-                        customActions = listOfNotNull(
-                            if (canMove && index > 0) CustomAccessibilityAction(left) { onMove(index - 1); true } else null,
-                            if (canMove && index < count - 1) CustomAccessibilityAction(right) { onMove(index + 1); true } else null,
-                            CustomAccessibilityAction(remove) { host.change(removed) { host.store.deleteSwatch(s.id) }; true },
-                        )
-                    }
                     // Over a colour, a colour from this palette moves there and one from elsewhere is copied in.
                     .dropTarget(target, accept = { it.swatchId != s.id && (it.paletteId != s.paletteId || canMove) }, priority = 1) { orig, at ->
                         onDropHere(orig, at.x < width / 2)
@@ -435,9 +454,9 @@ private fun SwatchCell(
                         { DragOrigin(s.colour, s.id, s.paletteId, removable = true) },
                         onTap = { host.openDetail(s.colour, s.id) },
                         onHold = { menu = true },
+                        tapLabel = openLabel, holdLabel = optionsLabel,
                     ),
                 SquircleShape(16.dp),
-                label = s.name.ifEmpty { Describe.plain(s.colour) },
             )
             NestedMenu(menu, { menu = false }, listOfNotNull(
                 MenuEntry.Item(stringResource(R.string.tray_use), Icons.Outlined.Colorize) { host.session.commit(s.colour); haptics.click(); host.say(sent) },
@@ -451,7 +470,7 @@ private fun SwatchCell(
                 MenuEntry.Item(remove, Icons.Outlined.Delete, danger = true) { haptics.confirm(); host.change(removed) { host.store.deleteSwatch(s.id) } },
             ))
         }
-        Text(hex, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace), maxLines = 1)
+        Text(hex, Modifier.padding(top = 4.dp).clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace), maxLines = 1)
         if (s.name.isNotEmpty()) Text(s.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (naming) NameDialog(stringResource(R.string.swatch_rename), s.name, { naming = false }) { naming = false; host.write { host.store.renameSwatch(s.id, it.trim()) } }
