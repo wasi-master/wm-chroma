@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The web app at wmchroma.pages.dev: the shared screens (:shared) in a browser tab, on
+// The web app at wmchroma.pages.dev/app/: the shared screens (:shared) in a browser tab, on
 // Kotlin/Wasm. This module is the shell around them: storage in sql.js, files, and the page
 // itself (src/wasmJsMain/resources). assemble-site.sh puts its build together with the site's
 // other pages.

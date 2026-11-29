@@ -1,6 +1,6 @@
 # WM Chroma off the phone
 
-Besides Android, WM Chroma runs as a desktop app (macOS, Windows, Linux) and as a web app at wmchroma.pages.dev. Both use the phone's colour maths, file formats, database code and screens.
+Besides Android, WM Chroma runs as a desktop app (macOS, Windows, Linux) and as a web app at wmchroma.pages.dev/app/. Both use the phone's colour maths, file formats, database code and screens.
 
 | App | Built with | Where the palettes are kept |
 |---|---|---|
@@ -60,7 +60,7 @@ The desktop and web modules are part of the build by default. `-Pwm.kmp.targets=
 sh web/assemble-site.sh
 ```
 
-The last command needs the web build. It puts the web app together with the share page (`/p`), the privacy page and `.well-known/assetlinks.json` in `web/build/site`, the folder to deploy to the Cloudflare Pages project `wmchroma`. It stops if a required file is missing or a file is over Pages' 25 MiB limit.
+The last command needs the web build. It makes `web/build/site`, the folder to deploy to the Cloudflare Pages project `wmchroma`. The homepage, share page (`/p`), privacy page and `.well-known/assetlinks.json` are copied from `site/` unchanged, and the web app goes in `/app/`. It stops if a required file is missing or a file is over Pages' 25 MiB limit. `web/pages/sw.js` goes at the root. It removes the service worker left from the few minutes when the app was at `/`.
 
 `desktop/tools/make_icons.py` makes the desktop icons from the phone's store icon and needs Pillow.
 
@@ -84,8 +84,8 @@ For a development run on separate data, start the app's JVM with `-Dwmchroma.dat
 - The database is kept in the browser's private file system, or in IndexedDB where the browser can't write files there. It is saved at most 3 seconds after a change, and again when the page is hidden. Settings are in `localStorage`.
 - The app runs in one tab at a time, and a second tab offers to take over. Browsers without Web Locks run it in every tab.
 - Clearing the site's data deletes the palettes. Back up library, on the Import screen, saves them to a file.
-- A service worker keeps the app's files for offline use. It leaves `/p`, `/privacy` and `/.well-known` to the network.
-- `web/pages/_headers` sets a strict content security policy for the whole site, with a looser one for the app and another for its service worker. Cloudflare Pages joins the values when several rules set the same header, so the narrower rules remove the header before setting it again. Keep them below `/*`.
+- A service worker keeps the app's files for offline use. It only handles files in `/app/`, so the homepage, `/p`, `/privacy` and `/.well-known` never go through it. A missing file gets the homepage with status 200, so the worker keeps an HTML response only for the app's own page.
+- `site/_headers` sets a strict content security policy for the whole site. `web/pages/_headers` is added after it, with a looser policy for the app and another for its service worker. Cloudflare Pages joins the values when several rules set the same header, so the narrower rules remove the header before setting it again. Keep them below `/*`.
 - For a character its built-in font lacks, Compose tries to download a font from Google Fonts. The content security policy blocks that, so the character shows as a box. `web/tools/make_symbols.py` draws `symbols.ttf`, a small font with the symbols the app's own text uses, and the app loads it before its first screen. If you add a symbol to the app's text, add it there too. Emoji, and scripts such as Chinese, still show as boxes in palette names.
 - The web build turns on Kotlin's array range checks. Without them, reading past the end of an array stops the app and can't be caught, so a damaged file could crash the app instead of being rejected.
 

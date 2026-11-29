@@ -173,7 +173,7 @@ private fun FrameWindowScope.AppMenuBar(onQuit: () -> Unit) {
             )
         }
         Menu("Help", mnemonic = 'H') {
-            Item("WM Chroma on the web", onClick = { Wiring.platform.openUrl("https://wmchroma.pages.dev") })
+            Item("WM Chroma on the web", onClick = { Wiring.platform.openUrl("https://wmchroma.pages.dev/app/") })
             if (!mac) Item("About WM Chroma", onClick = { open("settings/about") })
         }
     }
