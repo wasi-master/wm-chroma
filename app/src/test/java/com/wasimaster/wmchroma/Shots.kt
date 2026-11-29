@@ -195,16 +195,17 @@ class Shots {
     /** The live loupe's overlay, drawn on its own over a soft gradient, upright and turned over. */
     @Test fun loupe() {
         val ctx = RuntimeEnvironment.getApplication()
-        val n = com.wasimaster.wmchroma.loupe.LoupeView.GRID
-        val px = IntArray(n * n) { i -> val r = i / n; val c = i % n; android.graphics.Color.rgb(40 + c * 18, 90 + r * 12, 160) }
+        val n = com.wasimaster.wmchroma.loupe.LoupeView.READ
+        val px = IntArray(n * n) { i -> val r = i / n; val c = i % n; android.graphics.Color.rgb(40 + c * 4, 90 + r * 3, 160) }
         for (flip in listOf(false, true)) {
             val v = com.wasimaster.wmchroma.loupe.LoupeView(ctx, object : com.wasimaster.wmchroma.loupe.LoupeView.Listener {
                 override fun onMove(dx: Float, dy: Float) {}
+                override fun onZoom(across: Int) {}
                 override fun onKeep() {}
                 override fun onClose() {}
-            })
+            }, com.wasimaster.wmchroma.loupe.LoupeView.DEFAULT_ACROSS)
             v.flipped = flip
-            v.show(px, "#8496a0", "Blue Slate")
+            v.show(px, "#8496a0", "Blue Slate", "Blue Slate")
             v.measure(0, 0); v.layout(0, 0, v.widthPx, v.heightPx)
             val bmp = android.graphics.Bitmap.createBitmap(v.widthPx, v.heightPx, android.graphics.Bitmap.Config.ARGB_8888)
             v.draw(android.graphics.Canvas(bmp))
