@@ -39,12 +39,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
-import com.wasimaster.wmchroma.compat.LocalContext
-import com.wasimaster.wmchroma.shell.PhoneFilter
-import com.wasimaster.wmchroma.shell.SecureSettings
-import com.wasimaster.wmchroma.system.FilterNote
-import com.wasimaster.wmchroma.ui.common.openSystemSettings
-import com.wasimaster.wmchroma.ui.common.rememberShellReady
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -178,7 +172,6 @@ fun VisionScreen(onBack: () -> Unit) {
                 }
                 Switch(on, onCheckedChange = null)
             }
-            PhoneRow(kind)
         }
         // With room beside them, the kind and its settings sit on one side and what they show on the other.
         if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
@@ -207,50 +200,3 @@ private fun Bands(colours: List<androidx.compose.ui.graphics.Color>, said: Strin
         for (c in colours) Box(Modifier.weight(1f).height(64.dp).background(c))
     }
 }
-
-/**
- * The same simulation over every app, through Android's own display daltonizer. Needs Shizuku,
- * root, or the secure-settings grant; without one the row says so and opens the System page.
- */
-@Composable
-private fun PhoneRow(kind: String) {
-    val host = LocalHost.current
-    val context = LocalContext.current
-    val haptics = rememberHaptics()
-    val scope = rememberCoroutineScope()
-    val ready = rememberShellReady() || SecureSettings.direct(context)
-    val showing by PhoneFilter.showing.collectAsState()
-    LaunchedEffect(Unit) { PhoneFilter.current(context) }
-    var busy by remember { mutableStateOf(false) }
-    val failed = stringResource(R.string.system_failed)
-    val setUp = stringResource(R.string.vision_phone_setup)
-    fun turn(on: Boolean) {
-        haptics.click()
-        busy = true
-        scope.launch {
-            // One simulation at a time: the in-app preview on top of the phone's would double it.
-            if (on) host.prefs[S.vision] = "none"
-            val ok = if (on) PhoneFilter.set(context, kind) else PhoneFilter.off(context)
-            FilterNote.sync(context)
-            busy = false
-            if (!ok) host.say(failed)
-        }
-    }
-    // Until it can be turned on, the row is a way to the System page rather than a switch.
-    Row(
-        Modifier.fillMaxWidth().coachTarget("vision-phone")
-            .then(if (ready) Modifier.toggleable(showing == kind, enabled = !busy, role = Role.Switch) { turn(it) } else Modifier.clickable(role = Role.Button, onClickLabel = setUp) { openSystemSettings() })
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.vision_phone), style = MaterialTheme.typography.titleSmall)
-            Text(
-                stringResource(if (ready) R.string.vision_phone_sum else R.string.vision_phone_need),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(showing == kind, onCheckedChange = null, enabled = !busy, modifier = if (ready) Modifier else Modifier.clearAndSetSemantics {})
-    }
-}
-

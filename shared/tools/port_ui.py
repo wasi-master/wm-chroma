@@ -138,7 +138,7 @@ FILES = {
         "BlendTools", "ChartSamples", "ChartScreen", "CodeThemeScreen", "ContrastPartners", "ContrastScreen",
         "DailyScreen", "FixClashes", "GameScreen", "GamutScreen", "Guides", "HarmonyScreen",
         "LabReplace", "LabScreen", "LabTours", "MixScreen", "MoreGames", "PlaygroundDemos", "PlaygroundScreen", "PlaygroundShuffle",
-        "TrySheet", "VisionAll", "VisionScreen",
+        "TrySheet", "VisionAll",
     )},
     APP + "ui/lab/ColourChooser.kt": [
         # A photo and the screen; there is no live camera here.
@@ -281,6 +281,11 @@ FILES = {
         swap('        wallpaper?.let { Triple("wallpaper", R.string.theme_from_wallpaper, Colour.fromArgb(it)) },\n', ""),
         swap("            if (SystemColours.supported) PhoneColours(if (fromSet) trio[0].toArgb() else seed, variant, fromSet)\n", ""),
         drop("/**\n * Hands the seed and style to the phone itself", "/** Common components drawn in [cs]"),
+    ],
+    APP + "ui/lab/VisionScreen.kt": [
+        # The filter over every app is the phone's.
+        swap("            PhoneRow(kind)\n", ""),
+        end_at("/**\n * The same simulation over every app, through Android's own display daltonizer."),
     ],
     APP + "ui/lab/WallpaperScreen.kt": [
         swap("import com.wasimaster.wmchroma.ui.common.png\n", ""),
