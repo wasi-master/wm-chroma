@@ -84,6 +84,7 @@ For a development run on separate data, start the app's JVM with `-Dwmchroma.dat
 - Clearing the site's data deletes the palettes. Back up library, on the Import screen, saves them to a file.
 - A service worker keeps the app's files for offline use. It leaves `/p`, `/privacy` and `/.well-known` to the network.
 - `web/pages/_headers` sets a strict content security policy for the whole site, with a looser one for the app and another for its service worker. Cloudflare Pages joins the values when several rules set the same header, so the narrower rules remove the header before setting it again. Keep them below `/*`.
+- For a character its built-in font lacks, Compose tries to download a font from Google Fonts. The content security policy blocks that, so the character shows as a box. `web/tools/make_symbols.py` draws `symbols.ttf`, a small font with the symbols the app's own text uses, and the app loads it before its first screen. If you add a symbol to the app's text, add it there too. Emoji, and scripts such as Chinese, still show as boxes in palette names.
 - The web build turns on Kotlin's array range checks. Without them, reading past the end of an array stops the app and can't be caught, so a damaged file could crash the app instead of being rejected.
 
 ## What only the phone has

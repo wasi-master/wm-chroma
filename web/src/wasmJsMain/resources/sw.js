@@ -10,7 +10,7 @@
 
 const CACHE = 'wm-chroma-v1';
 const SHELL = ['./', 'manifest.webmanifest', 'wmshell.js', 'wmchroma.js', 'sql-wasm.js', 'sql-wasm.wasm', 'icon.svg',
-    'assets/colornames.bin', 'assets/xkcdnames.txt'];
+    'assets/colornames.bin', 'assets/xkcdnames.txt', 'assets/symbols.ttf'];
 const PAGES = /^\/(p|p\.html|privacy|\.well-known)(\/|$)/;
 
 self.addEventListener('install', (event) => {

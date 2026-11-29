@@ -14,7 +14,7 @@ cp -R "$app/." "$out/"
 cp -R site/p.html site/privacy site/.well-known "$out/"
 cp web/pages/_headers web/pages/404.html "$out/"
 
-for f in index.html wmshell.js wmchroma.js sw.js sql-wasm.js sql-wasm.wasm assets/colornames.bin assets/xkcdnames.txt p.html privacy/index.html .well-known/assetlinks.json _headers 404.html; do
+for f in index.html wmshell.js wmchroma.js sw.js sql-wasm.js sql-wasm.wasm assets/colornames.bin assets/xkcdnames.txt assets/symbols.ttf p.html privacy/index.html .well-known/assetlinks.json _headers 404.html; do
     [ -f "$out/$f" ] || { echo "Missing from the site: $f" >&2; exit 1; }
 done
 # Pages refuses a file over 25 MiB.
