@@ -12,7 +12,8 @@ import kotlin.math.sqrt
  * most vivid colour sRGB has there. Saturation and value run from 0 to 1; the hue is OKLCH's.
  *
  * After "Okhsv and Okhsl" (2021), which is MIT licensed. The numbers in [maxSaturation] are his
- * fit to sRGB's edge, so this is sRGB's alone: a colour outside sRGB lands past 1.
+ * fit to sRGB's edge, so this is sRGB's alone: a colour outside sRGB lands past 1. [Okhsl] is
+ * the other half of the same work and shares the sums here; his licence is in full in its file.
  */
 object Okhsv {
     private const val K1 = 0.206
@@ -21,8 +22,8 @@ object Okhsv {
     private const val S0 = 0.5
 
     /** OKLab lightness to the lightness a person would call even, close to CIE L. */
-    private fun toe(x: Double) = 0.5 * (K3 * x - K1 + sqrt((K3 * x - K1) * (K3 * x - K1) + 4 * K2 * K3 * x))
-    private fun toeInv(x: Double) = (x * x + K1 * x) / (K3 * (x + K2))
+    internal fun toe(x: Double) = 0.5 * (K3 * x - K1 + sqrt((K3 * x - K1) * (K3 * x - K1) + 4 * K2 * K3 * x))
+    internal fun toeInv(x: Double) = (x * x + K1 * x) / (K3 * (x + K2))
 
     /** The largest chroma over lightness sRGB reaches along the unit hue vector (a, b). */
     private fun maxSaturation(a: Double, b: Double): Double {
@@ -55,7 +56,7 @@ object Okhsv {
     }
 
     /** The most vivid sRGB colour at this hue, as chroma over lightness (S) and over 1 − lightness (T). */
-    private fun cusp(a: Double, b: Double, lin: DoubleArray): Pair<Double, Double> {
+    internal fun cusp(a: Double, b: Double, lin: DoubleArray): Pair<Double, Double> {
         val sCusp = maxSaturation(a, b)
         linear(1.0, sCusp * a, sCusp * b, lin)
         val l = cbrt(1 / max(lin[0], max(lin[1], lin[2])))
@@ -63,7 +64,7 @@ object Okhsv {
         return c / l to c / (1 - l)
     }
 
-    private fun linear(l: Double, a: Double, b: Double, out: DoubleArray) {
+    internal fun linear(l: Double, a: Double, b: Double, out: DoubleArray) {
         Convert.oklabToXyz(l, a, b, out)
         Convert.mul(Convert.XYZ_TO_LIN_SRGB, out[0], out[1], out[2], out)
     }

@@ -3,11 +3,14 @@ package com.wasimaster.wmchroma.tiles
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import com.wasimaster.wmchroma.MainActivity
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.ScreenPickActivity
@@ -15,9 +18,39 @@ import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.ui.common.copyFormat
 import com.wasimaster.wmchroma.ui.common.formatOptions
 
+/**
+ * Whether the Pick tile is in Quick Settings. Android has no call that answers this, so the tile
+ * says so itself: when it is added, when it is removed, and each time the shade shows it. A tile
+ * added before this was kept is learned the first time the shade opens or Add tile is tapped.
+ */
+object PickTileState {
+    private const val FILE = "tiles"
+    private const val KEY = "pick_added"
+    @Volatile private var state: MutableState<Boolean>? = null
+
+    private fun state(context: Context): MutableState<Boolean> = state ?: synchronized(this) {
+        state ?: mutableStateOf(context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY, false)).also { state = it }
+    }
+
+    /** Read in a composable, it redraws when the tile is added or removed. */
+    fun added(context: Context): Boolean = state(context).value
+
+    fun set(context: Context, added: Boolean) {
+        val s = state(context)
+        if (s.value == added) return
+        s.value = added
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY, added).apply()
+    }
+}
+
 /** Quick Settings: pick a colour from whatever is on screen. */
 class PickTileService : TileService() {
+    override fun onTileAdded() = PickTileState.set(this, true)
+
+    override fun onTileRemoved() = PickTileState.set(this, false)
+
     override fun onStartListening() {
+        PickTileState.set(this, true)
         qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }
     }
 

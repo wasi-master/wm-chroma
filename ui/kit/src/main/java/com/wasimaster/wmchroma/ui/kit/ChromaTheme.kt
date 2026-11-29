@@ -230,6 +230,9 @@ fun ChromaTheme(look: LookSpec, applyToWindow: Boolean = true, content: @Composa
         val target = MaterialTheme.colorScheme
         val shown = glidingScheme(target, look.follow && look.look == Look.ACTIVE)
         val shapes = remember(look.corner) { shapesFor(look.corner) }
+        // Read by every SquircleShape made below; set before any of them is composed.
+        val cornerScale = look.corner / Corners.DEFAULT.toFloat()
+        if (Corners.scale != cornerScale) Corners.scale = cornerScale
         val extra = remember(isDark) { chromaColors(isDark) }
         MaterialTheme(colorScheme = shown, typography = MaterialTheme.typography, shapes = shapes) {
             CompositionLocalProvider(

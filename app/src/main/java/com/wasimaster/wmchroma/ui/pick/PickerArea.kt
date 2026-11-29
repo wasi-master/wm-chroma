@@ -57,17 +57,21 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** The kind of area a picker shows; none for RGB, which is sliders alone. The planes share one, so a switch between two of them morphs in place. */
+/**
+ * The kind of area a picker shows; none for RGB, which is sliders alone. The planes share one, so
+ * a switch between two of them morphs in place; the two cuts with hue across share another.
+ */
 private val Picker.area: String?
     get() = when {
         plane != null -> "plane"
+        slice != null -> "slice"
         this == Picker.WHEEL -> "wheel"
         this == Picker.GRID -> "grid"
         else -> null
     }
 
 /** The areas with a round thumb, which a switch between them carries from one to the other. */
-private val ROUND_THUMBS = setOf("wheel", "plane")
+private val ROUND_THUMBS = setOf("wheel", "plane", "slice")
 
 /** One area while it is on screen: the picker it shows, which switch brought it, and what it hands on. */
 private class AreaLayer(val area: String, var picker: Picker, val id: Int) {

@@ -66,6 +66,7 @@ import com.wasimaster.wmchroma.ui.lab.ToolNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 @Composable
 private fun reasonText(r: Reason): String = stringResource(
@@ -138,8 +139,8 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.import_open)) }
-                    FilledTonalButton(onClick = { open("capture/scan") }) { Text(stringResource(R.string.import_scan)) }
+                    Button(onClick = { picker.launch(arrayOf("*/*")) }, shape = Corners.pill) { Text(stringResource(R.string.import_open)) }
+                    FilledTonalButton(onClick = { open("capture/scan") }, shape = Corners.pill) { Text(stringResource(R.string.import_scan)) }
                 }
                 ToolNote(stringResource(R.string.import_kinds))
             }
@@ -156,7 +157,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                         backup = null
                         val code = ShareCode.decode(text)
                         show(if (code != null) ReadResult.Ok(listOf(code)) else PaletteFiles.readText(text, pastedName))
-                    }) { Text(stringResource(R.string.import_find)) }
+                    }, shape = Corners.pill) { Text(stringResource(R.string.import_find)) }
                 }
             }
             problem?.let { p -> item { Text(reasonText(p), Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
@@ -178,7 +179,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                                 val data = b; backup = null
                                 host.write { BackupIo.restore(host.store, host.prefs, data, withSettings) }
                                 host.say(restoredWord)
-                            }, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.backup_restore)) }
+                            }, Modifier.padding(top = 8.dp), shape = Corners.pill) { Text(stringResource(R.string.backup_restore)) }
                         }
                     }
                 }
@@ -215,7 +216,7 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                         host.say(context.resources.getQuantityString(R.plurals.import_saved_n, pick.size, pick.size))
                         found.clear(); chosen.clear()
                         if (!ref) open("library")
-                    }) { Text(stringResource(R.string.import_save)) }
+                    }, shape = Corners.pill) { Text(stringResource(R.string.import_save)) }
                 }
             }
             item { ToolHeading(R.string.backup_title) }
@@ -227,8 +228,8 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
                             val bytes = withContext(Dispatchers.IO) { BackupIo.write(host.store, host.prefs) }
                             saver(OutFile("wm-chroma-backup-${java.time.LocalDate.now()}.json", "application/json", bytes))
                         }
-                    }) { Text(stringResource(R.string.backup_save)) }
-                    OutlinedButton(onClick = { picker.launch(arrayOf("application/json", "*/*")) }) { Text(stringResource(R.string.backup_open)) }
+                    }, shape = Corners.pill) { Text(stringResource(R.string.backup_save)) }
+                    OutlinedButton(onClick = { picker.launch(arrayOf("application/json", "*/*")) }, shape = Corners.pill) { Text(stringResource(R.string.backup_open)) }
                 }
             }
         }

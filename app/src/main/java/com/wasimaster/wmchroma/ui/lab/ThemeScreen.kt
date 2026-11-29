@@ -1,5 +1,9 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -87,6 +91,7 @@ import com.wasimaster.wmchroma.PhoneColoursNotice
 import com.wasimaster.wmchroma.Wiring
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /**
  * A whole Material 3 colour scheme from one seed: the editor's colour, the tray's first colour
@@ -179,7 +184,7 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
             val code = remember(f, light, darkS) { ThemeCode.write(f, light, darkS, name) }
             CodeBlock(code, Modifier.padding(16.dp), maxHeight = 320.dp, onCopy = { haptics.confirm(); host.copy(code, f.fileName) })
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { shareFile(context, OutFile(f.fileName, "text/plain", code.toByteArray()), f.label) }) { Text(stringResource(R.string.share)) }
+                FilledTonalButton(onClick = { shareFile(context, OutFile(f.fileName, "text/plain", code.toByteArray()), f.label) }, shape = Corners.pill) { Text(stringResource(R.string.share)) }
                 OutlinedButton(onClick = {
                     val roles = listOf(Role.PRIMARY, Role.SECONDARY, Role.TERTIARY, Role.ERROR, Role.SURFACE, Role.ON_SURFACE, Role.OUTLINE)
                     host.write {
@@ -187,7 +192,7 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
                         host.store.createPalette(title, l, kind = Kind.THEME, names = roles.map { "${it.id} light" } + roles.map { "${it.id} dark" })
                     }
                     host.say(saved)
-                }) { Text(stringResource(R.string.save)) }
+                }, shape = Corners.pill) { Text(stringResource(R.string.save)) }
             }
             if (SystemColours.supported) PhoneColours(if (fromSet) trio[0].toArgb() else seed, variant, fromSet)
         }
@@ -245,12 +250,12 @@ private fun PhoneColours(seed: Int, variant: Variant, fromSet: Boolean) {
             if (!ready) { openSystemSettings(); return@Button }
             haptics.confirm()
             run(restore = false)
-        }) {
+        }, shape = Corners.pill) {
             Box(Modifier.size(16.dp).clip(CircleShape).background(Color(seed)).border(1.dp, MaterialTheme.colorScheme.onPrimary, CircleShape))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (ready) R.string.theme_phone_apply else R.string.page_system))
         }
-        if (changed == true) OutlinedButton(enabled = !busy, onClick = { run(restore = true) }) { Text(stringResource(R.string.phone_colours_restore)) }
+        if (changed == true) OutlinedButton(enabled = !busy, onClick = { run(restore = true) }, shape = Corners.pill) { Text(stringResource(R.string.phone_colours_restore)) }
     }
 }
 
@@ -274,8 +279,8 @@ private fun Preview(cs: ColorScheme) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {}, still) { Text(stringResource(R.string.theme_sample_primary)) }
-                FilledTonalButton(onClick = {}, still) { Text(stringResource(R.string.theme_sample_tonal)) }
+                Button(onClick = {}, still, shape = Corners.pill) { Text(stringResource(R.string.theme_sample_primary)) }
+                FilledTonalButton(onClick = {}, still, shape = Corners.pill) { Text(stringResource(R.string.theme_sample_tonal)) }
                 Checkbox(true, {}, still)
                 Switch(true, {}, still)
             }
@@ -314,13 +319,14 @@ private fun Roles(s: Scheme) {
                     // "primaryContainer" read as words, "primary container", then the colour.
                     val words = bg.id.replace(Regex("[A-Z]")) { " " + it.value.lowercase() }
                     val said = stringResource(R.string.theme_role_said, words, spoken(host.prefs, c, nameOf(c)))
+                    val spot = rememberFlightSpot()
                     Column(
-                        Modifier.weight(1f).clip(SquircleShape(12.dp)).background(Color(s[bg]))
+                        Modifier.weight(1f).flightSwatch(spot, 12.dp).flightPress(spot, c).clip(SquircleShape(12.dp)).background(Color(s[bg]))
                             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.open_details)) { host.openDetail(c) }
                             .clearAndSetSemantics { contentDescription = said }.padding(10.dp),
                     ) {
                         Text(bg.id, color = Color(s[fg]), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
-                        Text(Formats.Hex.write(Colour.fromArgb(s[bg])), color = Color(s[fg]).copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                        Text(Formats.Hex.write(c), Modifier.flightLabel(spot, Formats.Hex.write(c), Color(s[fg]).copy(alpha = 0.85f)), color = Color(s[fg]).copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

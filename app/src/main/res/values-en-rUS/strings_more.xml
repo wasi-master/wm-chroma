@@ -8,7 +8,7 @@
     <string name="previous_colour">Previous color, %1$s. Tap to go back to it</string>
     <string name="tile_camera">Camera color</string>
     <string name="probe_count">Colors: %1$d</string>
-    <string name="loupe_running_text">Drag it over anything. The tick keeps the color, the cross or Stop closes it</string>
+    <string name="loupe_running_text">Drag it over anything. While you drag, slide a second finger on it up or down to zoom. The tick keeps the color, the cross or Stop closes it</string>
     <string name="capture_wallpaper">Wallpaper colors</string>
     <string name="capture_wallpaper_sum">The colors your phone takes from its wallpaper, saved as a palette</string>
     <string name="capture_wallpaper_none">This phone doesn\'t report colors for its wallpaper</string>

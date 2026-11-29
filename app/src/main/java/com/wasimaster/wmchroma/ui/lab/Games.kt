@@ -86,6 +86,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.random.Random
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** How close a guess came, from 0 to 100: 100 at no visible difference, 0 at ΔE 2000 of 25 or more. */
 fun closeness(target: Colour, guess: Colour): Int = (100 - Difference.de2000(target, guess) * 4).roundToInt().coerceIn(0, 100)
@@ -203,7 +204,7 @@ fun OddOneOutGame() {
         )
         if (over) {
             Text(stringResource(R.string.game_odd_gap, "%.1f".format(java.util.Locale.ROOT, Difference.de2000(round.base, round.odd))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { seed = System.nanoTime(); level = 0; over = false; haptics.click() }, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.game_again_play)) }
+            Button(onClick = { seed = System.nanoTime(); level = 0; over = false; haptics.click() }, Modifier.padding(top = 8.dp), shape = Corners.pill) { Text(stringResource(R.string.game_again_play)) }
         }
     }
     }
@@ -264,8 +265,8 @@ fun RgbGuessGame() {
                 )
                 if (shown) Text(stringResource(R.string.game_answer, Formats.Hex.write(target)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!shown) Button(onClick = { shown = true; val s = closeness(target, guess); keep(s); if (s >= 80) haptics.confirm() else haptics.reject() }) { Text(stringResource(R.string.game_reveal)) }
-            else OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+            if (!shown) Button(onClick = { shown = true; val s = closeness(target, guess); keep(s); if (s >= 80) haptics.confirm() else haptics.reject() }, shape = Corners.pill) { Text(stringResource(R.string.game_reveal)) }
+            else OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
         }
     }
 }
@@ -279,7 +280,8 @@ fun MemoryGame() {
     var phase by rememberSaveable(seed) { mutableIntStateOf(0) } // 0 look, 1 make, 2 result
     // Three seconds, or longer where the phone's accessibility settings ask for more time to act.
     val look = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(3000, containsText = true, containsControls = true) ?: 3000L
-    val seconds = ((look + 999) / 1000).toInt()
+    // "No limit" comes back as the largest Long, which would overflow: an hour, with Ready to end it, stands in.
+    val seconds = ((look.coerceIn(0L, 3_600_000L) + 999) / 1000).toInt()
     var left by remember(seed) { mutableIntStateOf(seconds) }
     var mine by remember(seed) { mutableStateOf(Colour(Space.HSV, Random(seed + 1).nextDouble(360.0), 0.5, 0.6)) }
     val (best, keep) = rememberBest("best_memory")
@@ -329,9 +331,9 @@ fun MemoryGame() {
                 )
             }
             when (phase) {
-                0 -> OutlinedButton(onClick = { phase = 1; haptics.tick() }) { Text(stringResource(R.string.game_memory_ready)) }
-                1 -> Button(onClick = { phase = 2; val s = closeness(target, mine); keep(s); if (s >= 80) haptics.confirm() else haptics.reject() }) { Text(stringResource(R.string.game_reveal)) }
-                2 -> OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+                0 -> OutlinedButton(onClick = { phase = 1; haptics.tick() }, shape = Corners.pill) { Text(stringResource(R.string.game_memory_ready)) }
+                1 -> Button(onClick = { phase = 2; val s = closeness(target, mine); keep(s); if (s >= 80) haptics.confirm() else haptics.reject() }, shape = Corners.pill) { Text(stringResource(R.string.game_reveal)) }
+                2 -> OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
                 else -> {}
             }
         }
@@ -390,7 +392,7 @@ fun NameItGame() {
                     if (i == round.right) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 }
                 },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).semantics { if (state != null) stateDescription = state },
-                border = androidx.compose.foundation.BorderStroke(if (done && (i == round.right || i == chosen)) 2.dp else 1.dp, border),
+                border = androidx.compose.foundation.BorderStroke(if (done && (i == round.right || i == chosen)) 2.dp else 1.dp, border), shape = Corners.pill
             ) {
                 if (state != null) Icon(if (i == round.right) Icons.Outlined.Check else Icons.Outlined.Close, null, Modifier.padding(end = 6.dp).size(18.dp))
                 Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -402,7 +404,7 @@ fun NameItGame() {
                 when { c == null -> stringResource(R.string.guess_streak, streak, best); c == round.right -> stringResource(R.string.game_right_streak, streak); else -> stringResource(R.string.game_wrong_was, round.options[round.right]) },
                 Modifier.weight(1f).semantics { if (c != null) liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium,
             )
-            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
         }
     }
 }
@@ -474,7 +476,7 @@ fun LighterGame() {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OptionVerdict(chosen, right, streak, best, Modifier.weight(1f))
-            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
         }
     }
 }
@@ -502,7 +504,7 @@ fun ComplementGame() {
         ColourOptions(options, chosen, right) { i -> chosen = i; if (i == right) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 } }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OptionVerdict(chosen, right, streak, best, Modifier.weight(1f))
-            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
         }
     }
 }
@@ -535,6 +537,28 @@ private fun OptionVerdict(chosen: Int?, right: Int, streak: Int, best: Int, modi
     )
 }
 
+/**
+ * Two paints, four colours and which of them the paints make. The others are the same paints mixed
+ * as light and leaning to each side. Paints are drawn again while one of those is too near the
+ * answer to tell apart.
+ */
+fun makeMixRound(seed: Long): Triple<Pair<Colour, Colour>, List<Colour>, Int> {
+    val r = Random(seed)
+    fun paint() = Colour(Space.OKLCH, 0.45 + r.nextDouble(0.4), 0.08 + r.nextDouble(0.1), r.nextDouble(360.0)).mapped()
+    var tries = 0
+    while (true) {
+        val a = paint(); val b = paint()
+        val mix = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 1.0, b to 1.0))
+        val light = com.wasimaster.wmchroma.engine.mix.Mix.lerp(a, b, 0.5, Space.SRGB)
+        val leanA = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 3.0, b to 1.0))
+        val leanB = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 1.0, b to 3.0))
+        val wrong = listOf(light, leanA, leanB)
+        if (wrong.any { Difference.de2000(mix, it) < 2.0 } && ++tries < 100) continue
+        val options = (wrong + mix).shuffled(r)
+        return Triple(a to b, options, options.indexOf(mix))
+    }
+}
+
 /** Two paints, mixed half and half: which of four colours do they make? */
 @Composable
 fun MixGuessGame() {
@@ -543,18 +567,7 @@ fun MixGuessGame() {
     var streak by rememberSaveable { mutableIntStateOf(0) }
     var chosen by remember(seed) { mutableStateOf<Int?>(null) }
     val (best, keep) = rememberBest("best_mixguess")
-    val round = remember(seed) {
-        val r = Random(seed)
-        fun paint() = Colour(Space.OKLCH, 0.45 + r.nextDouble(0.4), 0.08 + r.nextDouble(0.1), r.nextDouble(360.0)).mapped()
-        val a = paint(); val b = paint()
-        val mix = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 1.0, b to 1.0))
-        // Wrong answers: the same two mixed as light, and two mixes leaning to one side.
-        val light = com.wasimaster.wmchroma.engine.mix.Mix.lerp(a, b, 0.5, Space.SRGB)
-        val leanA = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 3.0, b to 1.0))
-        val leanB = com.wasimaster.wmchroma.engine.mix.Mix.paint(listOf(a to 1.0, b to 3.0))
-        val opts = listOf(mix, light, leanA, leanB).shuffled(r)
-        Triple(a to b, opts, opts.indexOf(mix))
-    }
+    val round = remember(seed) { makeMixRound(seed) }
     val (paints, options, right) = round
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text(stringResource(R.string.game_mixguess_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -568,7 +581,7 @@ fun MixGuessGame() {
         ColourOptions(options, chosen, right) { i -> chosen = i; if (i == right) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 } }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OptionVerdict(chosen, right, streak, best, Modifier.weight(1f))
-            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+            Button(enabled = chosen != null, onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
         }
     }
 }

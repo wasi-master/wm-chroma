@@ -24,6 +24,7 @@ import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.make.Generator
+import com.wasimaster.wmchroma.settings.S
 import java.time.LocalDate
 import com.wasimaster.wmchroma.ui.common.copyFormat
 import com.wasimaster.wmchroma.ui.common.formatOptions
@@ -92,7 +93,7 @@ class LastColourProvider : AppWidgetProvider() {
     companion object {
         fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val c = Wiring.session(context).committed
-            val name = Wiring.names.value.takeIf { it.size > 0 }?.nearest(c)?.firstOrNull()?.name
+            val name = Wiring.namesFor(Wiring.nameChoice(Wiring.prefs(context)))?.nearest(c)?.firstOrNull()?.name
             val ink = inkOn(c)
             val hex = Formats.Hex.write(c)
             for (id in ids) {
@@ -191,7 +192,7 @@ class TodayProvider : AppWidgetProvider() {
 }
 
 /** A colour as a screen reader should hear it on a widget, by the app's setting: never the hex spelt out unless asked for. */
-internal fun said(context: Context, c: Colour, name: String? = Wiring.names.value.takeIf { it.size > 0 }?.nearest(c)?.firstOrNull()?.name): String =
+internal fun said(context: Context, c: Colour, name: String? = Wiring.namesFor(Wiring.nameChoice(Wiring.prefs(context)))?.nearest(c)?.firstOrNull()?.name): String =
     spoken(Wiring.prefs(context), c, name)
 
 /** Redraws both widgets where they are placed; does nothing when none is. Call off the main thread. */

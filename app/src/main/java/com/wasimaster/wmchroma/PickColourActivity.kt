@@ -38,11 +38,7 @@ class PickColourActivity : ComponentActivity() {
 
     private fun done(c: Colour, alpha: Boolean) {
         val prefs = Wiring.prefs(this)
-        val name = when (prefs[S.names]) {
-            "off" -> null
-            "css" -> Wiring.cssNames.nearest(c).firstOrNull()?.name
-            else -> { Wiring.loadNames(this); Wiring.names.value.nearest(c).firstOrNull()?.name }
-        }
+        val name = Wiring.chosenNames(this)?.nearest(c)?.firstOrNull()?.name
         // Picked in the picker, so it goes into history as any pick in the editor does.
         val store = Wiring.store(this)
         val coalesce = if (prefs[S.historyCoalesce]) 60_000L else 0L

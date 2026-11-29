@@ -118,6 +118,13 @@ private fun inkOn(c: Colour, apca: Boolean, was: Colour?): Colour {
     return if (clear) best else was
 }
 
+/**
+ * [c] as contrast should measure it: the 8-bit colour that is shown and copied. A drag that stops
+ * a hair short of white still reads #FFFFFF, and on black that should read 21.00:1, not 20.99:1.
+ * A colour past sRGB is left as it is; the measures map it into sRGB themselves.
+ */
+internal fun measured(c: Colour): Colour = if (c.inGamut()) Colour.fromArgb(c.toArgb()) else c
+
 /** The ratio cut, never rounded, to [places] decimals, so a fail never shows as a pass. */
 private fun ratioText(r: Double, places: Int): String {
     val k = if (places == 2) 100.0 else 10.0
@@ -141,7 +148,8 @@ private val ChipRadius = 8.dp
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ContrastChip(c: Colour) {
+internal fun ContrastChip(colour: Colour) {
+    val c = remember(colour) { measured(colour) }
     val p = LocalHost.current.prefs
     val haptics = rememberHaptics()
     val motion = LocalMotion.current

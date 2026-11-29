@@ -13,6 +13,17 @@ enum class Kind(val id: String) { NONE("none"), PROTAN("protan"), DEUTAN("deutan
     }
 }
 
+/** One way of seeing: a [kind], and how strong it is, from 0 to 1. */
+data class Sight(val kind: Kind, val severity: Double = 1.0) {
+    companion object {
+        /**
+         * [kind] at the [severity] a slider gives. Seeing no colour has no milder form here and
+         * no slider, so it is always at full strength, wherever the slider was left.
+         */
+        fun of(kind: Kind, severity: Double) = Sight(kind, if (kind == Kind.ACHROMA) 1.0 else severity.coerceIn(0.0, 1.0))
+    }
+}
+
 /**
  * Colour-vision simulation with the matrices of Machado, Oliveira and Fernandes (2009) at full
  * severity, applied to linear sRGB. Milder severities blend toward the identity, which is an
@@ -63,14 +74,20 @@ object Vision {
         return Colour(Space.SRGB_LINEAR, o[0].coerceIn(0.0, 1.0), o[1].coerceIn(0.0, 1.0), o[2].coerceIn(0.0, 1.0), c.alpha).to(Space.SRGB)
     }
 
-    /** Pairs in [palette] that someone with [kind] would find hard to tell apart (ΔE 2000 under [threshold]). */
-    fun confusable(palette: List<Colour>, kind: Kind, threshold: Double = 6.0): List<Pair<Int, Int>> {
-        val sim = palette.map { simulate(it, kind) }
+    fun simulate(c: Colour, sight: Sight): Colour = simulate(c, sight.kind, sight.severity)
+
+    /**
+     * Pairs in [palette] that someone with [kind] at [severity] would find hard to tell apart
+     * (ΔE 2000 under [threshold]).
+     */
+    fun confusable(palette: List<Colour>, kind: Kind, threshold: Double = 6.0, severity: Double = 1.0): List<Pair<Int, Int>> {
+        // Turned to Lab once each: every pair measures there.
+        val real = palette.map { it.to(Space.LAB) }
+        val sim = palette.map { simulate(it, kind, severity).to(Space.LAB) }
         val out = ArrayList<Pair<Int, Int>>()
         for (i in palette.indices) for (j in i + 1 until palette.size) {
-            val seen = Difference.de2000(palette[i], palette[j])
             // Only pairs that are distinct to typical vision count: two near-identical colours are the palette's own choice.
-            if (seen >= threshold && Difference.de2000(sim[i], sim[j]) < threshold) out += i to j
+            if (Difference.de2000(sim[i], sim[j]) < threshold && Difference.de2000(real[i], real[j]) >= threshold) out += i to j
         }
         return out
     }

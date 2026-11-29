@@ -1,7 +1,15 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import com.wasimaster.wmchroma.ui.capture.decodeImage
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,12 +94,13 @@ import com.wasimaster.wmchroma.ui.pickers.PlaneWords
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Colorize
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoCamera
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoLibrary
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /**
  * A sheet for choosing one colour, anywhere in the Lab. Three ways in: pick it on a square,
  * take one already kept (in Pick, the Lab, the tray, history or a palette), or capture one (the
- * wallpaper, recent captures, or the camera, a photo or the screen, which send it back here).
- * A tap shows a colour in the preview; Use hands it to the tool.
+ * wallpaper, recent captures, the camera or a photo right in the sheet, or the screen, which
+ * sends it back here). A tap shows a colour in the preview; Use hands it to the tool.
  *
  * [key] names the slot the colour is for, so a capture screen knows where to send its colour.
  */
@@ -108,7 +117,14 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
     val pager = androidx.compose.foundation.pager.rememberPagerState { 3 }
     val tab = pager.currentPage
     val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
-    val use = { haptics.confirm(); onPick(current); onDismiss() }
+    // A colour captured here goes into the history as a capture, as one from the capture screens
+    // does, once it is used: only if the preview still shows it.
+    var caught by remember { mutableStateOf<Pair<String, Source>?>(null) }
+    val use = {
+        haptics.confirm()
+        caught?.let { (hex, source) -> if (hex == Formats.Hex.write(current)) host.remember(current, source) }
+        onPick(current); onDismiss()
+    }
     // On a phone on its side the sheet cannot hold a fixed-height body under its header, so the
     // whole of it scrolls as one and the picker keeps to a height that leaves the header in view.
     val short = com.wasimaster.wmchroma.ui.common.LocalRoom.current.short
@@ -130,7 +146,7 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { use() }),
                 )
-                Button(onClick = use) { Text(stringResource(R.string.chooser_use)) }
+                Button(onClick = use, shape = Corners.pill) { Text(stringResource(R.string.chooser_use)) }
             }
             SecondaryTabRow(tab, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
                 for ((i, label) in listOf(R.string.chooser_tab_pick, R.string.chooser_tab_saved, R.string.chooser_tab_capture).withIndex()) {
@@ -149,7 +165,11 @@ fun ColourChooser(title: String, initial: Colour, key: String, onDismiss: () -> 
                         com.wasimaster.wmchroma.ui.pick.PickerPanel(current, settled, hue, onHue = { hue = it }, onPreview = { current = it }, onCommit = { current = it; settled = it }, aspect = 1.5f, areaMaxHeight = if (short) 180.dp else androidx.compose.ui.unit.Dp.Unspecified)
                     }
                     1 -> SavedPart(current, choose)
-                    else -> CapturePart(current, choose, title, key, onLeave = onDismiss)
+                    else -> CapturePart(
+                        current, choose, title, key, onLeave = onDismiss, active = pager.currentPage == 2,
+                        preview = { c -> current = c; c.to(Space.HSV).c1.takeUnless { it.isNaN() }?.let { hue = it } },
+                        caught = { c, source -> caught = Formats.Hex.write(c) to source },
+                    )
                 }
             }
             }
@@ -172,37 +192,86 @@ internal fun SavedPart(current: Colour, choose: (Colour) -> Unit) {
     for (p in palettes) ChoiceRow(p.name.ifBlank { untitled }, p.swatches.map { it.colour }, current, choose)
 }
 
+/** What the Capture tab shows in place of its list: the camera, or a photo, right in the sheet. */
+private enum class Live { CAMERA, PHOTO }
+
 /**
- * Colours from outside the app: the wallpaper and recent captures right here, or a new capture
- * that sends its colour back to the tool when it is done.
+ * Colours from outside the app: the wallpaper and recent captures, the camera and a photo right
+ * here, or the screen, which leaves the app and sends its colour back to the tool when it is done.
+ * The camera runs only while this tab is [active].
  */
 @Composable
-private fun CapturePart(current: Colour, choose: (Colour) -> Unit, title: String, key: String, onLeave: () -> Unit) {
+private fun CapturePart(
+    current: Colour,
+    choose: (Colour) -> Unit,
+    title: String,
+    key: String,
+    onLeave: () -> Unit,
+    active: Boolean,
+    preview: (Colour) -> Unit,
+    caught: (Colour, Source) -> Unit,
+) {
     val host = LocalHost.current
     val context = LocalContext.current
     val open = LocalOpen.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val wall = remember { wallpaperColours(context) }
     val captured by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(80).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN }.take(16) }
-    if (wall.isNotEmpty()) ChoiceRow(stringResource(R.string.chooser_wallpaper), wall, current, choose)
-    ChoiceRow(stringResource(R.string.chooser_captured), captured.map { it.colour }, current, choose, empty = stringResource(R.string.chooser_captured_none))
-    Text(stringResource(R.string.chooser_capture_new), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    Text(stringResource(R.string.chooser_capture_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var live by remember { mutableStateOf<Live?>(null) }
+    var photo by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    // Swiped to another tab, the camera stops; a photo stays for when the tab is back.
+    LaunchedEffect(active) { if (!active && live == Live.CAMERA) live = null }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        loading = true; failed = false
+        scope.launch {
+            val b = withContext(Dispatchers.IO) { decodeImage(context, uri) }
+            loading = false
+            if (b == null) failed = true else { photo = b; live = Live.PHOTO }
+        }
+    }
+    fun choosePhoto() = photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     fun go(route: String?) {
         host.collecting = Collect(key, title)
         onLeave()
         if (route != null) open(route)
         else context.startActivity(Intent(context, ScreenPickActivity::class.java).putExtra(ScreenPickActivity.EXTRA_DELAY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-    ChipRow(Modifier.padding(vertical = 8.dp), padding = 20.dp) {
-        CaptureButton(Icons.Outlined.PhotoCamera, R.string.capture_camera) { go("capture/camera") }
-        CaptureButton(Icons.Outlined.PhotoLibrary, R.string.capture_photo) { go("capture/photo") }
-        if (Build.VERSION.SDK_INT >= 26) CaptureButton(Icons.Outlined.Colorize, R.string.capture_screen) { go(null) }
+    val shot = photo
+    when {
+        live == Live.CAMERA -> InlineCamera(onTake = { c -> choose(c); caught(c, Source.CAMERA) }, onFull = { go("capture/camera") }, onClose = { live = null })
+        live == Live.PHOTO && shot != null -> InlinePhoto(
+            shot, current,
+            preview = { c -> preview(c); caught(c, Source.PHOTO) },
+            choose = { c -> choose(c); caught(c, Source.PHOTO) },
+            onAnother = { choosePhoto() },
+            onClose = { live = null; photo = null },
+        )
+        else -> {
+            if (wall.isNotEmpty()) ChoiceRow(stringResource(R.string.chooser_wallpaper), wall, current, choose)
+            ChoiceRow(stringResource(R.string.chooser_captured), captured.map { it.colour }, current, choose, empty = stringResource(R.string.chooser_captured_none))
+            Text(stringResource(R.string.chooser_capture_new), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.chooser_capture_note), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ChipRow(Modifier.padding(vertical = 8.dp), padding = 20.dp) {
+                CaptureButton(Icons.Outlined.PhotoCamera, R.string.capture_camera) { live = Live.CAMERA }
+                CaptureButton(Icons.Outlined.PhotoLibrary, R.string.capture_photo) { choosePhoto() }
+                if (Build.VERSION.SDK_INT >= 26) CaptureButton(Icons.Outlined.Colorize, R.string.capture_screen) { go(null) }
+            }
+            if (loading) {
+                val working = stringResource(R.string.working)
+                CircularProgressIndicator(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).size(32.dp).semantics { contentDescription = working })
+            } else if (failed) {
+                Text(stringResource(R.string.photo_failed), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
     }
 }
 
 @Composable
 private fun CaptureButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick) {
+    FilledTonalButton(onClick = onClick, shape = Corners.pill) {
         Icon(icon, null, Modifier.size(18.dp))
         Text(stringResource(label), Modifier.padding(start = 8.dp))
     }

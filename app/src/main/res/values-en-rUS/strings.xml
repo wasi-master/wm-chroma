@@ -2,7 +2,7 @@
 <!-- Made by tools/gen_en_us.py from ../values/strings.xml. Do not edit. -->
 <resources>
     <string name="licence">Free and open source under the MIT license. No ads, no account, no network access.</string>
-    <string name="credits">Color names from meodai/color-names (MIT). Material color from material-color-utilities (Apache 2.0). Icons are Material Symbols (Apache 2.0).</string>
+    <string name="credits">Color names from meodai/color-names (MIT). Everyday color names from the xkcd color survey (CC0). Paint mixing from spectral.js, copyright 2025 Ronald van Wijnen (MIT). Chart schemes from ColorBrewer (Apache 2.0): this product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/). Material color from material-color-utilities (Apache 2.0). Icons are Material Symbols (Apache 2.0).</string>
     <string name="entry_title">Type a color</string>
     <string name="entry_unknown">That is not a color the app can read.</string>
     <string name="no_colour_in">No color in “%s”</string>

@@ -86,7 +86,9 @@ fun WheelView(
     val haptics = rememberHaptics()
     val motion = LocalMotion.current
     val hsv = colour.to(Space.HSV).let { if (it.c1.isNaN()) it.with(0, fallbackHue) else it }
-    val latest by rememberUpdatedState(hsv)
+    // What a touch works from, held inside HSV's ends: a colour outside sRGB has a value over 1
+    // here, and every colour the wheel gave at that value would be outside too.
+    val latest by rememberUpdatedState(hsv.heldToSliders())
     val change by rememberUpdatedState(onChange)
     val commit by rememberUpdatedState(onCommit)
     var pressed by remember { mutableStateOf(false) }
@@ -113,10 +115,10 @@ fun WheelView(
                 contentDescription = words.name
                 stateDescription = describe(colour)
                 customActions = listOf(
-                    CustomAccessibilityAction(words.moreVivid) { onCommit(hsv.with(1, (hsv.c2 + 0.05).coerceAtMost(1.0))); true },
-                    CustomAccessibilityAction(words.lessVivid) { onCommit(hsv.with(1, (hsv.c2 - 0.05).coerceAtLeast(0.0))); true },
-                    CustomAccessibilityAction(words.hueUp) { onCommit(hsv.with(0, (hsv.c1 + 10) % 360)); true },
-                    CustomAccessibilityAction(words.hueDown) { onCommit(hsv.with(0, (hsv.c1 + 350) % 360)); true },
+                    CustomAccessibilityAction(words.moreVivid) { onCommit(latest.with(1, (latest.c2 + 0.05).coerceAtMost(1.0))); true },
+                    CustomAccessibilityAction(words.lessVivid) { onCommit(latest.with(1, (latest.c2 - 0.05).coerceAtLeast(0.0))); true },
+                    CustomAccessibilityAction(words.hueUp) { onCommit(latest.with(0, (latest.c1 + 10) % 360)); true },
+                    CustomAccessibilityAction(words.hueDown) { onCommit(latest.with(0, (latest.c1 + 350) % 360)); true },
                 )
             }
             .onKeyEvent { e ->

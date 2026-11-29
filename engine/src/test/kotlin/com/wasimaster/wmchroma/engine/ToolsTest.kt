@@ -319,6 +319,39 @@ class ToolsTest {
         assertTrue(names.search("rebecca").isNotEmpty())
         assertEquals(0, Names.load(ByteArray(10)).size)
         assertEquals("rebeccapurple", Names.css().nearest(Parse.colour("#663399")!!).first().name)
+        assertEquals("Rebecca Purple", Names.css(spaced = true).nearest(Parse.colour("#663399")!!).first().name)
+    }
+
+    @Test fun cssNamesSplitIntoWords() {
+        assertEquals("Light Goldenrod Yellow", com.wasimaster.wmchroma.engine.names.CssNames.spaced("lightgoldenrodyellow"))
+        assertEquals("Dark Slate Gray", com.wasimaster.wmchroma.engine.names.CssNames.spaced("darkslategray"))
+        // Compounds a dictionary spells as one word stay whole.
+        assertEquals("Seashell", com.wasimaster.wmchroma.engine.names.CssNames.spaced("seashell"))
+        assertEquals("Goldenrod", com.wasimaster.wmchroma.engine.names.CssNames.spaced("goldenrod"))
+        assertEquals("Medium Spring Green", com.wasimaster.wmchroma.engine.names.CssNames.spaced("mediumspringgreen"))
+    }
+
+    @Test fun theSmallerListsComeFromTheSameTable() {
+        val names = Names.load(File("../app/src/main/assets/colornames.bin").readBytes())
+        val best = names.bestOf
+        val short = names.short
+        assertTrue("${best.size} best of", best.size in 4_000..6_000)
+        assertTrue("${short.size} short", short.size in 2_000 until best.size)
+        assertTrue(best === names.bestOf)
+        // Every short name is a best-of name with the same colour, and short.
+        val red = Parse.colour("#c93f38")!!
+        assertEquals("100 Mph", short.nearest(red).first().name)
+        assertEquals(0.0, short.nearest(red).first().distance, 0.01)
+        val picked = short.nearest(red, 20)
+        assertEquals(20, picked.size)
+        for (n in picked) {
+            assertTrue(n.name, n.name.length <= 12)
+            assertTrue(n.name, best.search(n.name).any { it.name == n.name && it.colour.toArgb() == n.colour.toArgb() })
+        }
+        // A list with no marks is its own best of.
+        val css = Names.css()
+        assertTrue(css.bestOf === css && css.short === css)
+        assertEquals(0, Names.Empty.short.size)
     }
 
     @Test fun plainDescriptions() {

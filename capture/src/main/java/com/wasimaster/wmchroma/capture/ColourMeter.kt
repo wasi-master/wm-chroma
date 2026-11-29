@@ -2,6 +2,7 @@ package com.wasimaster.wmchroma.capture
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.graphics.RectF
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.wasimaster.wmchroma.engine.image.CameraMaths
@@ -16,17 +17,25 @@ import com.wasimaster.wmchroma.engine.image.Cells
  * cells to draw, with the upright frame's size so the window can be drawn to scale over the
  * preview. A frozen frame, when asked for with [freeze], comes to [onFrozen] upright, as a
  * software bitmap.
+ *
+ * Every few frames [onBackdrop] gets the relative luminance behind each of [backdrops], so what
+ * is drawn over the preview can pick ink that reads on it.
  */
 class ColourMeter(
     private val window: () -> Int,
     private val onReading: (DoubleArray) -> Unit,
     private val onFrozen: (Bitmap) -> Unit,
     private val onSample: ((Sample) -> Unit)? = null,
+    private val onBackdrop: ((DoubleArray) -> Unit)? = null,
 ) : ImageAnalysis.Analyzer {
     /** The sample window as cells, and the frame it came from, both upright. */
     class Sample(val cells: Cells, val frameWidth: Int, val frameHeight: Int)
 
+    /** Parts of the upright frame, as fractions of its width and height, for [onBackdrop]. */
+    @Volatile var backdrops: List<RectF> = emptyList()
+
     @Volatile private var wantFrame = false
+    private var frames = 0
 
     fun freeze() {
         wantFrame = true
@@ -51,6 +60,14 @@ class ColourMeter(
                 val turned = rot % 180 != 0
                 send(Sample(cells, if (turned) img.height else img.width, if (turned) img.width else img.height))
             }
+            val areas = backdrops
+            if (onBackdrop != null && areas.isNotEmpty() && frames++ % BACKDROP_EVERY == 0) {
+                val rot = img.imageInfo.rotationDegrees
+                onBackdrop.invoke(DoubleArray(areas.size) { i ->
+                    val a = areas[i]
+                    CameraMaths.areaLuminance(bytes, img.width, img.height, plane.rowStride, a.left, a.top, a.right, a.bottom, rot) ?: -1.0
+                })
+            }
             if (wantFrame) {
                 wantFrame = false
                 val bmp = img.toBitmap()
@@ -64,5 +81,7 @@ class ColourMeter(
     private companion object {
         /** Cells a side at most: enough to see texture in the window, few enough to draw each frame. */
         const val CELLS = 9
+        /** Frames between backdrop readings: often enough to follow a pan, rarely enough to cost nothing. */
+        const val BACKDROP_EVERY = 4
     }
 }

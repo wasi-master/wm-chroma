@@ -68,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** Reads a picture at no more than [maxSide] pixels on its long side, as a software bitmap. */
 fun decodeImage(context: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = runCatching {
@@ -133,7 +134,7 @@ fun PhotoScreen(onBack: () -> Unit) {
             b != null -> ProbeBody(b, Source.PHOTO, autoFind = true, onDelivered = onBack)
             else -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(stringResource(if (failed) R.string.photo_failed else R.string.photo_none), Modifier.padding(32.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { choose() }) { Text(stringResource(R.string.choose_photo)) }
+                Button(onClick = { choose() }, shape = Corners.pill) { Text(stringResource(R.string.choose_photo)) }
             }
         }
     }
@@ -204,11 +205,11 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
             OutlinedButton(onClick = {
                 round++
                 scope.launch { find() }
-            }) { Text(stringResource(R.string.find_palette)) }
+            }, shape = Corners.pill) { Text(stringResource(R.string.find_palette)) }
             com.wasimaster.wmchroma.ui.common.TrayButton({ state.colours }, after = { cs -> haptics.confirm(); cs.forEach { host.remember(it, source) } }) { click ->
-                FilledTonalButton(enabled = state.pins.isNotEmpty(), onClick = click) { Text(stringResource(R.string.to_tray)) }
+                FilledTonalButton(enabled = state.pins.isNotEmpty(), onClick = click, shape = Corners.pill) { Text(stringResource(R.string.to_tray)) }
             }
-            Button(enabled = state.pins.isNotEmpty(), onClick = { saving = true }) { Text(stringResource(R.string.save)) }
+            Button(enabled = state.pins.isNotEmpty(), onClick = { saving = true }, shape = Corners.pill) { Text(stringResource(R.string.save)) }
         }
     }
     // With room beside it, the picture takes the full height and its pins and buttons sit beside it.

@@ -18,6 +18,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -104,7 +105,6 @@ import com.wasimaster.wmchroma.ui.pick.PickScreen
 import com.wasimaster.wmchroma.ui.settings.ProvideSettingsKit
 import com.wasimaster.wmchroma.ui.settings.SettingsHome
 import com.wasimaster.wmchroma.ui.settings.SettingsPageScreen
-import com.wasimaster.wmchroma.ui.settings.SettingsSearchScreen
 import com.wasimaster.wmchroma.ui.settings.DiagnosticsScreen
 import com.wasimaster.wmchroma.ui.settings.applyWindowGamut
 import com.wasimaster.wmchroma.ui.kit.LocalGamut
@@ -196,7 +196,7 @@ fun AppRoot() {
                 ) {
                     val flight = androidx.compose.runtime.remember { com.wasimaster.wmchroma.ui.kit.FlightOrigin() }
                     androidx.compose.foundation.layout.BoxWithConstraints(
-                        Modifier.fillMaxSize().pointerInput(flight) {
+                        Modifier.fillMaxSize().onPlaced { flight.root = it }.pointerInput(flight) {
                             // Every press, seen first and taken by no one, so a swatch can tell where it sits.
                             awaitPointerEventScope {
                                 while (true) {
@@ -209,7 +209,8 @@ fun AppRoot() {
                       val room = com.wasimaster.wmchroma.ui.common.Room(maxWidth, maxHeight)
                       CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalRoom provides room, com.wasimaster.wmchroma.ui.kit.LocalFlightOrigin provides flight) {
                         SharedTransitionLayout {
-                            CompositionLocalProvider(LocalSharedTransition provides this) {
+                            // Without flights, nothing is shared: every title and swatch moves with its own screen.
+                            CompositionLocalProvider(LocalSharedTransition provides this.takeIf { p[S.flights] && !motion.reduced }) {
                                 // The sheet and the tour are drawn in this window, not a dialog, so while
                                 // either shows the screen beneath is taken out of TalkBack's reach by hand.
                                 val coach = com.wasimaster.wmchroma.ui.common.LocalCoach.current
@@ -437,7 +438,7 @@ private fun androidx.navigation.NavGraphBuilder.dest(
 @Composable
 private fun Graph(nav: NavHostController, start: String, tabs: List<Tab>, vertical: Boolean) {
     val motion = LocalMotion.current
-    val ms = if (motion.still) 0 else (320 / motion.speed).toInt()
+    val ms = com.wasimaster.wmchroma.ui.common.navMillis(motion)
     val order = tabs.map { it.route }
     val tabRoutes = Tab.entries.map { it.route }.toSet()
     // A bar laid out right to left puts the later tabs on the left, so the slide turns round too.
@@ -519,7 +520,6 @@ private fun Graph(nav: NavHostController, start: String, tabs: List<Tab>, vertic
             dest(Tab.LIBRARY.route) { LibraryScreen(open) }
             dest(Tab.LAB.route) { LabScreen(open) }
             dest("settings") { SettingsHome(open = open, onBack = back) }
-            dest("settings/search") { SettingsSearchScreen(open = open, onBack = back) }
             for (page in Page.entries) dest(page.route) { SettingsPageScreen(page, onBack = back, open = open) }
             dest("settings/diagnostics") { DiagnosticsScreen(onBack = back) }
             dest("palette/{id}") { e -> PaletteScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, open, back) }
@@ -551,9 +551,11 @@ private fun Graph(nav: NavHostController, start: String, tabs: List<Tab>, vertic
             dest("lab/daily") { com.wasimaster.wmchroma.ui.lab.DailyScreen(back) }
             dest("lab/harmony") { com.wasimaster.wmchroma.ui.lab.HarmonyScreen(back) }
             dest("lab/scale") { com.wasimaster.wmchroma.ui.lab.ScaleScreen(back) }
+            dest("lab/chart") { com.wasimaster.wmchroma.ui.lab.ChartScreen(back) }
             dest("lab/contrast") { com.wasimaster.wmchroma.ui.lab.ContrastScreen(back) }
             dest("lab/vision") { com.wasimaster.wmchroma.ui.lab.VisionScreen(back) }
             dest("lab/compare") { com.wasimaster.wmchroma.ui.lab.CompareScreen(back) }
+            dest("lab/gamut") { com.wasimaster.wmchroma.ui.lab.GamutScreen(back) }
             dest("lab/code") { com.wasimaster.wmchroma.ui.lab.CodeThemeScreen(back) }
             dest("lab/wallpaper") { com.wasimaster.wmchroma.ui.lab.WallpaperScreen(back) }
             dest("lab/recolour") { com.wasimaster.wmchroma.ui.lab.RecolourScreen(back) }

@@ -100,6 +100,8 @@ class LiveLoupeService : Service(), LoupeView.Listener {
             .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle(getString(R.string.loupe_running))
             .setContentText(getString(R.string.loupe_running_text))
+            // Expanded, the notification shows all of how to use the loupe.
+            .setStyle(Notification.BigTextStyle().bigText(getString(R.string.loupe_running_text)))
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.loupe_stop), stop).build())
             .build()
@@ -135,12 +137,12 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         return r
     }
 
-    /** The [LoupeView.GRID] square of pixels round the target, as ARGB; black off the edge. */
+    /** The [LoupeView.READ] square of pixels round the target, as ARGB; black off the edge. */
     private fun read(img: Image): IntArray {
         val plane = img.planes[0]
         val buf = plane.buffer
         val ps = plane.pixelStride; val rs = plane.rowStride
-        val n = LoupeView.GRID; val half = n / 2
+        val n = LoupeView.READ; val half = n / 2
         val cx = targetX.toInt(); val cy = targetY.toInt()
         val out = IntArray(n * n)
         for (r in 0 until n) for (c in 0 until n) {
@@ -160,15 +162,18 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         val c = Colour.fromArgb(mid)
         // Names are looked up only when the colour changes, not on every frame.
         if (current?.toArgb() != mid) {
-            currentName = Wiring.names.value.takeIf { it.size > 0 }?.nearest(c)?.firstOrNull()?.name
+            currentName = Wiring.namesFor(Wiring.nameChoice(Wiring.prefs(this)))?.nearest(c)?.firstOrNull()?.name
             currentSaid = spoken(Wiring.prefs(this), c, currentName)
         }
         current = c
         v.show(px, Formats.Hex.write(c), currentName, currentSaid)
     }
 
+    /** The loupe's own settings: how close it last looked. */
+    private val kept by lazy { getSharedPreferences("loupe", MODE_PRIVATE) }
+
     private fun addOverlay() {
-        val v = LoupeView(this, this)
+        val v = LoupeView(this, this, kept.getInt(KEY_ACROSS, LoupeView.DEFAULT_ACROSS))
         view = v
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(
@@ -211,6 +216,8 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         targetY = (targetY + dy).coerceIn(0f, screenH - 1f)
         place()
     }
+
+    override fun onZoom(across: Int) = kept.edit().putInt(KEY_ACROSS, across).apply()
 
     /** Keeps the colour under the target: into the editor, the tray and history, and copied. */
     override fun onKeep() {
@@ -283,6 +290,7 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         private const val EXTRA_CODE = "code"
         private const val EXTRA_DATA = "data"
         private const val ACTION_STOP = "com.wasimaster.wmchroma.loupe.STOP"
+        private const val KEY_ACROSS = "across"
 
         fun start(context: Context, code: Int, data: Intent) {
             val i = Intent(context, LiveLoupeService::class.java).putExtra(EXTRA_CODE, code).putExtra(EXTRA_DATA, data)

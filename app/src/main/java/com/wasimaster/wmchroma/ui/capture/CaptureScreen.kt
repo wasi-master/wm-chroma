@@ -39,6 +39,7 @@ import com.wasimaster.wmchroma.ScreenPickActivity
 import com.wasimaster.wmchroma.data.HistoryItem
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.tiles.PickTileService
+import com.wasimaster.wmchroma.tiles.PickTileState
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.nameOf
 import com.wasimaster.wmchroma.ui.common.spoken
@@ -64,6 +65,7 @@ fun CaptureScreen(open: (String) -> Unit) {
     val haptics = rememberHaptics()
     val context = LocalContext.current
     val recent by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(60).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN }.take(24) }
+    val tileAdded = PickTileState.added(context)
     TabScaffold(stringResource(R.string.tab_capture), open) {
         // One column of ways in on a phone; side by side wherever two or more fit across.
         val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan) = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
@@ -99,18 +101,31 @@ fun CaptureScreen(open: (String) -> Unit) {
                     }
                 }
             }
-            if (Build.VERSION.SDK_INT >= 33) item(span = full) {
+            // Gone once the tile is in Quick Settings; back if it is taken out.
+            if (Build.VERSION.SDK_INT >= 33 && !tileAdded) item(span = full) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Screenshot, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.tile_hint), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = {
                         val sbm = context.getSystemService(StatusBarManager::class.java)
-                        sbm?.requestAddTileService(
+                        if (sbm == null) host.say(context.getString(R.string.trigger_tile_how_manual)) else sbm.requestAddTileService(
                             ComponentName(context, PickTileService::class.java),
                             context.getString(R.string.tile_pick),
                             AndroidIcon.createWithResource(context, R.drawable.ic_tile_pick),
                             context.mainExecutor,
-                        ) { }
+                        ) { result ->
+                            when (result) {
+                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> PickTileState.set(context, true)
+                                // Android shows nothing when the tile is there already, so say it here.
+                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> {
+                                    PickTileState.set(context, true)
+                                    host.say(context.getString(R.string.tile_already))
+                                }
+                                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> {}
+                                // Refused by the system: the shade still takes it by hand.
+                                else -> host.say(context.getString(R.string.trigger_tile_how_manual))
+                            }
+                        }
                     }) { Text(stringResource(R.string.tile_add)) }
                 }
             }

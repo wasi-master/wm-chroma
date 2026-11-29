@@ -44,16 +44,68 @@ val LocalNavScope = staticCompositionLocalOf<androidx.compose.animation.Animated
 val LocalRoute = staticCompositionLocalOf<String?> { null }
 
 /**
+ * How long a move between screens takes: every screen's slide and fade, and every flight
+ * between them, run on this one clock, so none is still moving once the screens have settled.
+ */
+fun navMillis(motion: com.wasimaster.wmchroma.ui.kit.Motion): Int = if (motion.still) 0 else (320 / motion.speed).toInt()
+
+/**
+ * A flight between screens, on the screens' own clock and curve. On a spring of its own, a
+ * flight cut short by a quick Back outran the screens: they settled, and what had flown hung
+ * over the screen underneath, half faded, until its spring ran out.
+ */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@Composable
+private fun navBounds(): androidx.compose.animation.BoundsTransform {
+    val ms = navMillis(com.wasimaster.wmchroma.ui.kit.LocalMotion.current)
+    return androidx.compose.runtime.remember(ms) {
+        androidx.compose.animation.BoundsTransform { _, _ -> androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing) }
+    }
+}
+
+/**
+ * The two ends of a shared title crossing over within the move: the one being left fades in the
+ * first half, the one arriving in the second, overlapping only a little in the middle. Two copies
+ * of the same words both at half strength read as a smudge rather than as one title.
+ */
+@Composable
+private fun titleFades(): Pair<androidx.compose.animation.EnterTransition, androidx.compose.animation.ExitTransition> {
+    val ms = navMillis(com.wasimaster.wmchroma.ui.kit.LocalMotion.current)
+    return androidx.compose.runtime.remember(ms) {
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms * 6 / 10, delayMillis = ms * 4 / 10)) to
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms * 6 / 10))
+    }
+}
+
+/** The same crossing for two looks of one thing, a swatch and a band: evenly over the move. */
+@Composable
+private fun morphFades(): Pair<androidx.compose.animation.EnterTransition, androidx.compose.animation.ExitTransition> {
+    val ms = navMillis(com.wasimaster.wmchroma.ui.kit.LocalMotion.current)
+    return androidx.compose.runtime.remember(ms) {
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms)) to androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms))
+    }
+}
+
+/**
  * Shares this element's bounds, under [key], between the screens a navigation moves between:
- * a Lab card's title flies up into the tool's bar. Does nothing outside the graph.
+ * a Lab card's title flies up into the tool's bar. Does nothing outside the graph, or with
+ * flights between screens turned off.
  */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedTitle(key: String): Modifier {
     val shared = com.wasimaster.wmsuite.settings.LocalSharedTransition.current ?: return this
     val scope = LocalNavScope.current ?: return this
+    val (enter, exit) = titleFades()
+    val bounds = navBounds()
     return with(shared) {
-        this@sharedTitle.sharedBounds(rememberSharedContentState("title-$key"), scope, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds())
+        this@sharedTitle.sharedBounds(
+            rememberSharedContentState("title-$key"), scope,
+            enter = enter, exit = exit, boundsTransform = bounds,
+            // Titles start at their start edge on both screens, so the words grow from there.
+            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.FillWidth, Alignment.CenterStart),
+            zIndexInOverlay = 1f,
+        )
     }
 }
 
@@ -66,19 +118,25 @@ fun Modifier.sharedTitle(key: String): Modifier {
 fun Modifier.sharedMorph(key: String): Modifier {
     val shared = com.wasimaster.wmsuite.settings.LocalSharedTransition.current ?: return this
     val scope = LocalNavScope.current ?: return this
+    val (enter, exit) = morphFades()
+    val bounds = navBounds()
     return with(shared) {
-        this@sharedMorph.sharedBounds(rememberSharedContentState(key), scope, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds())
+        this@sharedMorph.sharedBounds(rememberSharedContentState(key), scope, enter = enter, exit = exit, boundsTransform = bounds, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds())
     }
 }
 
 /** The same element on two screens, moving and resizing from one to the other as the screen changes. */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedPiece(key: String, remeasure: Boolean = false): Modifier {
     val shared = com.wasimaster.wmsuite.settings.LocalSharedTransition.current ?: return this
     val scope = LocalNavScope.current ?: return this
+    val bounds = navBounds()
     return with(shared) {
-        if (remeasure) this@sharedPiece.sharedBounds(rememberSharedContentState(key), scope, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds)
-        else this@sharedPiece.sharedElement(rememberSharedContentState(key), scope)
+        if (remeasure) {
+            val (enter, exit) = morphFades()
+            this@sharedPiece.sharedBounds(rememberSharedContentState(key), scope, enter = enter, exit = exit, boundsTransform = bounds, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds)
+        } else this@sharedPiece.sharedElement(rememberSharedContentState(key), scope, boundsTransform = bounds)
     }
 }
 
@@ -104,7 +162,9 @@ private fun barHeight(): androidx.compose.ui.unit.Dp {
 /**
  * A tab's frame: its name, its own actions, and the gear to settings. With [selecting] set
  * (things chosen with a long press, say) the bar turns into that mode's bar: a close button,
- * the count as its title and only the given actions, the gear stepping aside.
+ * the count as its title and only the given actions, the gear stepping aside. With [searching]
+ * set the title gives way to a search field and the actions step aside for it; a selection
+ * made while searching still takes the bar over, and hands it back when it closes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,11 +173,16 @@ fun TabScaffold(
     open: (String) -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     selecting: Selecting? = null,
+    searching: Searching? = null,
     content: @Composable () -> Unit,
 ) {
     val menu = LocalNavMenu.current
     val motion = com.wasimaster.wmchroma.ui.kit.LocalMotion.current
     val on = selecting != null
+    val mode = when { on -> BarMode.SELECT; searching != null -> BarMode.SEARCH; else -> BarMode.TITLE }
+    // The last search shown, so the field does not empty itself while the bar turns back.
+    var lastSearch by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Searching?>(null) }
+    if (searching != null) lastSearch = searching
     val bar by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, motion.snap(), label = "bar")
     // The last count shown, so the title does not go blank while the bar turns back.
     var lastTitle by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -125,20 +190,30 @@ fun TabScaffold(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                val shown = if (on) lastTitle else title
-                // Said from one node that stays while the words cross-fade, so a new count is a change
-                // TalkBack hears: the count of things chosen is read out as each one is picked.
-                androidx.compose.animation.AnimatedContent(
-                    shown,
-                    Modifier.clearAndSetSemantics { contentDescription = shown; heading(); if (on) liveRegion = LiveRegionMode.Polite },
-                    transitionSpec = { androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) },
-                    label = "title",
-                ) { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                // The field and the title replace each other as whole stages, the way WM Keyboard's search does.
+                androidx.compose.animation.AnimatedContent(mode == BarMode.SEARCH, transitionSpec = { searchStageTransform(motion) }, label = "search") { typing ->
+                    val s = lastSearch
+                    if (typing && s != null) {
+                        val takeCaret = androidx.compose.runtime.remember { s.query.isEmpty() }
+                        SearchField(s.query, s.onQuery, s.hint, motion, Modifier.fillMaxWidth(), takeCaret)
+                    } else {
+                        val shown = if (on) lastTitle else title
+                        // Said from one node that stays while the words cross-fade, so a new count is a change
+                        // TalkBack hears: the count of things chosen is read out as each one is picked.
+                        androidx.compose.animation.AnimatedContent(
+                            shown,
+                            Modifier.clearAndSetSemantics { contentDescription = shown; heading(); if (on) liveRegion = LiveRegionMode.Polite },
+                            transitionSpec = { androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) },
+                            label = "title",
+                        ) { Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
             },
             navigationIcon = {
-                androidx.compose.animation.AnimatedContent(on, transitionSpec = { androidx.compose.animation.scaleIn(motion.snap(), initialScale = 0.6f) + androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) }, label = "nav") { sel ->
+                androidx.compose.animation.AnimatedContent(mode, transitionSpec = { androidx.compose.animation.scaleIn(motion.snap(), initialScale = 0.6f) + androidx.compose.animation.fadeIn(motion.fadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.fadeOut()) }, label = "nav") { m ->
                     when {
-                        sel -> IconButton(onClick = { selecting?.onClose?.invoke() }) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
+                        m == BarMode.SELECT -> IconButton(onClick = { selecting?.onClose?.invoke() }) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
+                        m == BarMode.SEARCH -> IconButton(onClick = { searching?.onClose?.invoke() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.search_close)) }
                         menu != null -> IconButton(onClick = menu, modifier = Modifier.coachTarget("nav-lab")) { Icon(Icons.Outlined.Menu, stringResource(R.string.open_menu)) }
                         else -> {}
                     }
@@ -146,7 +221,7 @@ fun TabScaffold(
             },
             expandedHeight = barHeight(),
             actions = {
-                if (selecting != null) selecting.actions(this) else {
+                if (selecting != null) selecting.actions(this) else if (searching == null) {
                     actions()
                     IconButton(onClick = { open("settings") }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
                 }
@@ -159,6 +234,11 @@ fun TabScaffold(
 
 /** The bar of a tab while things are chosen: what it says, how to stop, and what can be done. */
 class Selecting(val title: String, val onClose: () -> Unit, val actions: @Composable RowScope.() -> Unit)
+
+/** The bar of a tab while searching in it: what is typed, what the empty field says, and how to stop. */
+class Searching(val query: String, val onQuery: (String) -> Unit, val hint: String, val onClose: () -> Unit)
+
+private enum class BarMode { TITLE, SELECT, SEARCH }
 
 /**
  * A tool's frame inside a tab: a back arrow, a title and actions. The title flies in from

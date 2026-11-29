@@ -24,6 +24,11 @@
     <string name="guide_vision_what">Shows your colors as people with each common kind of color blindness see them, and warns about pairs that become hard to tell apart.</string>
     <string name="guide_vision_1">The top row is your colors as they are; the row under it is how they look with the kind chosen above.</string>
     <string name="guide_vision_2">Severity covers milder forms. Most people with color blindness are partly, not fully, affected.</string>
+    <string name="guide_gamut_what">Shows which colors a screen can make. Lightness, chroma and hue make a space of three directions; each graph is one flat cut through it, taken at the color in Pick.</string>
+    <string name="guide_gamut_1">Color fills what your screen shows. The lines mark where sRGB ends, and Display P3 and Rec. 2020 when their chips are on.</string>
+    <string name="guide_gamut_2">Drag on a graph, or the slider under it, to change the color. A finger stays inside what the screen shows and slides along the edge.</string>
+    <string name="guide_gamut_3">The two thin lines cross at the color. Move one graph and the others redraw, since each is cut where the color now is.</string>
+    <string name="guide_gamut_4">The model is all three at once: hue across, lightness deep, chroma high. The lines on it are where the three graphs cut, and the pin stands at the color. Drag sideways to turn it, pinch to zoom.</string>
     <string name="guide_compare_what">Puts two colors side by side and tells you how different they look, in plain words and in ΔE, the number printers use.</string>
     <string name="guide_compare_1">Tap either half to choose its color from anywhere, or drag one in from the tray.</string>
     <string name="guide_compare_2">Under 1 is too close to see; around 2 needs a close look; over 10 they are different colors. The bars show whether the gap is in lightness, vividness or hue.</string>
@@ -43,7 +48,7 @@
     <string name="guide_playground_1">The colors come from the Lab\'s set at the top. Each part of the screen, such as the background or the buttons, takes one of them.</string>
     <string name="guide_playground_2">The app arranges them for you: text that reads well on its background, a quiet background, and the most colorful color that stands out for buttons. The list under the screen shows who plays what.</string>
     <string name="guide_playground_3">Tap a part on the screen or in the list, then a color, to change it. A red badge marks text that is hard to read.</string>
-    <string name="guide_game_what">Small games that train your eye for color. Each keeps your best score.</string>
+    <string name="guide_game_what">Small games that train your eye for color. Each keeps your best score; the daily puzzle keeps your streak.</string>
     <string name="coach_chips_body">A wheel, a square, a spectrum, a grid of ready colors or plain sliders. Scroll the row for more.</string>
     <string name="coach_swatch_title">Your color</string>
     <string name="coach_swatch_body">Tap to copy it, hold for every detail. The strip on its left is the color before; tap it to go back.</string>
@@ -64,6 +69,7 @@
     <string name="coach_theme_seed_body">Where the theme starts: the base color, your colors (one each for primary, secondary and tertiary) or the wallpaper.</string>
     <string name="coach_play_screen_body">Your colors on an app. Tap any part to choose who plays it; text that is hard to read is marked.</string>
     <string name="coach_play_roles_body">The first guess favors readable text and a vivid primary. Pick a part here, then give it a color below.</string>
+    <string name="coach_play_ground_body">How light or dark the page sits and which way its grays lean. Pure white and black are here too, for a stark look or an OLED theme.</string>
     <string name="coach_grad_stop_body">The stop you chose. Tap its swatch to change the color; the arrows step to the stops either side. Duplicate it to make a hard edge, or set its exact position and midpoint with the sliders.</string>
     <string name="coach_grad_presets_body">Ready-made gradients in your own colors: a hard edge, stripes, a glow, a color wheel and a fade. Tap one, then change anything.</string>
     <string name="coach_grad_kind_body">Linear runs in a straight line, radial spreads out from a center and conic sweeps round it like a clock hand.</string>
@@ -76,6 +82,7 @@
     <string name="coach_vision_typical_body">Your colors as most people see them, to compare with the row under it.</string>
     <string name="coach_vision_seen_body">The same colors with the kind and severity you chose. Look for neighbors that now look alike.</string>
     <string name="coach_vision_clash_body">Pairs that become too close to tell apart are listed here. Make them differ in lightness, or add a label or icon as well as color.</string>
+    <string name="coach_gamut_graph_body">Drag to pick. The color stays inside what your screen shows; the gray beyond is what it cannot.</string>
     <string name="coach_compare_sides_title">Two colors</string>
     <string name="coach_compare_sides_body">Tap a side to choose its color, or drag a swatch from the tray onto it. The halves touch, so small gaps show.</string>
     <string name="coach_compare_swap_body">Tap to change sides. Colors can look different on the left and right.</string>
@@ -90,7 +97,7 @@
     <string name="coach_contrast_grid_body">Each square is its row\'s color as text on its column\'s color. A red outline misses the target; tap a square to see it as real text and fix it.</string>
     <string name="coach_scale_kinds_body">50 to 950 like Tailwind, tints towards white, shades towards black, tones towards gray, or steps that each reach a contrast ratio.</string>
     <string name="coach_scale_steps_body">Lightest at the top, darkest at the bottom, with your color marked. Tap a step for its details.</string>
-    <string name="coach_game_grid_body">Nine short games that train your eye: putting colors in order, spotting the odd one, guessing values and more.</string>
+    <string name="coach_game_grid_body">Seventeen short games that train your eye: putting colors in order, spotting the odd one, guessing values and more.</string>
     <string name="coach_game_tint_title">Your colors</string>
     <string name="coach_game_tint_body">The tiles take their colors from your colors in the Lab, so the hub changes with them.</string>
 </resources>

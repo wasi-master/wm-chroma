@@ -87,6 +87,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Image
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PictureAsPdf
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tag
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** The palette with [id] (the tray when it is the tray's id) as a file's palette. */
 @Composable
@@ -239,9 +240,9 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (code != null) Button(onClick = { haptics.confirm(); host.copy(code, p.name); host.say(copied) }) { Text(stringResource(R.string.copy)) }
-                FilledTonalButton(onClick = { shareFile(context, file(), p.name) }) { Text(stringResource(R.string.share)) }
-                OutlinedButton(onClick = { saver(file()) }) { Text(stringResource(R.string.save_file)) }
+                if (code != null) Button(onClick = { haptics.confirm(); host.copy(code, p.name); host.say(copied) }, shape = Corners.pill) { Text(stringResource(R.string.copy)) }
+                FilledTonalButton(onClick = { shareFile(context, file(), p.name) }, shape = Corners.pill) { Text(stringResource(R.string.share)) }
+                OutlinedButton(onClick = { saver(file()) }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
             }
         }
     }
@@ -345,12 +346,12 @@ fun ShareScreen(paletteId: Long?, onBack: () -> Unit) {
                 Text(stringResource(R.string.share_copy_code))
             }
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                Button(onClick = { haptics.confirm(); host.copy(code, p.name); host.say(copied) }) { Text(stringResource(R.string.copy)) }
-                FilledTonalButton(onClick = { shareText(context, code, p.name) }) { Text(stringResource(R.string.share)) }
+                Button(onClick = { haptics.confirm(); host.copy(code, p.name); host.say(copied) }, shape = Corners.pill) { Text(stringResource(R.string.copy)) }
+                FilledTonalButton(onClick = { shareText(context, code, p.name) }, shape = Corners.pill) { Text(stringResource(R.string.share)) }
                 if (qr != null) OutlinedButton(onClick = {
                     val bytes = java.io.ByteArrayOutputStream().also { qr.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                     shareFile(context, OutFile(CodeExport.kebab(p.name).ifEmpty { "palette" } + "-qr.png", "image/png", bytes), p.name)
-                }) { Text(stringResource(R.string.share_qr_image)) }
+                }, shape = Corners.pill) { Text(stringResource(R.string.share_qr_image)) }
             }
         }
     }

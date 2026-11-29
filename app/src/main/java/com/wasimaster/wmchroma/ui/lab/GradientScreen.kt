@@ -40,10 +40,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,14 +98,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
+import com.wasimaster.wmchroma.engine.format.num
 import com.wasimaster.wmchroma.engine.make.Harmony
 import com.wasimaster.wmchroma.engine.make.Rule
+import com.wasimaster.wmchroma.engine.mix.Bezier
 import com.wasimaster.wmchroma.engine.mix.CssGradient
+import com.wasimaster.wmchroma.engine.mix.Ease
+import com.wasimaster.wmchroma.engine.mix.EaseKind
 import com.wasimaster.wmchroma.engine.mix.GradientKind
 import com.wasimaster.wmchroma.engine.mix.GradientStop
 import com.wasimaster.wmchroma.engine.mix.HuePath
@@ -138,6 +146,7 @@ import com.wasimaster.wmchroma.engine.hueOr
 import com.wasimaster.wmchroma.engine.normHue
 import com.wasimaster.wmchroma.ui.files.BrandIcons
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Add
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronLeft
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronRight
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ContentCopy
@@ -163,17 +172,31 @@ fun gradientJson(g: CssGradient): String = Json.write(
     mapOf(
         "kind" to g.kind.name, "repeating" to g.repeating, "repeatSize" to g.repeatSize, "angle" to g.angle,
         "shape" to g.shape.name, "size" to g.size.name, "cx" to g.cx, "cy" to g.cy, "space" to g.space.id, "path" to g.path.name,
-        "stops" to g.stops.map { mapOf("c" to Backup.colourJson(it.colour), "at" to it.at, "hint" to it.hint) },
+        "stops" to g.stops.map { mapOf("c" to Backup.colourJson(it.colour), "at" to it.at, "hint" to it.hint) + easeJson(it.ease) },
     ),
     0,
 )
+
+/** A stop's easing: its name, or a custom curve's four numbers. A stop with none has no such field, as before there was easing. */
+private fun easeJson(ease: Ease?): Map<String, Any?> = when {
+    ease == null -> emptyMap()
+    ease.kind == EaseKind.CUSTOM -> mapOf("ease" to ease.curve.let { listOf(it.x1, it.y1, it.x2, it.y2) })
+    else -> mapOf("ease" to ease.kind.id)
+}
+
+/** Reads [easeJson]'s field; anything that is not an easing is none. */
+private fun easeOf(v: Any?): Ease? = when (v) {
+    is String -> EaseKind.of(v)?.takeIf { it != EaseKind.CUSTOM }?.let { Ease(it) }
+    is List<*> -> Bezier.of(v.map { (it as? Number)?.toDouble() ?: Double.NaN })?.let { Ease(EaseKind.CUSTOM, it) }
+    else -> null
+}
 
 /** Reads [gradientJson], and the older form (type linear, radial or sweep, mixed in OKLCH by default). */
 fun parseGradient(text: String): CssGradient? {
     val m = Json.parseOrNull(text) as? Map<*, *> ?: return null
     val stops = (m["stops"] as? List<*>).orEmpty().mapNotNull { s ->
         val x = s as? Map<*, *> ?: return@mapNotNull null
-        GradientStop(Backup.colourOf(x["c"]) ?: return@mapNotNull null, ((x["at"] as? Number)?.toDouble() ?: 0.0).coerceIn(0.0, 1.0), (x["hint"] as? Number)?.toDouble())
+        GradientStop(Backup.colourOf(x["c"]) ?: return@mapNotNull null, ((x["at"] as? Number)?.toDouble() ?: 0.0).coerceIn(0.0, 1.0), (x["hint"] as? Number)?.toDouble(), easeOf(x["ease"]))
     }
     if (stops.size < 2) return null
     fun d(k: String, or: Double) = (m[k] as? Number)?.toDouble() ?: or
@@ -195,10 +218,53 @@ private val SPACES = listOf(Space.SRGB, Space.OKLAB, Space.OKLCH, Space.SRGB_LIN
 
 private fun f(v: Double) = "%.1f".format(Locale.ROOT, v).removeSuffix(".0")
 
+/**
+ * The size of the tile an eased gradient's brush repeats, or null when it draws the whole line. A
+ * sweep cannot repeat, so a conic gradient's tiles are written out instead.
+ */
+private fun brushTile(g: CssGradient): Double? = if (g.eased && g.kind != GradientKind.CONIC) g.tile else null
+
+/** An eased gradient's plain stops, from 0 to 1 along what its brush draws: one tile, or the whole line. */
+private fun brushStops(g: CssGradient): List<GradientStop> {
+    val span = brushTile(g) ?: 1.0
+    return g.line(span).map { it.copy(at = it.at / span) }
+}
+
+/** Compose code for an eased radial gradient round [c], as far as CSS's keywords reach, with its brush repeated every [tile]. */
+private fun easedRadial(g: CssGradient, c: String, tile: Double?): String {
+    val nearest = g.size == RadialSize.CLOSEST_SIDE || g.size == RadialSize.CLOSEST_CORNER
+    val corner = g.size == RadialSize.CLOSEST_CORNER || g.size == RadialSize.FARTHEST_CORNER
+    val pick = if (nearest) "minOf" else "maxOf"
+    val (rx, ry) = when {
+        g.shape == RadialShape.ELLIPSE -> if (corner) "x * sqrt(2f)" to "y * sqrt(2f)" else "x" to "y"
+        corner -> "hypot(x, y)" to "rx"
+        else -> "$pick(x, y)" to "rx"
+    }
+    val repeats = if (tile == null) "" else " * ${num(tile, 5)}f, tileMode = TileMode.Repeated"
+    return """
+        |Modifier.drawWithCache {
+        |    // ${g.shape.css} ${g.size.css}, sized as CSS sizes it.
+        |    val c = $c
+        |    val x = $pick(c.x, size.width - c.x)
+        |    val y = $pick(c.y, size.height - c.y)
+        |    val rx = ($rx).coerceAtLeast(0.01f)
+        |    val ry = ($ry).coerceAtLeast(0.01f)
+        |    val brush = Brush.radialGradient(*stops, center = c, radius = rx$repeats)
+        |    // Compose draws circles; an ellipse is the circle squashed, over a box stretched to match.
+        |    val h = size.height * rx / ry
+        |    onDrawBehind { scale(1f, ry / rx, c) { drawRect(brush, Offset(0f, c.y * (1 - rx / ry)), Size(size.width, h)) } }
+        |}""".trimMargin()
+}
+
 /** Compose code that draws the gradient as CSS does, with enough stops to carry the blending. */
 fun gradientCompose(g: CssGradient): String {
     val n = if (g.repeating) 64 else 16
-    val stops = g.samples(n).mapIndexed { i, c -> "    %.3ff to Color(0x%08X)".format(Locale.ROOT, i / (n - 1.0), c.toArgb()) }.joinToString(",\n")
+    val stops = if (g.eased) brushStops(g).joinToString(",\n") { "    %.5ff to Color(0x%08X)".format(Locale.ROOT, it.at, it.colour.toArgb()) }
+    else g.samples(n).mapIndexed { i, c -> "    %.3ff to Color(0x%08X)".format(Locale.ROOT, i / (n - 1.0), c.toArgb()) }.joinToString(",\n")
+    val tile = brushTile(g)
+    val end = if (tile == null) "center + d" else "center - d + d * ${num(tile * 2, 5)}f, tileMode = TileMode.Repeated"
+    // The centre's two decimals matter to an eased gradient, which is written to match the preview.
+    val c = if (g.eased) "Offset(size.width * ${num(g.cx, 4)}f, size.height * ${num(g.cy, 4)}f)" else "Offset(size.width * ${f(g.cx)}f, size.height * ${f(g.cy)}f)"
     val draw = when (g.kind) {
         GradientKind.LINEAR -> """
             |Modifier.drawWithCache {
@@ -206,20 +272,20 @@ fun gradientCompose(g: CssGradient): String {
             |    val a = Math.toRadians(${f(g.angle)})
             |    val half = (abs(size.width * sin(a)) + abs(size.height * cos(a))).toFloat() / 2
             |    val d = Offset((sin(a) * half).toFloat(), (-cos(a) * half).toFloat())
-            |    val brush = Brush.linearGradient(*stops, start = center - d, end = center + d)
+            |    val brush = Brush.linearGradient(*stops, start = center - d, end = $end)
             |    onDrawBehind { drawRect(brush) }
             |}""".trimMargin()
-        GradientKind.RADIAL -> """
+        GradientKind.RADIAL -> if (g.eased) easedRadial(g, c, tile) else """
             |Modifier.drawWithCache {
             |    // Compose draws circles; an ellipse is the circle stretched to the box.
-            |    val c = Offset(size.width * ${f(g.cx)}f, size.height * ${f(g.cy)}f)
+            |    val c = $c
             |    val brush = Brush.radialGradient(*stops, center = c, radius = maxOf(size.width, size.height) * 0.75f)
             |    onDrawBehind { drawRect(brush) }
             |}""".trimMargin()
         GradientKind.CONIC -> """
             |Modifier.drawWithCache {
             |    // Compose sweeps start at three o'clock; CSS starts at twelve, so turn it.
-            |    val c = Offset(size.width * ${f(g.cx)}f, size.height * ${f(g.cy)}f)
+            |    val c = $c
             |    val brush = Brush.sweepGradient(*stops, center = c)
             |    onDrawBehind { rotate(${f(g.angle - 90)}f, c) { drawRect(brush, topLeft = Offset(-size.width, -size.height), size = size * 3f) } }
             |}""".trimMargin()
@@ -230,20 +296,42 @@ fun gradientCompose(g: CssGradient): String {
 /** SVG with sampled stops, as SVG has no CSS-style blending; it has no conic gradient at all. */
 fun gradientSvg(g: CssGradient): String {
     val n = if (g.repeating) 64 else 16
-    val stops = g.samples(n).mapIndexed { i, c -> "      <stop offset=\"${f(i * 100.0 / (n - 1))}%\" stop-color=\"${Formats.Hex.write(c)}\"/>" }.joinToString("\n")
+    // SVG mixes colour and opacity apart; an eased gradient's stops are made to look the same that way.
+    val stops = if (g.eased) brushStops(g).joinToString("\n") {
+        val opacity = if (it.colour.alpha < 0.9995) " stop-opacity=\"${num(it.colour.alpha, 4)}\"" else ""
+        "      <stop offset=\"${num(it.at * 100, 3)}%\" stop-color=\"${Formats.Hex.write(it.colour.copy(alpha = 1.0))}\"$opacity/>"
+    } else g.samples(n).mapIndexed { i, c -> "      <stop offset=\"${f(i * 100.0 / (n - 1))}%\" stop-color=\"${Formats.Hex.write(c)}\"/>" }.joinToString("\n")
     val s = 1080.0
+    val tile = brushTile(g)
+    val spread = if (tile == null) "" else " spreadMethod=\"repeat\""
     val def = when (g.kind) {
         GradientKind.LINEAR -> {
             val a = Math.toRadians(g.angle)
             val half = (abs(s * sin(a)) + abs(s * cos(a))) / 2
             val dx = sin(a) * half; val dy = -cos(a) * half
-            "<linearGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" x1=\"${f(s / 2 - dx)}\" y1=\"${f(s / 2 - dy)}\" x2=\"${f(s / 2 + dx)}\" y2=\"${f(s / 2 + dy)}\">\n$stops\n    </linearGradient>"
+            // A short tile repeats many times over, so where it starts and ends is written more finely.
+            val (x1, y1) = if (tile == null) f(s / 2 - dx) to f(s / 2 - dy) else num(s / 2 - dx, 4) to num(s / 2 - dy, 4)
+            val (x2, y2) = if (tile == null) f(s / 2 + dx) to f(s / 2 + dy) else num(s / 2 - dx + 2 * dx * tile, 4) to num(s / 2 - dy + 2 * dy * tile, 4)
+            "<linearGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" x1=\"$x1\" y1=\"$y1\" x2=\"$x2\" y2=\"$y2\"$spread>\n$stops\n    </linearGradient>"
         }
-        GradientKind.RADIAL -> "<radialGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" cx=\"${f(g.cx * s)}\" cy=\"${f(g.cy * s)}\" r=\"${f(s * 0.75)}\">\n$stops\n    </radialGradient>"
+        GradientKind.RADIAL -> {
+            var reach = "r=\"${f(s * 0.75)}\""
+            if (g.eased) {
+                // As far as CSS's keywords reach; an ellipse is the circle squashed about its centre.
+                val (rx, ry) = g.radii(s, s).let { (x, y) -> x.coerceAtLeast(0.01) to y.coerceAtLeast(0.01) }
+                val squash = if (abs(rx - ry) < 1e-6) "" else " gradientTransform=\"translate(0 ${num(g.cy * s * (1 - ry / rx), 4)}) scale(1 ${num(ry / rx, 8)})\""
+                reach = "r=\"${num(rx * (tile ?: 1.0), 4)}\"$squash$spread"
+            }
+            "<radialGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" cx=\"${f(g.cx * s)}\" cy=\"${f(g.cy * s)}\" $reach>\n$stops\n    </radialGradient>"
+        }
         GradientKind.CONIC -> return "<!-- SVG has no conic gradient. Share the PNG instead. -->\n"
     }
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1080\" height=\"1080\" viewBox=\"0 0 1080 1080\">\n  <defs>\n    $def\n  </defs>\n  <rect width=\"1080\" height=\"1080\" fill=\"url(#g)\"/>\n</svg>\n"
 }
+
+/** The gradient as the code the [output] chip stands for. */
+private fun gradientCode(g: CssGradient, output: String): String =
+    when (output) { "tailwind" -> g.tailwind() + "\n"; "compose" -> gradientCompose(g); "svg" -> gradientSvg(g); else -> g.css() }
 
 /** The gradient drawn into a PNG, pixel by pixel, as a browser would draw it. */
 fun gradientPng(g: CssGradient, w: Int = 1080, h: Int = 1080): ByteArray {
@@ -254,13 +342,16 @@ fun gradientPng(g: CssGradient, w: Int = 1080, h: Int = 1080): ByteArray {
 /** CSS allows any number of stops; past a dozen the bar has no room to hold them. */
 private const val MAX_STOPS = 12
 
+/** The lightest, in OKLCH, that the Scrim starting point goes: white text on it has well over 7:1. */
+private const val SCRIM_LIGHTEST = 0.3
+
 /** The stops' indices in the order they sit along the line; ties keep the order they were added in, as the engine does. */
 private fun orderOf(stops: List<GradientStop>): List<Int> = stops.indices.sortedBy { stops[it].at }
 
 /**
  * Starting points that show what a gradient can do, made from the colours already in it: a
  * plain blend, the Lab's colours, a hard edge, stripes, a glow with its midpoint pulled in, a
- * colour wheel and a fade to transparent.
+ * colour wheel, a fade to transparent and a scrim.
  */
 private fun presets(g: CssGradient, lab: List<Colour>): List<Pair<Int, CssGradient>> {
     val cs = g.stops.sortedBy { it.at }.map { it.colour }
@@ -278,6 +369,11 @@ private fun presets(g: CssGradient, lab: List<Colour>): List<Pair<Int, CssGradie
         add(R.string.gradient_preset_glow to CssGradient(listOf(GradientStop(a, 0.0, hint = 0.3), GradientStop(b, 1.0)), GradientKind.RADIAL, shape = RadialShape.CIRCLE))
         add(R.string.gradient_preset_wheel to CssGradient(wheel, GradientKind.CONIC, angle = 0.0, space = Space.OKLCH))
         add(R.string.gradient_preset_fade to CssGradient(two(a to 0.0, a.copy(alpha = 0.0) to 1.0), angle = 180.0))
+        // Solid at the bottom, where the words over a picture usually are, and eased at both ends
+        // so no edge shows. Light text needs it dark, so a lighter colour is taken down in its own hue.
+        val ok = a.oklch
+        val deep = (if (ok.c1 <= SCRIM_LIGHTEST) a else Colour.oklch(SCRIM_LIGHTEST, ok.c2, ok.c3).mapped(Gamut.SRGB)).copy(alpha = 1.0)
+        add(R.string.bl_preset_scrim to CssGradient(listOf(GradientStop(deep, 0.0, ease = Ease(EaseKind.IN_OUT)), GradientStop(deep.copy(alpha = 0.0), 1.0)), angle = 0.0))
     }
 }
 
@@ -290,8 +386,10 @@ private fun iconOf(k: GradientKind): ImageVector = when (k) {
 /**
  * CSS gradients with every setting CSS has: linear, radial and conic, plain or repeating, any
  * number of stops with positions and midpoints, and the space the colours mix in, sRGB by
- * default as browsers do for hex colours. The preview is drawn as a browser draws it, and the
- * samples show it on a button, a card and text.
+ * default as browsers do for hex colours. The spaces can be compared side by side. A gap can be
+ * eased, which CSS cannot do, so the code and the picture are made from the same extra stops.
+ * The preview is drawn as a browser draws it, and the samples show it on a button, a card and
+ * text.
  */
 @Composable
 fun GradientScreen(onBack: () -> Unit) {
@@ -313,6 +411,8 @@ fun GradientScreen(onBack: () -> Unit) {
     var choosing by remember { mutableStateOf<Int?>(null) }
     var savedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var output by rememberSaveable { mutableStateOf("css") }
+    // Whether the preview has the scene and its words behind a see-through gradient.
+    var scene by rememberSaveable { mutableStateOf(false) }
     val saved by rememberQuery(emptyList<com.wasimaster.wmchroma.data.ChromaStore.GradientRow>()) { it.gradients() }
     val savedWord = stringResource(R.string.gradient_saved)
     val name = stringResource(R.string.tool_gradient)
@@ -326,12 +426,14 @@ fun GradientScreen(onBack: () -> Unit) {
         }
     }
     val stopsSorted = g.stops.sortedBy { it.at }
+    val seeThrough = g.stops.any { it.colour.alpha < 0.999 }
     fun setStops(s: List<GradientStop>) = update(latest.copy(stops = s))
     fun setStop(i: Int, f: (GradientStop) -> GradientStop) {
         val s = latest.stops.toMutableList()
         if (i in s.indices) { s[i] = f(s[i]); setStops(s) }
     }
-    // A new stop takes the colour already there, so adding one changes nothing until it is moved or recoloured.
+    // A new stop takes the colour already there, and its share of the gap's easing, so adding one
+    // changes nothing until it is moved or recoloured (an extreme custom curve can shift a little).
     fun addStop(at: Double? = null) {
         val cur = latest
         if (cur.stops.size >= MAX_STOPS) { host.say(full); return }
@@ -340,16 +442,16 @@ fun GradientScreen(onBack: () -> Unit) {
             val k = (0 until xs.lastIndex).maxBy { xs[it + 1] - xs[it] }
             (xs[k] + xs[k + 1]) / 2
         }
-        setStops(cur.stops + GradientStop(cur.copy(repeating = false).colourAt(pos), pos))
+        update(cur.withStop(pos))
         selected = cur.stops.size; haptics.click()
     }
-    // The copy takes the stop's midpoint and sits just after it, so dragging it away opens a band
-    // of solid colour, and recolouring it makes a hard edge.
+    // The copy takes the stop's midpoint and easing and sits just after it, so dragging it away
+    // opens a band of solid colour, and recolouring it makes a hard edge.
     fun duplicate() {
         val cur = latest
         val s = cur.stops.getOrNull(selected) ?: return
         if (cur.stops.size >= MAX_STOPS) { host.say(full); return }
-        setStops(cur.stops.mapIndexed { i, st -> if (i == selected) st.copy(hint = null) else st } + s)
+        setStops(cur.stops.mapIndexed { i, st -> if (i == selected) st.copy(hint = null, ease = null) else st } + s)
         selected = cur.stops.size; haptics.click()
     }
     fun spread() {
@@ -359,13 +461,13 @@ fun GradientScreen(onBack: () -> Unit) {
         o.forEachIndexed { k, i -> s[i] = s[i].copy(at = k / (o.size - 1.0)) }
         setStops(s); haptics.confirm()
     }
-    // Mirrored end to end; each midpoint moves to the stop now before its gap and flips within it.
+    // Mirrored end to end; each midpoint and easing moves to the stop now before its gap and flips within it.
     fun reverse() {
         val cur = latest
         val o = orderOf(cur.stops)
         val sorted = o.map { cur.stops[it] }
         val n = sorted.lastIndex
-        setStops((0..n).map { i -> val src = sorted[n - i]; GradientStop(src.colour, 1 - src.at, if (i < n) sorted[n - i - 1].hint?.let { 1 - it } else null) })
+        setStops((0..n).map { i -> val src = sorted[n - i]; GradientStop(src.colour, 1 - src.at, if (i < n) sorted[n - i - 1].hint?.let { 1 - it } else null, if (i < n) sorted[n - i - 1].ease?.reversed() else null) })
         selected = n - o.indexOf(selected).coerceAtLeast(0); haptics.confirm()
     }
     fun removeSelected() {
@@ -401,17 +503,24 @@ fun GradientScreen(onBack: () -> Unit) {
         // The gradient and its stops; with room beside them, the settings and code scroll at the side.
         val picture: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { previewMax ->
             Box(Modifier.fitHeight(previewMax, 1.4f).coachTarget("grad-preview")) {
-                Preview(g, image, onCentre = { x, y -> update(latest.copy(cx = x, cy = y)) }, onAngle = { a -> update(latest.copy(angle = a)) })
+                Preview(g, image, scene && seeThrough, onCentre = { x, y -> update(latest.copy(cx = x, cy = y)) }, onAngle = { a -> update(latest.copy(angle = a)) })
+            }
+            if (seeThrough) ChipRow(Modifier.padding(bottom = 4.dp)) {
+                FilterChip(
+                    scene, { scene = !scene; haptics.tick() }, label = { Text(stringResource(R.string.bl_scene)) },
+                    leadingIcon = { Icon(if (scene) Icons.Outlined.Check else Icons.Outlined.Image, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                )
             }
             Column(Modifier.coachTarget("grad-stops")) {
-                StopBar(
+                // Left to right in every language, as the colours on the bar are.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { StopBar(
                     g, selected, onSelect = { if (it != selected) haptics.tick(); selected = it },
                     onMove = { i, at -> setStop(i) { it.copy(at = at) } },
                     onAdd = { addStop(it) },
                     onHint = { i, h -> setStop(i) { it.copy(hint = h) } },
                     onDuplicate = { i -> selected = i; duplicate() },
                     onRemove = { i -> selected = i; removeSelected() },
-                )
+                ) }
                 ChipRow {
                     AssistChip({ addStop() }, { Text(stringResource(R.string.gradient_add_stop)) }, enabled = g.stops.size < MAX_STOPS,
                         leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(AssistChipDefaults.IconSize)) })
@@ -437,7 +546,7 @@ fun GradientScreen(onBack: () -> Unit) {
                 for ((label, p) in ideas) {
                     val cols = remember(p) { p.copy(repeating = false).samples(8).map { it.toCompose() } }
                     AssistChip(
-                        { update(p); selected = 0; haptics.click() }, { Text(stringResource(label)) },
+                        { update(p); selected = 0; scene = label == R.string.bl_preset_scrim; haptics.click() }, { Text(stringResource(label)) },
                         leadingIcon = {
                             val brush = if (p.repeating) Brush.horizontalGradient(cols, tileMode = androidx.compose.ui.graphics.TileMode.Repeated, endX = 12f) else Brush.horizontalGradient(cols)
                             Box(Modifier.size(AssistChipDefaults.IconSize).clip(CircleShape).background(brush).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
@@ -465,7 +574,9 @@ fun GradientScreen(onBack: () -> Unit) {
                     FilterChip(g.path == p, { update(g.copy(path = p)) }, label = { Text(stringResource(label)) })
                 }
             }
-            ToolNote(stringResource(if (g.space == Space.SRGB) R.string.gradient_space_note_srgb else R.string.gradient_space_note_other))
+            ToolNote(stringResource(if (g.eased && g.space != Space.SRGB) R.string.bl_space_note_eased else if (g.space == Space.SRGB) R.string.gradient_space_note_srgb else R.string.gradient_space_note_other))
+            ToolHeading(R.string.bl_compare_title)
+            SpaceCompare(g, SPACES, Modifier.coachTarget("grad-compare")) { update(g.copy(space = it)) }
             ToolHeading(R.string.gradient_in_use)
             Box(Modifier.coachTarget("grad-samples")) { Samples(g, image) }
             ToolHeading(R.string.gradient_code)
@@ -479,7 +590,9 @@ fun GradientScreen(onBack: () -> Unit) {
                     leadingIcon = { Icon(icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
                 )
             }
-            val code = when (output) { "tailwind" -> g.tailwind() + "\n"; "compose" -> gradientCompose(g); "svg" -> gradientSvg(g); else -> g.css() }
+            // Written off the main thread when a gap is eased: its stops take a moment to work out.
+            val eased by produceState("", g, output) { value = if (g.eased) withContext(Dispatchers.Default) { gradientCode(g, output) } else "" }
+            val code = if (g.eased) eased else gradientCode(g, output)
             CodeBlock(code, Modifier.padding(16.dp), onCopy = { haptics.confirm(); host.copy(code, name) })
             if (saved.isNotEmpty()) {
                 ToolHeading(R.string.gradient_saved_list)
@@ -502,10 +615,10 @@ fun GradientScreen(onBack: () -> Unit) {
         }
         if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
             com.wasimaster.wmchroma.ui.common.SidePanes(main = {
-                // The stop bar, its buttons and the stop's panel take ~330dp under the preview;
-                // the column scrolls when they do not fit.
+                // The stop bar, its buttons and the stop's panel, with its easing, take ~450dp under
+                // the preview; the column scrolls when they do not fit.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val fit = (maxHeight - 330.dp).coerceAtLeast(160.dp)
+                    val fit = (maxHeight - 450.dp).coerceAtLeast(160.dp)
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { picture(fit) }
                 }
             }) {
@@ -531,10 +644,11 @@ fun GradientScreen(onBack: () -> Unit) {
 
 /**
  * The gradient as a browser draws it, with a handle for what the shape lets you move: an arrow
- * to point a linear gradient, a ring for the centre of a radial or conic one.
+ * to point a linear gradient, a ring for the centre of a radial or conic one. With [scene] there
+ * is a landscape behind it and light text on top, as there would be with a scrim.
  */
 @Composable
-private fun Preview(g: CssGradient, image: ImageBitmap?, onCentre: (Double, Double) -> Unit, onAngle: (Double) -> Unit) {
+private fun Preview(g: CssGradient, image: ImageBitmap?, scene: Boolean, onCentre: (Double, Double) -> Unit, onAngle: (Double) -> Unit) {
     val haptics = rememberHaptics()
     // Without a finger: actions turn the arrow or move the centre, and so do the arrow keys.
     val kindWord = stringResource(when (g.kind) { GradientKind.LINEAR -> R.string.gradient_linear; GradientKind.RADIAL -> R.string.gradient_radial; GradientKind.CONIC -> R.string.gradient_conic })
@@ -576,7 +690,9 @@ private fun Preview(g: CssGradient, image: ImageBitmap?, onCentre: (Double, Doub
             }
             .focusable(),
     ) {
+        if (scene) Scenery(Modifier.fillMaxSize())
         if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        if (scene) SceneWords(g)
         val density = LocalDensity.current
         val w = with(density) { maxWidth.toPx() }; val h = with(density) { maxHeight.toPx() }
         val latest by rememberUpdatedState(g)
@@ -633,7 +749,8 @@ private fun Preview(g: CssGradient, image: ImageBitmap?, onCentre: (Double, Doub
 /**
  * The stops along a bar, and under it a diamond between each pair for the point where the two
  * colours are mixed half and half. Drag a stop to move it, tap the bar to add one, drag a
- * diamond to move the midpoint, double-tap it to put it back in the middle.
+ * diamond to move the midpoint, double-tap it to put it back in the middle. An eased gap has no
+ * midpoint: its curve is drawn there instead, and is set in the stop's panel.
  */
 @Composable
 private fun StopBar(g: CssGradient, selected: Int, onSelect: (Int) -> Unit, onMove: (Int, Double) -> Unit, onAdd: (Double) -> Unit, onHint: (Int, Double?) -> Unit, onDuplicate: (Int) -> Unit, onRemove: (Int) -> Unit) {
@@ -664,8 +781,11 @@ private fun StopBar(g: CssGradient, selected: Int, onSelect: (Int) -> Unit, onMo
             val i = order[k]
             key(i) {
                 val a = g.stops[i]; val b = g.stops[order[k + 1]]
+                val ease = a.ease
                 // Too close together for a handle of its own: the blend is too short to shape.
-                if ((b.at - a.at) * w >= px(28.dp)) {
+                if ((b.at - a.at) * w >= px(28.dp) && ease != null) {
+                    CurveGlyph(ease.curve, Modifier.offset { IntOffset(((a.at + b.at) / 2 * w - px(10.dp)).roundToInt(), px(50.dp).roundToInt()) }.size(20.dp))
+                } else if ((b.at - a.at) * w >= px(28.dp)) {
                     val h = a.hint ?: 0.5
                     val at = a.at + h * (b.at - a.at)
                     val x = (at * w).toFloat()
@@ -770,7 +890,7 @@ private fun StopBar(g: CssGradient, selected: Int, onSelect: (Int) -> Unit, onMo
 
 /**
  * The chosen stop: its colour (tap to change), stepping to the stops either side, where it sits,
- * its midpoint to the next, and Duplicate and Remove.
+ * its easing or midpoint to the next, and Duplicate and Remove.
  */
 @Composable
 private fun StopPanel(g: CssGradient, selected: Int, onSelect: (Int) -> Unit, onChoose: () -> Unit, onChange: (List<GradientStop>) -> Unit, onDuplicate: () -> Unit, onRemove: () -> Unit) {
@@ -802,23 +922,26 @@ private fun StopPanel(g: CssGradient, selected: Int, onSelect: (Int) -> Unit, on
             IconButton(enabled = rank > 0, onClick = { onSelect(order[rank - 1]) }) { Icon(Icons.Outlined.ChevronLeft, stringResource(R.string.gradient_prev_stop)) }
             IconButton(enabled = hasNext, onClick = { onSelect(order[rank + 1]) }) { Icon(Icons.Outlined.ChevronRight, stringResource(R.string.gradient_next_stop)) }
         }
+        val positionName = stringResource(R.string.bl_position)
         Slider(s.at.toFloat(), { v ->
             val snapped = (v * 100).roundToInt() / 100.0
             if (snapped != s.at) { if ((snapped * 100).roundToInt() % 10 == 0) haptics.detent(); set { it.copy(at = snapped) } }
-        }, Modifier.semantics { stateDescription = position })
-        if (hasNext) {
+        }, Modifier.semantics { contentDescription = positionName; stateDescription = position })
+        if (hasNext) key(selected) { GapEase(s.ease) { e -> set { it.copy(ease = e) } } }
+        if (hasNext && s.ease == null) {
             val h = s.hint ?: 0.5
             val midpoint = stringResource(R.string.gradient_midpoint, (h * 100).roundToInt())
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(midpoint, Modifier.weight(1f).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
                 IconButton(enabled = s.hint != null, onClick = { haptics.confirm(); set { it.copy(hint = null) } }) { Icon(Icons.Outlined.RestartAlt, stringResource(R.string.gradient_midpoint_reset)) }
             }
-            Slider(h.toFloat(), modifier = Modifier.semantics { stateDescription = midpoint }, onValueChange = { v ->
+            val midpointName = stringResource(R.string.bl_midpoint)
+            Slider(h.toFloat(), modifier = Modifier.semantics { contentDescription = midpointName; stateDescription = midpoint }, onValueChange = { v ->
                 val snapped = ((v * 20).roundToInt() / 20.0).coerceIn(0.05, 0.95)
                 if (abs(snapped - h) > 1e-6) haptics.detent()
                 set { it.copy(hint = snapped.takeIf { x -> abs(x - 0.5) > 1e-6 }) }
             }, valueRange = 0.05f..0.95f)
-        } else ToolNote(stringResource(R.string.gradient_last_stop))
+        } else if (!hasNext) ToolNote(stringResource(R.string.gradient_last_stop))
     }
 }
 
@@ -831,7 +954,8 @@ private fun Shape(g: CssGradient, update: (CssGradient) -> Unit) {
             // The slider says the angle in degrees; left to itself it would read a percentage.
             val angle = stringResource(if (g.kind == GradientKind.LINEAR) R.string.gradient_angle else R.string.gradient_from, g.angle.roundToInt())
             Text(angle, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
-            Slider(g.angle.toFloat(), { v -> val snapped = (v / 15f).roundToInt() * 15.0; if (snapped != g.angle) haptics.detent(); update(g.copy(angle = snapped)) }, Modifier.padding(horizontal = 16.dp).semantics { stateDescription = angle }, valueRange = 0f..360f)
+            val angleName = stringResource(R.string.bl_angle)
+            Slider(g.angle.toFloat(), { v -> val snapped = (v / 15f).roundToInt() * 15.0; if (snapped != g.angle) haptics.detent(); update(g.copy(angle = snapped)) }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = angleName; stateDescription = angle }, valueRange = 0f..360f)
             ToolNote(stringResource(if (g.kind == GradientKind.LINEAR) R.string.gradient_angle_note else R.string.gradient_centre_note))
         }
         GradientKind.RADIAL -> {
@@ -857,9 +981,11 @@ private fun Shape(g: CssGradient, update: (CssGradient) -> Unit) {
     if (g.repeating) {
         val every = stringResource(R.string.gradient_repeat_every, (g.repeatSize * 100).roundToInt())
         Text(every, Modifier.padding(horizontal = 16.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+        val repeatName = stringResource(R.string.bl_repeat)
         Slider(
             g.repeatSize.toFloat(), { v -> update(g.copy(repeatSize = ((v * 20).roundToInt() / 20.0).coerceIn(0.05, 0.5))) },
             Modifier.padding(horizontal = 16.dp).semantics {
+                contentDescription = repeatName
                 stateDescription = every
                 // A screen reader's step is smaller than the 5% the slider snaps to: always move a whole notch.
                 setProgress { t ->

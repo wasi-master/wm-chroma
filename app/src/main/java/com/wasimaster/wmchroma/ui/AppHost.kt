@@ -59,7 +59,15 @@ class AppHost(val context: Context, val prefs: PrefStore, val store: ChromaStore
         detail = DetailTarget(colour, swatchId, key)
     }
 
-    fun closeDetail() {
+    /**
+     * Whether the sheet's swatch flies back to where it came from as the sheet closes. False
+     * when the close moves on elsewhere (to Pick) or takes that swatch away (a delete).
+     */
+    var detailFliesHome = true
+        private set
+
+    fun closeDetail(flyHome: Boolean = true) {
+        detailFliesHome = flyHome
         detail = null
     }
 

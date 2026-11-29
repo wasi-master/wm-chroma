@@ -11,6 +11,7 @@
     <string name="capture_recent_none">Colours you capture show up here.</string>
     <string name="tile_hint">Quickest from any app: the Quick Settings tile</string>
     <string name="tile_add">Add tile</string>
+    <string name="tile_already">The tile is already in Quick Settings</string>
     <string name="tile_pick">Pick colour</string>
     <string name="tile_copy">Copy colour</string>
     <string name="shortcut_screen">Pick from screen</string>
@@ -25,7 +26,7 @@
     <string name="photo_failed">That picture could not be read.</string>
     <string name="find_palette">Find palette</string>
     <string name="to_tray">To tray</string>
-    <string name="probe_help">Tap to add a pin, drag to move, hold to remove</string>
+    <string name="probe_help">Tap to add a pin, drag to move, hold to remove. While you drag, slide a second finger up or down to zoom</string>
     <string name="probe_empty">No pins yet</string>
     <string name="probe_full">Eight pins is the most</string>
     <string name="probe_pins">Picture with %1$d pins</string>

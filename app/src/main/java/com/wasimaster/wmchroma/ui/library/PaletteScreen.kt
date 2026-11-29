@@ -129,6 +129,9 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Share
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Sort
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SortByAlpha
 import com.wasimaster.wmsuite.settings.LocalSharedTransition
+import androidx.compose.material3.LocalContentColor
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmsuite.settings.ReorderableColumn
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Folder
 
@@ -419,6 +422,9 @@ private fun SwatchCell(
     val said = spoken(host.prefs, s.colour, nameOf(s.colour))
     val openLabel = stringResource(R.string.open_details)
     val optionsLabel = stringResource(R.string.colour_options)
+    // The swatch and its hex both fly into the detail sheet's header.
+    val spot = rememberFlightSpot()
+    val ink = LocalContentColor.current
     // One stop for a screen reader: the colour as the settings ask, then its own name, with the
     // swatch's tap and hold and the moves below. The hex alone would be read a letter at a time.
     Column(
@@ -457,6 +463,7 @@ private fun SwatchCell(
                         tapLabel = openLabel, holdLabel = optionsLabel,
                     ),
                 SquircleShape(16.dp),
+                spot = spot,
             )
             NestedMenu(menu, { menu = false }, listOfNotNull(
                 MenuEntry.Item(stringResource(R.string.tray_use), Icons.Outlined.Colorize) { host.session.commit(s.colour); haptics.click(); host.say(sent) },
@@ -470,7 +477,7 @@ private fun SwatchCell(
                 MenuEntry.Item(remove, Icons.Outlined.Delete, danger = true) { haptics.confirm(); host.change(removed) { host.store.deleteSwatch(s.id) } },
             ))
         }
-        Text(hex, Modifier.padding(top = 4.dp).clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace), maxLines = 1)
+        Text(hex, Modifier.padding(top = 4.dp).flightLabel(spot, hex, ink).clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace), maxLines = 1)
         if (s.name.isNotEmpty()) Text(s.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (naming) NameDialog(stringResource(R.string.swatch_rename), s.name, { naming = false }) { naming = false; host.write { host.store.renameSwatch(s.id, it.trim()) } }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pick: the Okhsl plane -->
+    <string name="pk2_okhsl" translatable="false">Okhsl</string>
+    <string name="pk2_okhsl_plane">Hue and saturation plane</string>
+    <!-- Beside the slider under the plane, where the other sliders have a letter: keep it short. -->
+    <string name="pk2_okhsl_light">Light</string>
+    <string name="pk2_okhsl_lightness">Okhsl lightness</string>
+
+    <!-- The keys for a sum typed as a slider's value, as a screen reader says them -->
+    <string name="pk2_plus">Plus</string>
+    <string name="pk2_minus">Minus</string>
+    <string name="pk2_times">Times</string>
+    <string name="pk2_over">Divided by</string>
+    <string name="pk2_open">Open bracket</string>
+    <string name="pk2_close">Close bracket</string>
+
+    <!-- Library: palettes with a colour near another -->
+    <string name="pk2_near">Near a colour</string>
+    <string name="pk2_near_pick">The colour in Pick</string>
+    <string name="pk2_near_choose">Choose a colour</string>
+    <string name="pk2_near_title">Palettes with a colour near</string>
+    <string name="pk2_near_shown">Near %1$s</string>
+    <string name="pk2_near_shown_pick">Near Pick\'s %1$s</string>
+    <string name="pk2_near_said">Palettes with a colour near %1$s</string>
+    <string name="pk2_near_said_pick">Palettes with a colour near the one in Pick, %1$s</string>
+    <string name="pk2_near_remove">Show palettes of any colour</string>
+    <string name="pk2_near_within">How near</string>
+    <string name="pk2_near_same">Almost the same</string>
+    <string name="pk2_near_close">Close</string>
+    <string name="pk2_near_alike">Alike</string>
+    <string name="pk2_near_loose">Loosely alike</string>
+    <string name="pk2_near_value">%1$s, up to %2$d apart</string>
+    <string name="pk2_near_none">No palette here has a colour that near. Let colours be further apart, or remove a filter.</string>
+</resources>

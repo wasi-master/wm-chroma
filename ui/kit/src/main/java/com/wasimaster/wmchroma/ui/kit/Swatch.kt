@@ -4,10 +4,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -21,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
@@ -66,31 +75,133 @@ fun DrawScope.checker(a: Color, b: Color, cell: Float) {
 /**
  * Where the swatch last pressed sat, so a sheet opening on its colour can fly it up from there.
  * The window's root reports every press ([press]), in its own coordinates, before any swatch
- * sees it; the swatch under the finger then knows where the press fell inside it, and so where
- * it is itself. A press the root did not see (inside a dialog) is left out.
+ * sees it; the swatch under the finger then says where it is. A press the root did not see
+ * (inside a dialog) is left out.
+ *
+ * While a sheet holds the colour, the swatch it came from is [lift]ed: hidden where it was, so
+ * the one in flight is the only one, and shown again once it has flown home ([land]).
  */
 class FlightOrigin {
     private var downAt = -1L
-    private var down = Offset.Zero
     private var bounds: Rect? = null
+    private var label: FlightLabel? = null
+    private var shape: Shape? = null
+    private var spot: FlightSpot? = null
     private var argb = 0
     private var at = 0L
+    private var lifted: FlightSpot? = null
+
+    /** The root's layout, which [press] positions are in; set by the root, needed by [FlightSpot]. */
+    var root: LayoutCoordinates? = null
 
     /** A finger went down at [position] in the root's coordinates, at [uptime]. */
-    fun press(uptime: Long, position: Offset) { downAt = uptime; down = position }
+    @Suppress("UNUSED_PARAMETER")
+    fun press(uptime: Long, position: Offset) { downAt = uptime }
 
-    internal fun swatch(uptime: Long, local: Offset, width: Int, height: Int, colour: Int) {
+    internal fun spot(uptime: Long, spot: FlightSpot, colour: Int) {
         if (uptime != downAt) return
-        bounds = Rect(down - local, Size(width.toFloat(), height.toFloat()))
+        val r = root?.takeIf { it.isAttached } ?: return
+        val s = spot.swatch?.takeIf { it.isAttached } ?: return
+        bounds = r.localBoundingBoxOf(s, clipBounds = false)
+        label = spot.text?.takeIf { it.isAttached }?.let { FlightLabel(r.localBoundingBoxOf(it, clipBounds = false), spot.words, spot.ink) }
+        shape = spot.shape
+        this.spot = spot
         argb = colour
         at = uptime
     }
 
-    /** The bounds of the swatch of [colour] pressed within [withinMs] before [now], once: taking them clears them. */
-    fun take(colour: Int, now: Long, withinMs: Long = 5000): Rect? {
+    /** What was pressed on [colour] within [withinMs] before [now], once: taking it clears it. */
+    fun take(colour: Int, now: Long, withinMs: Long = 5000): Departure? {
         val b = bounds ?: return null
+        val l = label
+        val s = spot
         bounds = null
-        return if (colour == argb && now - at <= withinMs) b else null
+        label = null
+        spot = null
+        return if (colour == argb && now - at <= withinMs) Departure(b, l, shape, s) else null
+    }
+
+    /** Hides where [d] set off from, its label too when [label]: the sheet shows them now. */
+    fun lift(d: Departure, label: Boolean) {
+        land()
+        val s = d.spot ?: return
+        s.away = true
+        s.labelAway = label
+        lifted = s
+    }
+
+    /** Shows again whatever was lifted. */
+    fun land() {
+        lifted?.let { it.away = false; it.labelAway = false }
+        lifted = null
+    }
+}
+
+/**
+ * Where a pressed colour set off from: its [swatch], the [label] beside it when it had one
+ * marked, and the [shape] it was drawn in when it said one (null: a swatch's own squircle).
+ */
+data class Departure(val swatch: Rect, val label: FlightLabel?, val shape: Shape? = null, internal val spot: FlightSpot? = null)
+
+/** A line of text that can fly with its swatch: where it sat, what it said and in what [ink]. */
+data class FlightLabel(val bounds: Rect, val words: String, val ink: Color)
+
+/**
+ * One colour's flight parts where the press, the colour and its text are not one [Swatch]: a
+ * band or tile painted in the colour, or a row whose swatch is only a part of what a finger hits.
+ * Mark the coloured shape with [flightSwatch], its text with [flightLabel] and the area a press
+ * lands in with [flightPress]; a sheet opening on that colour then flies both from there.
+ */
+@Stable
+class FlightSpot {
+    internal var swatch: LayoutCoordinates? = null
+    internal var text: LayoutCoordinates? = null
+    internal var words = ""
+    internal var ink = Color.Unspecified
+    internal var shape: Shape? = null
+
+    /** While a sheet holds this colour: the swatch, and the label with [labelAway], are not drawn here. */
+    internal var away by mutableStateOf(false)
+    internal var labelAway by mutableStateOf(false)
+}
+
+@Composable
+fun rememberFlightSpot(): FlightSpot = remember { FlightSpot() }
+
+/**
+ * The shape that flies, as a block of its colour with [corner]s (null: a swatch's own squircle),
+ * drawn at the person's corner size as the app's own squircles are.
+ */
+fun Modifier.flightSwatch(spot: FlightSpot, corner: Dp? = null): Modifier = flightSwatch(spot, corner?.let { SquircleShape(it) })
+
+/**
+ * The shape that flies, in the [shape] it is drawn in here (null: a swatch's own squircle).
+ * Hidden, with everything drawn inside it, while a sheet holds its colour.
+ */
+fun Modifier.flightSwatch(spot: FlightSpot, shape: Shape?): Modifier =
+    onPlaced { spot.swatch = it; spot.shape = shape }
+        .drawWithContent { if (!spot.away) drawContent() }
+
+/** The text that flies with it: [words] as it shows, in [ink]. Only a hex like the sheet's own is flown. */
+fun Modifier.flightLabel(spot: FlightSpot, words: String, ink: Color): Modifier =
+    onPlaced {
+        spot.text = it
+        spot.words = words
+        spot.ink = ink
+    }.drawWithContent { if (!spot.labelAway) drawContent() }
+
+/** Where a press on [colour] counts as a press on [spot]: watched, never taken. */
+fun Modifier.flightPress(spot: FlightSpot, colour: Colour): Modifier = composed {
+    val origin = LocalFlightOrigin.current ?: return@composed this
+    val current by rememberUpdatedState(colour)
+    pointerInput(origin, spot) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                val d = e.changes.firstOrNull { it.changedToDownIgnoreConsumed() } ?: continue
+                origin.spot(d.uptimeMillis, spot, current.toArgb())
+            }
+        }
     }
 }
 
@@ -99,24 +210,19 @@ val LocalFlightOrigin = staticCompositionLocalOf<FlightOrigin?> { null }
 
 /**
  * A colour, drawn true to the screen, over a checkerboard when it is translucent. [label] is
- * what TalkBack reads.
+ * what TalkBack reads. Given a [spot], it is that spot's swatch, and a press on it flies its label
+ * too. [flightShape] is the shape a flight from it sets off as, when that is not [shape]: one of
+ * a pair clipped as one, say, which is rounded only on the pair's outer side.
  */
 @Composable
-fun Swatch(colour: Colour, modifier: Modifier = Modifier, shape: Shape = SquircleShape(12.dp), label: String? = null) {
+fun Swatch(colour: Colour, modifier: Modifier = Modifier, shape: Shape = SquircleShape(12.dp), label: String? = null, spot: FlightSpot? = null, flightShape: Shape? = null) {
     val fill = colour.shown()
     val cc = LocalChromaColors.current
     val origin = LocalFlightOrigin.current
-    val current by rememberUpdatedState(colour)
+    val own = remember { FlightSpot() }
+    val at = spot ?: own
     // Watches presses without taking them, so whatever the caller does with a tap still happens.
-    val watch = if (origin == null) Modifier else Modifier.pointerInput(origin) {
-        awaitPointerEventScope {
-            while (true) {
-                val e = awaitPointerEvent(PointerEventPass.Initial)
-                val d = e.changes.firstOrNull { it.changedToDownIgnoreConsumed() } ?: continue
-                origin.swatch(d.uptimeMillis, d.position, size.width, size.height, current.toArgb())
-            }
-        }
-    }
+    val watch = if (origin == null) Modifier else Modifier.flightSwatch(at, flightShape ?: shape).flightPress(at, colour)
     Box(modifier.then(watch).clip(shape).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)) {
         Canvas(Modifier.matchParentSize()) {
             if (colour.alpha < 0.999) checker(cc.checkerA, cc.checkerB, 6.dp.toPx())

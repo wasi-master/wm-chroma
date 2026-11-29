@@ -14,9 +14,13 @@
     <string name="lab_set_load">Load a set of colors</string>
     <string name="lab_set_loaded">Colors loaded</string>
     <string name="lab_load_history">Recent colors</string>
+    <string name="lab_tray_short">The tray needs two colors or more, so for now the Lab uses colors made from your color</string>
     <string name="chooser_value">Color</string>
     <string name="chooser_lab">Lab colors</string>
-    <string name="chooser_capture_note">The color comes straight back here when you use it</string>
+    <string name="chooser_camera_take">Take this color</string>
+    <string name="chooser_camera_wait">Point the ring at a color</string>
+    <string name="chooser_photo_help">Tap or drag on the photo to take a color from it</string>
+    <string name="chooser_photo_centre">Take the color at the center</string>
     <string name="collect_tap_pin">Tap a color below to use it for %1$s</string>
     <string name="lab_group_make">Make colors</string>
     <string name="lab_group_check">Check colors</string>
@@ -31,6 +35,10 @@
     <string name="compare_second">Second color</string>
     <string name="playground_guessed">Arranged for you: text that reads on its background, a quiet background, the most colorful color that stands out for buttons. Tap a part to change it.</string>
     <string name="playground_give">Color for %1$s</string>
+    <string name="playground_neutrals_note">The page, cards and text added to your colors: off-white or dark gray to start, with a trace of your palette\'s hue. A color of your own still takes the part when it fits.</string>
+    <string name="ground_light_grey">Light gray</string>
+    <string name="ground_dark_grey">Dark gray</string>
+    <string name="neutral_grey">Gray</string>
     <string name="gradient_space_note_srgb">Browsers mix hex colors in sRGB, so this matches what a plain CSS gradient shows. Blue to yellow passes through gray here; OKLab keeps the middle bright.</string>
     <string name="gradient_stop_colour">Stop color</string>
     <string name="gradient_midpoint">Halfway to the next color at %1$d%%</string>
@@ -88,4 +96,8 @@
     <string name="rush_bolder">Which is more colorful?</string>
     <string name="rush_duller">Which is grayer?</string>
     <string name="disclose_share_body">To pick a color from another app, WM Chroma needs a picture of your screen. Android will ask next whether to share it. WM Chroma reads only colors from it: nothing is recorded, saved or sent anywhere, and sharing stops as soon as the picture is taken or the loupe is closed.</string>
+    <string name="disclose_bubble_body">The button floats over the app you want a color from, and Android keeps that behind a setting: on the next page, turn on Display over other apps for WM Chroma, then come back. The button shows only while a pick waits.</string>
+    <string name="trigger_body">Open the app or page you want a color from, then take the picture.</string>
+    <string name="trigger_tile_how_manual">Open Quick Settings, tap the pencil and drag Pick color in. Then open what you want a color from and tap the tile.</string>
+    <string name="trigger_tile_how">Open what you want a color from, then tap Pick color in Quick Settings.</string>
 </resources>

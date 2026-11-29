@@ -1,5 +1,9 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,6 +85,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Remove
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** One paint in the mix and how many parts of it go in. */
 private data class Paint(val colour: Colour, val parts: Int)
@@ -152,7 +157,7 @@ fun MixScreen(onBack: () -> Unit) {
                             onRemove = { set(latest.filterIndexed { j, _ -> j != i }); haptics.confirm() },
                         )
                     }
-                    if (paints.size < MAX_PAINTS) OutlinedButton(onClick = { choosing = -1 }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).coachTarget("mix-add")) {
+                    if (paints.size < MAX_PAINTS) OutlinedButton(onClick = { choosing = -1 }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp).coachTarget("mix-add"), shape = Corners.pill) {
                         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.mix_add), Modifier.padding(start = 8.dp))
                     }
                     if (result != null) UseRow(result)
@@ -218,15 +223,16 @@ private fun BigResult(c: Colour?, modifier: Modifier) {
     val name = c?.let { nameOf(it) }
     // Said again whenever the mix changes, as each part is added or taken away.
     val said = c?.let { spoken(host.prefs, it, name) } ?: stringResource(R.string.mix_nothing)
+    val spot = rememberFlightSpot()
     Column(
-        modifier.clip(SquircleShape(24.dp)).background(fill).clickable(enabled = c != null, onClickLabel = stringResource(R.string.open_details)) { c?.let { host.openDetail(it) } }
+        modifier.flightSwatch(spot, 24.dp).then(if (c != null) Modifier.flightPress(spot, c) else Modifier).clip(SquircleShape(24.dp)).background(fill).clickable(enabled = c != null, onClickLabel = stringResource(R.string.open_details)) { c?.let { host.openDetail(it) } }
             .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said }
             .padding(16.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
         if (c == null) Text(stringResource(R.string.mix_nothing), Modifier.clearAndSetSemantics {}, color = ink, style = MaterialTheme.typography.bodyLarge)
         else {
-            Text(Formats.Hex.write(c), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+            Text(Formats.Hex.write(c), Modifier.flightLabel(spot, Formats.Hex.write(c), ink).clearAndSetSemantics {}, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
             Text(name ?: Describe.plain(c), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
         }
     }
@@ -265,9 +271,9 @@ private fun UseRow(c: Colour) {
     val sent = stringResource(R.string.sent_to_pick)
     Row(Modifier.fillMaxWidth().coachTarget("mix-use").padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         com.wasimaster.wmchroma.ui.common.TrayButton({ listOf(c) }, after = { haptics.confirm() }) { click ->
-            FilledTonalButton(onClick = click) { Text(stringResource(R.string.add_to_tray_short)) }
+            FilledTonalButton(onClick = click, shape = Corners.pill) { Text(stringResource(R.string.add_to_tray_short)) }
         }
-        OutlinedButton(onClick = { haptics.confirm(); host.session.commit(c); host.remember(c, Source.TOOL); host.say(sent) }) { Text(stringResource(R.string.tray_use)) }
+        OutlinedButton(onClick = { haptics.confirm(); host.session.commit(c); host.remember(c, Source.TOOL); host.say(sent) }, shape = Corners.pill) { Text(stringResource(R.string.tray_use)) }
     }
 }
 
@@ -330,7 +336,7 @@ private fun Match(paints: List<Paint>, target: Colour, onTarget: () -> Unit, onU
                 busy = false; found = res
                 if (res != null) haptics.confirm() else haptics.reject()
             }
-        }) { Text(stringResource(if (busy) R.string.mix_finding else R.string.mix_find)) }
-        if (r != null) OutlinedButton(onClick = { onUse(r.parts) }) { Text(stringResource(R.string.mix_use_parts)) }
+        }, shape = Corners.pill) { Text(stringResource(if (busy) R.string.mix_finding else R.string.mix_find)) }
+        if (r != null) OutlinedButton(onClick = { onUse(r.parts) }, shape = Corners.pill) { Text(stringResource(R.string.mix_use_parts)) }
     }
 }

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared by the newer games -->
+    <string name="g2_de">ΔE 2000: %1$s</string>
+    <string name="g2_down">%1$s down</string>
+    <string name="g2_up">%1$s up</string>
+
+    <!-- Daily hex -->
+    <string name="g2_hex">Daily hex</string>
+    <string name="g2_hex_sum">Work out the day\'s colour code in five tries. Everyone gets the same one</string>
+    <string name="g2_hex_help">Type a six-digit code for the colour on the left. Each try tells you about every digit. Digits run from 0 to 9, then A to F.</string>
+    <string name="g2_hex_near">Near or far</string>
+    <string name="g2_hex_arrows">Arrows</string>
+    <string name="g2_hex_right">Right or wrong</string>
+    <string name="g2_hex_near_sum">An arrow shows which way each digit should go. One arrow means 3 or fewer away, two means further.</string>
+    <string name="g2_hex_arrows_sum">An arrow shows which way each digit should go, but not how far.</string>
+    <string name="g2_hex_right_sum">A tick or a cross shows whether each digit is right. Compare the colours for the rest.</string>
+    <string name="g2_hex_locked">Your first try sets the day\'s level.</string>
+    <string name="g2_hex_target">Target</string>
+    <string name="g2_hex_last">Last guess</string>
+    <string name="g2_hex_last_said">Last guess: %1$s</string>
+    <string name="g2_hex_no_guess">No guess yet</string>
+    <string name="g2_hex_row">Try %1$d: %2$s</string>
+    <string name="g2_hex_d_right">%1$s is right</string>
+    <string name="g2_hex_d_up">%1$s, go up</string>
+    <string name="g2_hex_d_far_up">%1$s, go up a lot</string>
+    <string name="g2_hex_d_down">%1$s, go down</string>
+    <string name="g2_hex_d_far_down">%1$s, go down a lot</string>
+    <string name="g2_hex_d_wrong">%1$s is wrong</string>
+    <string name="g2_hex_typing">Your code: %1$s</string>
+    <string name="g2_hex_typing_none">Your code: nothing typed yet</string>
+    <string name="g2_hex_left">Tries left: %1$d</string>
+    <string name="g2_hex_status">%1$d of 6 digits right. Tries left: %2$d</string>
+    <string name="g2_hex_won">Found in %1$d of %2$d tries</string>
+    <string name="g2_hex_lost">Out of tries. It was #%1$s</string>
+    <string name="g2_hex_delete">Delete a digit</string>
+    <string name="g2_hex_guess">Try this code</string>
+    <string name="g2_hex_again">You\'ve already tried that code.</string>
+    <string name="g2_hex_new_day">The date has changed, so that try wasn\'t used.</string>
+    <string name="g2_hex_archive">This day doesn\'t count towards your streak.</string>
+    <string name="g2_hex_share">Share result</string>
+    <!-- Never the code, the guesses or their hints: none of it may help whoever reads it. -->
+    <string name="g2_hex_share_won">WM Chroma daily hex, %1$s\n%2$s: found in %3$d of %4$d tries</string>
+    <string name="g2_hex_share_lost">WM Chroma daily hex, %1$s\n%2$s: not found in %3$d tries</string>
+    <string name="g2_hex_s_new">Not played</string>
+    <string name="g2_hex_s_begun">Started</string>
+    <string name="g2_hex_s_won">Found</string>
+    <string name="g2_hex_s_lost">Not found</string>
+
+    <!-- Make this name -->
+    <string name="g2_name">Make this name</string>
+    <string name="g2_name_sum">Make the colour a name brings to mind, then compare it with what\'s typical</string>
+    <string name="g2_name_help">What colour does this name bring to mind? Make it with the sliders, then reveal the typical one.</string>
+    <string name="g2_name_typical">Typical</string>
+    <string name="g2_name_typical_said">Typical: %1$s</string>
+    <string name="g2_name_value">Typical value: %1$s</string>
+    <string name="g2_name_note">From the xkcd colour survey, where people typed names for colours they were shown. Names mean different things to different people, so a colour far from the typical one can still fit.</string>
+    <string name="g2_name_missing">The list of names couldn\'t be read.</string>
+
+    <!-- Match the seam -->
+    <string name="g2_seam">Match the seam</string>
+    <string name="g2_seam_sum">Change the lower half until the line between the halves disappears</string>
+    <string name="g2_seam_help">Change the lower half until you can\'t see where it meets the upper half. Harder levels change more than lightness.</string>
+    <string name="g2_seam_said">Two halves, one above the other. The lower one changes</string>
+
+    <!-- Wheel match -->
+    <string name="g2_wheel">Wheel match</string>
+    <string name="g2_wheel_sum">Find a colour\'s hue on the wheel, then the colours in harmony with it</string>
+    <string name="g2_wheel_find">Turn the marker to the hue of the colour above.</string>
+    <string name="g2_wheel_partner">%1$s: place partner %2$d of %3$d. The diamond is the first hue.</string>
+    <string name="g2_wheel_place">Place</string>
+    <string name="g2_wheel_first">You were %1$d° from the first hue.</string>
+    <string name="g2_wheel_result">Average miss: %1$s°. Circles are your markers and diamonds are the answers.</string>
+    <string name="g2_wheel_angles">%1$s partners, counting round from the first hue: %2$s.</string>
+    <string name="g2_wheel_time_up">Time\'s up.</string>
+    <string name="g2_wheel_ring">Hue wheel</string>
+    <string name="g2_wheel_hue">Hue %1$d°</string>
+    <string name="g2_wheel_hue_first">Hue %1$d°. First hue %2$d°</string>
+    <string name="g2_wheel_on">Turn on 15°</string>
+    <string name="g2_wheel_back">Turn back 15°</string>
+    <string name="g2_wheel_timer">Countdown</string>
+    <string name="g2_wheel_timer_sum">Starts when you first move the marker</string>
+    <string name="g2_wheel_timer_off">Off while a screen reader explores by touch, or when your phone\'s accessibility settings allow unlimited time</string>
+    <string name="g2_wheel_left">Time left: %1$d s</string>
+    <string name="g2_wheel_cues">Shape cues</string>
+    <string name="g2_wheel_cues_sum">Six shapes round the wheel help you find the hue without relying on colour</string>
+    <string name="g2_wheel_cue_at">Shape cue: at the %1$s</string>
+    <string name="g2_wheel_cue_between">Shape cue: %1$d%% of the way from the %2$s to the %3$s</string>
+    <string name="g2_shape_circle">circle</string>
+    <string name="g2_shape_triangle">triangle</string>
+    <string name="g2_shape_square">square</string>
+    <string name="g2_shape_plus">plus</string>
+    <string name="g2_shape_star">star</string>
+    <string name="g2_shape_bar">bar</string>
+
+    <!-- From memory, five rounds -->
+    <string name="g2_run_one">One colour</string>
+    <string name="g2_run_five">Five colours</string>
+    <string name="g2_run_round">Colour %1$d of %2$d</string>
+    <string name="g2_run_make">Make it again with the sliders. You\'ll see all five results at the end.</string>
+    <string name="g2_run_done">Done</string>
+    <string name="g2_run_total">Finished: %1$d of %2$d points</string>
+    <string name="g2_run_best">Best run %1$d</string>
+    <string name="g2_run_recap">Each target is beside the colour you made.</string>
+    <string name="g2_run_row">Colour %1$d: %2$d points</string>
+    <string name="g2_run_row_said">Colour %1$d: target %2$s, yours %3$s, %4$s, %5$d points</string>
+</resources>

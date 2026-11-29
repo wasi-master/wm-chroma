@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_games2.xml. Do not edit. -->
+<resources>
+    <string name="g2_hex_sum">Work out the day\'s color code in five tries. Everyone gets the same one</string>
+    <string name="g2_hex_help">Type a six-digit code for the color on the left. Each try tells you about every digit. Digits run from 0 to 9, then A to F.</string>
+    <string name="g2_hex_right_sum">A tick or a cross shows whether each digit is right. Compare the colors for the rest.</string>
+    <string name="g2_name_sum">Make the color a name brings to mind, then compare it with what\'s typical</string>
+    <string name="g2_name_help">What color does this name bring to mind? Make it with the sliders, then reveal the typical one.</string>
+    <string name="g2_name_note">From the xkcd color survey, where people typed names for colors they were shown. Names mean different things to different people, so a color far from the typical one can still fit.</string>
+    <string name="g2_wheel_sum">Find a color\'s hue on the wheel, then the colors in harmony with it</string>
+    <string name="g2_wheel_find">Turn the marker to the hue of the color above.</string>
+    <string name="g2_wheel_cues_sum">Six shapes round the wheel help you find the hue without relying on color</string>
+    <string name="g2_run_one">One color</string>
+    <string name="g2_run_five">Five colors</string>
+    <string name="g2_run_round">Color %1$d of %2$d</string>
+    <string name="g2_run_recap">Each target is beside the color you made.</string>
+    <string name="g2_run_row">Color %1$d: %2$d points</string>
+    <string name="g2_run_row_said">Color %1$d: target %2$s, yours %3$s, %4$s, %5$d points</string>
+</resources>

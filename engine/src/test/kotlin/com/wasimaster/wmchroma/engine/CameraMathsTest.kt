@@ -88,4 +88,36 @@ class CameraMathsTest {
         assertEquals(3, c.pixels)
         assertEquals("#0a141e", Formats.Hex.write(Colour.fromArgb(c.argb[4])))
     }
+
+    /** A 4×2 frame, padded rows, white on its left half and black on its right. */
+    private fun halves(): ByteArray {
+        val stride = 20
+        val buf = ByteArray(stride * 2)
+        for (y in 0 until 2) for (x in 0 until 4) {
+            val i = y * stride + x * 4
+            val v: Byte = if (x < 2) -1 else 0
+            buf[i] = v; buf[i + 1] = v; buf[i + 2] = v; buf[i + 3] = -1
+        }
+        return buf
+    }
+
+    @Test fun areaLuminanceReadsThePartAsked() {
+        val buf = halves()
+        assertEquals(1.0, CameraMaths.areaLuminance(buf, 4, 2, 20, 0f, 0f, 0.5f, 1f, step = 1)!!, 1e-9)
+        assertEquals(0.0, CameraMaths.areaLuminance(buf, 4, 2, 20, 0.5f, 0f, 1f, 1f, step = 1)!!, 1e-9)
+        assertEquals(0.5, CameraMaths.areaLuminance(buf, 4, 2, 20, 0f, 0f, 1f, 1f, step = 1)!!, 1e-9)
+    }
+
+    @Test fun areaLuminanceIsGivenUpright() {
+        // Turned a quarter clockwise, the white left half is the top half.
+        val buf = halves()
+        assertEquals(1.0, CameraMaths.areaLuminance(buf, 4, 2, 20, 0f, 0f, 1f, 0.5f, rotation = 90, step = 1)!!, 1e-9)
+        assertEquals(0.0, CameraMaths.areaLuminance(buf, 4, 2, 20, 0f, 0.5f, 1f, 1f, rotation = 90, step = 1)!!, 1e-9)
+        // Turned the other way, it is the bottom half.
+        assertEquals(1.0, CameraMaths.areaLuminance(buf, 4, 2, 20, 0f, 0.5f, 1f, 1f, rotation = 270, step = 1)!!, 1e-9)
+    }
+
+    @Test fun areaLuminanceOfNothingIsNull() {
+        assertNull(CameraMaths.areaLuminance(halves(), 4, 2, 20, 0.3f, 0.3f, 0.3f, 0.9f))
+    }
 }

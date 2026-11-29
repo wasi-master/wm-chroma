@@ -12,6 +12,17 @@
     <string name="tool_vision_sum">See a palette as people with colour-vision deficiency do</string>
     <string name="tool_compare">Compare</string>
     <string name="tool_compare_sum">Two colours side by side, how far apart, and in which way</string>
+    <string name="tool_gamut">Gamut</string>
+    <string name="tool_gamut_sum">OKLCH cut three ways, with where sRGB, P3 and Rec. 2020 end, and the whole as a model to turn</string>
+    <string name="gamut_edge_p3" translatable="false">P3</string>
+    <string name="gamut_rec2020" translatable="false">Rec. 2020</string>
+    <string name="gamut_model">3D model</string>
+    <string name="gamut_axes">%1$s across · %2$s up · %3$s %4$s</string>
+    <string name="gamut_model_note">Hue across, lightness deep, chroma high. The lines are the three graphs\' cuts. Drag sideways to turn it, pinch to zoom</string>
+    <string name="gamut_whole">Show the whole model</string>
+    <string name="gamut_model_name">Gamut model</string>
+    <string name="gamut_turn_left">Turn left</string>
+    <string name="gamut_turn_right">Turn right</string>
     <string name="tool_gradient">Gradients</string>
     <string name="tool_gradient_sum">Linear, radial and conic CSS gradients, with the code</string>
     <string name="tool_mix">Mixer</string>
@@ -21,7 +32,7 @@
     <string name="tool_playground">Playground</string>
     <string name="tool_playground_sum">Try a palette on ten real-looking app and site screens</string>
     <string name="tool_game">Colour games</string>
-    <string name="tool_game_sum">Thirteen small games to train your eye for colour</string>
+    <string name="tool_game_sum">Seventeen small games to train your eye for colour</string>
 
     <string name="daily_title">Today\'s palette</string>
     <string name="daily_sum">A new one every day, the same on every phone</string>

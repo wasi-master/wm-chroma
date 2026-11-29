@@ -9,7 +9,6 @@ import com.wasimaster.wmchroma.ui.kit.LookSpec
 import com.wasimaster.wmchroma.ui.kit.Motion
 import com.wasimaster.wmchroma.ui.kit.MotionLevel
 import com.wasimaster.wmchroma.ui.kit.Strength
-import com.wasimaster.wmsuite.settings.SettingsDepth
 import com.wasimaster.wmsuite.theme.ThemeMode
 
 /** Settings turned into the values the theme and the motion read. */
@@ -35,7 +34,6 @@ object Looks {
         enabled = p[S.haptics], detents = p[S.hapticDetents], drag = p[S.hapticDrag], confirm = p[S.hapticConfirm], strength = p[S.hapticStrength],
     )
 
-    fun depth(p: PrefStore) = runCatching { SettingsDepth.valueOf(p[S.depth]) }.getOrDefault(SettingsDepth.STANDARD)
 
     /** The tabs shown, in order; never none. */
     fun tabs(p: PrefStore): List<Tab> = p[S.tabs].mapNotNull { Tab.of(it) }.ifEmpty { listOf(Tab.PICK) }

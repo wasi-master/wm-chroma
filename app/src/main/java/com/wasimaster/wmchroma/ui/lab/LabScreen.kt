@@ -55,6 +55,7 @@ import com.wasimaster.wmchroma.ui.common.TwoOrMore
 import com.wasimaster.wmchroma.ui.common.sharedTitle
 import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.BarChart
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.BlurOn
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Code
@@ -68,6 +69,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LinearScale
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Palette as PaletteIcon
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Shuffle
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Smartphone
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Timeline
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SportsEsports
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
 import java.time.LocalDate
@@ -80,6 +82,7 @@ private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
         Tool("lab/generate", R.string.tool_generate, R.string.tool_generate_sum, Icons.Outlined.Shuffle),
         Tool("lab/harmony", R.string.tool_harmony, R.string.tool_harmony_sum, Icons.Outlined.Interests),
         Tool("lab/scale", R.string.tool_scale, R.string.tool_scale_sum, Icons.Outlined.LinearScale),
+        Tool("lab/chart", R.string.chart_title, R.string.chart_summary, Icons.Outlined.BarChart),
         Tool("lab/theme", R.string.tool_theme, R.string.tool_theme_sum, Icons.Outlined.PaletteIcon),
         Tool("lab/code", R.string.tool_code, R.string.tool_code_sum, Icons.Outlined.Code),
     ),
@@ -87,6 +90,7 @@ private val GROUPS: List<Pair<Int, List<Tool>>> = listOf(
         Tool("lab/contrast", R.string.tool_contrast, R.string.tool_contrast_sum, Icons.Outlined.Contrast),
         Tool("lab/vision", R.string.tool_vision, R.string.tool_vision_sum, Icons.Outlined.Visibility),
         Tool("lab/compare", R.string.tool_compare, R.string.tool_compare_sum, Icons.Outlined.Difference),
+        Tool("lab/gamut", R.string.tool_gamut, R.string.tool_gamut_sum, Icons.Outlined.Timeline),
     ),
     R.string.lab_group_blend to listOf(
         Tool("lab/gradient", R.string.tool_gradient, R.string.tool_gradient_sum, Icons.Outlined.Gradient),

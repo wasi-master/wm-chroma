@@ -128,6 +128,9 @@ data class HistoryItem(val id: Long, val ts: Long, val colour: Colour, val sourc
 
 data class ReferenceColour(val library: String, val name: String, val code: String, val colour: Colour, val distance: Double)
 
+/** Palettes are wanted with a colour near [colour]: no further than [within] from it in OKLab. */
+data class Near(val colour: Colour, val within: Double)
+
 /** A change that can be taken back. */
 class Undo(val run: () -> Unit)
 
@@ -203,8 +206,13 @@ class ChromaStore(private val sql: Sql, private val now: () -> Long = System::cu
      * equals. [folder] keeps to one folder. [query] is looked up as words, each matching a word
      * or the start of one in a palette's name, note or tags or in a colour's name or hex; when no
      * palette has them all, it is looked for as any run of letters, as it was before the index.
+     * [near] then keeps those of them with a colour near one: it only ever takes palettes away.
      */
-    fun palettes(tag: String? = null, query: String = "", folder: Long? = null): List<Palette> {
+    fun palettes(tag: String? = null, query: String = "", folder: Long? = null, near: Near? = null): List<Palette> {
+        if (near != null) {
+            val ids = palettesNear(near)
+            return if (ids.isEmpty()) emptyList() else palettes(tag, query, folder).filter { it.id in ids }
+        }
         val q = query.trim()
         val words = searchWords(q)
         if (words.isNotEmpty()) {
@@ -439,6 +447,21 @@ class ChromaStore(private val sql: Sql, private val now: () -> Long = System::cu
                 "ORDER BY (ok_l - ?) * (ok_l - ?) + (ok_a - ?) * (ok_a - ?) + (ok_b - ?) * (ok_b - ?) LIMIT ?",
             ok.c1, ok.c1, ok.c2, ok.c2, ok.c3, ok.c3, limit,
         ) { swatchOf(it) }
+    }
+
+    /**
+     * The palettes with at least one colour [near] enough. Every swatch of every palette is looked
+     * at, unlike [similar], whose few nearest can all be in one palette. Opacity plays no part.
+     */
+    fun palettesNear(near: Near): Set<Long> {
+        val ok = near.colour.oklab
+        // A hair over, so a colour right at the distance asked for counts as within it.
+        val limit = near.within.coerceAtLeast(0.0) + 1e-9
+        return sql.query(
+            "SELECT DISTINCT palette_id FROM swatch WHERE deleted = 0 " +
+                "AND (ok_l - ?) * (ok_l - ?) + (ok_a - ?) * (ok_a - ?) + (ok_b - ?) * (ok_b - ?) <= ?",
+            ok.c1, ok.c1, ok.c2, ok.c2, ok.c3, ok.c3, limit * limit,
+        ) { it.long(0) }.toSet()
     }
 
     // ---- history ----

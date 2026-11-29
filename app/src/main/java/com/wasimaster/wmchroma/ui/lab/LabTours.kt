@@ -9,6 +9,7 @@ import com.wasimaster.wmchroma.ui.common.CoachStep
 val GENERATOR_TOUR = listOf(
     CoachStep("gen-stripes", R.string.coach_gen_stripes_title, R.string.coach_gen_stripes_body),
     CoachStep("gen-rule", R.string.coach_gen_rule_title, R.string.coach_gen_rule_body),
+    CoachStep("gen-path", R.string.bl_coach_path_title, R.string.bl_coach_path_body),
     CoachStep("gen-variety", R.string.coach_gen_variety_title, R.string.coach_gen_variety_body),
     CoachStep("gen-try", R.string.coach_gen_try_title, R.string.coach_gen_try_body),
 )
@@ -26,6 +27,7 @@ val GRADIENT_TOUR = listOf(
     CoachStep("grad-kind", R.string.coach_grad_kind_title, R.string.coach_grad_kind_body),
     CoachStep("grad-shape", R.string.coach_grad_shape_title, R.string.coach_grad_shape_body),
     CoachStep("grad-space", R.string.coach_grad_space_title, R.string.coach_grad_space_body),
+    CoachStep("grad-compare", R.string.bl_coach_compare_title, R.string.bl_coach_compare_body),
     CoachStep("grad-samples", R.string.coach_grad_samples_title, R.string.coach_grad_samples_body),
     CoachStep("grad-code", R.string.coach_grad_code_title, R.string.coach_grad_code_body),
 )
@@ -44,6 +46,8 @@ val THEME_TOUR = listOf(
 
 val PLAYGROUND_TOUR = listOf(
     CoachStep("play-screen", R.string.coach_play_screen_title, R.string.coach_play_screen_body),
+    CoachStep("play-shuffle", R.string.pg_coach_shuffle_title, R.string.pg_coach_shuffle_body),
+    CoachStep("play-ground", R.string.coach_play_ground_title, R.string.coach_play_ground_body),
     CoachStep("play-roles", R.string.coach_play_roles_title, R.string.coach_play_roles_body),
 )
 
@@ -55,6 +59,11 @@ val VISION_TOUR = listOf(
     CoachStep("vision-clash", R.string.coach_vision_clash_title, R.string.coach_vision_clash_body),
     CoachStep("vision-everywhere", R.string.coach_vision_everywhere_title, R.string.coach_vision_everywhere_body),
     CoachStep("vision-phone", R.string.coach_vision_phone_title, R.string.coach_vision_phone_body),
+)
+
+val GAMUT_TOUR = listOf(
+    CoachStep("gamut-shown", R.string.coach_gamut_shown_title, R.string.coach_gamut_shown_body),
+    CoachStep("gamut-graph", R.string.coach_gamut_graph_title, R.string.coach_gamut_graph_body),
 )
 
 val COMPARE_TOUR = listOf(

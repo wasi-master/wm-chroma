@@ -93,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /**
  * How to use one tool, shown as a sheet: a line on what it is for, then the steps, and for
@@ -214,6 +215,7 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
     val captured by rememberQuery(emptyList<HistoryItem>()) { s -> s.history(80).filter { it.source == Source.CAMERA || it.source == Source.PHOTO || it.source == Source.SCREEN } }
     val loaded = stringResource(R.string.lab_set_loaded)
     val untitled = stringResource(R.string.lab_palette_untitled)
+    val trayShort = stringResource(R.string.lab_tray_short)
     fun load(cs: List<Colour>, label: String) { if (cs.isNotEmpty()) { lab.replaceAll(cs, label); haptics.confirm(); host.say(loaded) } }
     val sourceName = when (val src = lab.source) {
         is LabSource.Loose -> src.label
@@ -232,7 +234,12 @@ fun ColourSetBar(modifier: Modifier = Modifier) {
                     Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 NestedMenu(loading, { loading = false }, listOfNotNull(
-                    MenuEntry.Item(stringResource(R.string.lab_load_tray), Icons.Outlined.Inventory2) { lab.useTray(); haptics.click() },
+                    // With fewer than two colours in it the tray cannot be the set, so the Lab makes one
+                    // from the base colour instead; choosing the tray then says why rather than nothing.
+                    MenuEntry.Item(stringResource(R.string.lab_load_tray), Icons.Outlined.Inventory2) {
+                        lab.useTray()
+                        if (tray.size < 2) { haptics.reject(); host.say(trayShort) } else haptics.click()
+                    },
                     MenuEntry.Sub(stringResource(R.string.lab_load_palette), Icons.Outlined.PaletteIcon, enabled = palettes.isNotEmpty(), children = palettes.map { p ->
                         MenuEntry.Item(p.name.ifBlank { untitled }, Icons.Outlined.PaletteIcon) { lab.usePalette(p.id, p.name); haptics.click() }
                     }),
@@ -314,7 +321,7 @@ fun GuideSheet(guide: Guide, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Button(onClick = onDismiss, Modifier.padding(top = 20.dp).align(Alignment.End)) { Text(stringResource(R.string.guide_done)) }
+            Button(onClick = onDismiss, Modifier.padding(top = 20.dp).align(Alignment.End), shape = Corners.pill) { Text(stringResource(R.string.guide_done)) }
         }
     }
 }

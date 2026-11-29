@@ -23,7 +23,7 @@ val DAILY_GUIDE = Guide(
 
 val GENERATOR_GUIDE = Guide(
     "generate", R.string.tool_generate, R.string.guide_generate_what,
-    listOf(R.string.guide_generate_1, R.string.guide_generate_2, R.string.guide_generate_3, R.string.guide_generate_4),
+    listOf(R.string.guide_generate_1, R.string.guide_generate_2, R.string.guide_generate_3, R.string.guide_generate_4, R.string.bl_guide_ramp, R.string.bl_guide_path),
 )
 
 val HARMONY_GUIDE = Guide(
@@ -34,7 +34,7 @@ val HARMONY_GUIDE = Guide(
 
 val SCALE_GUIDE = Guide(
     "scale", R.string.tool_scale, R.string.guide_scale_what,
-    listOf(R.string.guide_scale_1, R.string.guide_scale_2, R.string.guide_scale_3),
+    listOf(R.string.guide_scale_1, R.string.guide_scale_2, R.string.guide_scale_3, R.string.sc_guide_ui),
 )
 
 val THEME_GUIDE = Guide(
@@ -44,12 +44,17 @@ val THEME_GUIDE = Guide(
 
 val CONTRAST_GUIDE = Guide(
     "contrast", R.string.tool_contrast, R.string.guide_contrast_what,
-    listOf(R.string.guide_contrast_1, R.string.guide_contrast_2, R.string.guide_contrast_3),
+    listOf(R.string.guide_contrast_1, R.string.guide_contrast_2, R.string.guide_contrast_3, R.string.con_guide_system, R.string.con_guide_partners),
 )
 
 val VISION_GUIDE = Guide(
     "vision", R.string.tool_vision, R.string.guide_vision_what,
-    listOf(R.string.guide_vision_1, R.string.guide_vision_2, R.string.guide_vision_3),
+    listOf(R.string.guide_vision_1, R.string.guide_vision_2, R.string.guide_vision_3, R.string.vis_guide_all, R.string.vis_guide_fix),
+)
+
+val GAMUT_GUIDE = Guide(
+    "gamut", R.string.tool_gamut, R.string.guide_gamut_what,
+    listOf(R.string.guide_gamut_1, R.string.guide_gamut_2, R.string.guide_gamut_3, R.string.guide_gamut_4),
 )
 
 val COMPARE_GUIDE = Guide(
@@ -59,7 +64,7 @@ val COMPARE_GUIDE = Guide(
 
 val GRADIENT_GUIDE = Guide(
     "gradient", R.string.tool_gradient, R.string.guide_gradient_what,
-    listOf(R.string.guide_gradient_1, R.string.guide_gradient_midpoints, R.string.guide_gradient_hard, R.string.guide_gradient_2, R.string.guide_gradient_3, R.string.guide_gradient_4),
+    listOf(R.string.guide_gradient_1, R.string.guide_gradient_midpoints, R.string.guide_gradient_hard, R.string.guide_gradient_2, R.string.guide_gradient_3, R.string.guide_gradient_4, R.string.bl_guide_ease, R.string.bl_guide_scrim, R.string.bl_guide_compare),
 )
 
 val MESH_GUIDE = Guide(
@@ -74,7 +79,7 @@ val MIX_GUIDE = Guide(
 
 val PLAYGROUND_GUIDE = Guide(
     "playground", R.string.tool_playground, R.string.guide_playground_what,
-    listOf(R.string.guide_playground_1, R.string.guide_playground_2, R.string.guide_playground_3),
+    listOf(R.string.guide_playground_1, R.string.guide_playground_2, R.string.guide_playground_3, R.string.pg_guide_shuffle),
 )
 
 val GAME_GUIDE = Guide(

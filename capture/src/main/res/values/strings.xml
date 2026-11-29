@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="snap_channel">Screen picker</string>
+    <string name="snap_wait_channel">Ready to pick from the screen</string>
     <string name="snap_running">Taking one picture of the screen</string>
     <string name="snap_waiting">Ready to pick from the screen</string>
     <string name="snap_waiting_text">Open what you want to pick from, then tap here</string>

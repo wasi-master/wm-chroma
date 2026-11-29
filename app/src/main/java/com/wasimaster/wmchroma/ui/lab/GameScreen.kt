@@ -73,6 +73,10 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Flip
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Bolt
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Adjust
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Dialpad
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Draw
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SwapVert
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.TextFields
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Label
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
@@ -82,6 +86,7 @@ import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** One round: the colours in their true order, and the order shown. */
 class Round(val truth: List<Colour>, val shown: List<Int>)
@@ -158,6 +163,10 @@ enum class Game(val id: String, @androidx.annotation.StringRes val title: Int, @
     PAIRS("pairs", R.string.game_pairs, R.string.game_pairs_sum, Icons.Outlined.Flip),
     RUSH("rush", R.string.game_rush, R.string.game_rush_sum, Icons.Outlined.Bolt),
     READABLE("readable", R.string.game_read, R.string.game_read_sum, Icons.Outlined.TextFields),
+    DAILY_HEX("daily_hex", R.string.g2_hex, R.string.g2_hex_sum, Icons.Outlined.Dialpad),
+    MAKE_NAME("make_name", R.string.g2_name, R.string.g2_name_sum, Icons.Outlined.Draw),
+    SEAM("seam", R.string.g2_seam, R.string.g2_seam_sum, Icons.Outlined.SwapVert),
+    WHEEL("wheel", R.string.g2_wheel, R.string.g2_wheel_sum, Icons.Outlined.Adjust),
 }
 
 /** The games: a hub of cards, each opening its own game, with its best score kept. */
@@ -173,7 +182,7 @@ fun GameScreen(onBack: () -> Unit) {
             Game.HEX -> Column(Modifier.fillMaxSize()) { var level by rememberSaveable { mutableIntStateOf(0) }; Levels(level) { level = it }; GuessGame(level) }
             Game.ODD -> OddOneOutGame()
             Game.RGB -> RgbGuessGame()
-            Game.MEMORY -> MemoryGame()
+            Game.MEMORY -> MemoryModes()
             Game.NAME -> NameItGame()
             Game.LIGHTER -> LighterGame()
             Game.COMPLEMENT -> ComplementGame()
@@ -182,6 +191,10 @@ fun GameScreen(onBack: () -> Unit) {
             Game.PAIRS -> PairsGame()
             Game.RUSH -> RushGame()
             Game.READABLE -> ReadableGame()
+            Game.DAILY_HEX -> DailyHexGame()
+            Game.MAKE_NAME -> MakeNameGame()
+            Game.SEAM -> SeamGame()
+            Game.WHEEL -> WheelGame()
         }
     }
 }
@@ -205,7 +218,7 @@ private fun Hub(open: (Game) -> Unit) {
                     }
                     Text(stringResource(g.title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(g.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    if (exploring && (g == Game.ODD || g == Game.LIGHTER)) Text(stringResource(R.string.game_visual_only), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (exploring && (g == Game.ODD || g == Game.LIGHTER || g == Game.SEAM)) Text(stringResource(R.string.game_visual_only), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -310,9 +323,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.HueOrderGame() {
                         result = s
                         if (s >= 90) haptics.confirm() else haptics.reject()
                         if (s > best) { best = s; host.write { host.store.sessionPut("game_best_$level", s.toString()) } }
-                    }) { Text(stringResource(R.string.game_check)) }
+                    }, shape = Corners.pill) { Text(stringResource(R.string.game_check)) }
                 } else {
-                    OutlinedButton(onClick = { seed = System.currentTimeMillis(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+                    OutlinedButton(onClick = { seed = System.currentTimeMillis(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
                 }
             }
 }
@@ -358,7 +371,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.GuessGame(level: Int)
                     },
                     // Spelt out digit by digit, the same way for all four.
                     modifier = Modifier.weight(1f).semantics { contentDescription = hex.drop(1).toList().joinToString(" "); if (state != null) stateDescription = state },
-                    border = androidx.compose.foundation.BorderStroke(if (done && (i == round.right || i == chosen)) 2.dp else 1.dp, tint),
+                    border = androidx.compose.foundation.BorderStroke(if (done && (i == round.right || i == chosen)) 2.dp else 1.dp, tint), shape = Corners.pill
                 ) {
                     if (state != null) Icon(if (i == round.right) Icons.Outlined.Check else Icons.Outlined.Close, null, Modifier.padding(end = 6.dp).size(18.dp))
                     Text(hex, style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
@@ -372,6 +385,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.GuessGame(level: Int)
             when { c == null -> stringResource(R.string.guess_streak, streak, best); c == round.right -> stringResource(R.string.game_right_streak, streak); else -> stringResource(R.string.game_wrong_was, Formats.Hex.write(round.answer)) },
             Modifier.weight(1f).semantics { if (c != null) liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium,
         )
-        Button(enabled = chosen != null, onClick = { seed = System.currentTimeMillis(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+        Button(enabled = chosen != null, onClick = { seed = System.currentTimeMillis(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
     }
 }

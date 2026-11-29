@@ -56,6 +56,7 @@ import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ToolScaffold
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import java.util.concurrent.Executors
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** Reads QR codes from camera frames, from the luminance plane, with zxing. */
 private class QrAnalyzer(private val onText: (String) -> Unit) : ImageAnalysis.Analyzer {
@@ -98,7 +99,7 @@ fun ScanScreen(open: (String) -> Unit, onBack: () -> Unit) {
         if (!granted) {
             Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.scan_why), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { ask.launch(Manifest.permission.CAMERA) }, Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.camera_allow)) }
+                Button(onClick = { ask.launch(Manifest.permission.CAMERA) }, Modifier.padding(top = 16.dp), shape = Corners.pill) { Text(stringResource(R.string.camera_allow)) }
             }
             return@ToolScaffold
         }

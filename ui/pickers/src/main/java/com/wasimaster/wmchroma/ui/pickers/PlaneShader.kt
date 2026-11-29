@@ -4,6 +4,7 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.wasimaster.wmchroma.engine.Gamut
+import com.wasimaster.wmchroma.engine.Okhsl
 import com.wasimaster.wmchroma.engine.Okhsv
 import com.wasimaster.wmchroma.engine.image.Plane
 import com.wasimaster.wmchroma.engine.image.PlaneShaderMatrices
@@ -19,6 +20,8 @@ import com.wasimaster.wmchroma.engine.image.PlaneShaderMatrices
  * on the CPU either.
  *
  * HCT is not here: its colours come from Material's iterative solver, which stays on the CPU.
+ * Okhsl has a program of its own, so its sums neither slow the other planes down nor, on a phone
+ * that cannot make it, take them along to the CPU.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class PlaneShader private constructor(private val shader: RuntimeShader) {
@@ -26,7 +29,7 @@ internal class PlaneShader private constructor(private val shader: RuntimeShader
     private val matrices = HashMap<Pair<Plane, Gamut>, PlaneShaderMatrices>()
 
     /**
-     * Sets the uniforms for [plane] at [fixed] (its hue, or the spectrum's saturation), seen
+     * Sets the uniforms for [plane] at [fixed] (its hue, the spectrum's saturation or Okhsl's lightness), seen
      * through the window ([u0], [v0], [zoom]) at [w] × [h] pixels. Call just before drawing with
      * [paint]: a drawing keeps the uniforms it was made with, so one shader serves two planes in a
      * cross-fade.
@@ -36,6 +39,18 @@ internal class PlaneShader private constructor(private val shader: RuntimeShader
         u0: Float, v0: Float, zoom: Float,
         surround: Int, fence: Int, fenceAlpha: Float, fenceWidth: Float, dashOn: Float, dashOff: Float,
     ) {
+        if (plane == Plane.OKHSL) {
+            val ok = okhsl ?: return
+            val m = matrices.getOrPut(plane to gamut) { PlaneShaderMatrices(plane, gamut) }
+            ok.setFloatUniform("size", w, h)
+            ok.setFloatUniform("win", u0, v0, zoom)
+            ok.setFloatUniform("okl", Okhsl.okLightness(fixed).toFloat())
+            ok.setFloatUniform("labToLms", m.labToLms)
+            ok.setFloatUniform("lmsToSrgb", m.lmsToSrgb)
+            paint.shader = ok
+            return
+        }
+        paint.shader = shader
         val s = shader
         s.setFloatUniform("size", w, h)
         s.setFloatUniform("win", u0, v0, zoom)
@@ -64,7 +79,18 @@ internal class PlaneShader private constructor(private val shader: RuntimeShader
 
     companion object {
         /** True for the planes the shader draws. */
-        fun draws(plane: Plane) = plane != Plane.HCT
+        fun draws(plane: Plane) = when (plane) {
+            Plane.HCT -> false
+            Plane.OKHSL -> okhsl != null
+            else -> true
+        }
+
+        /** Okhsl's program, made when it is first asked for; null where this phone cannot make it. */
+        private val okhsl: RuntimeShader? by lazy {
+            runCatching { RuntimeShader(OKHSL_SRC) }
+                .onFailure { android.util.Log.w("PlaneShader", "GPU Okhsl unavailable, drawing it on the CPU", it) }
+                .getOrNull()
+        }
 
         /** The shader, or null where this phone cannot make it; the CPU picture stands in. */
         fun make(): PlaneShader? = runCatching { PlaneShader(RuntimeShader(SRC)) }
@@ -78,7 +104,8 @@ internal class PlaneShader private constructor(private val shader: RuntimeShader
             Plane.HSV -> 3
             Plane.HSL -> 4
             Plane.SPECTRUM -> 5
-            Plane.HCT -> 0
+            // Neither is this program's: see [draws] and [set].
+            Plane.HCT, Plane.OKHSL -> 0
         }
 
         private const val SRC = """
@@ -226,6 +253,101 @@ half4 main(float2 p) {
     half4 colour = half4(fromLinearSrgb(half3(lin)), 1.0);
     half4 o = mix(surround, colour, half(cover));
     return mix(o, half4(fence.rgb, 1.0), half(line * fenceAlpha));
+}
+"""
+
+        // Okhsl.kt's sums, a pixel at a time: hue across, saturation up, at one lightness (okl is
+        // OKLab's). All of the rectangle is sRGB, so there is no edge to draw.
+        private const val OKHSL_SRC = """
+uniform float2 size;
+uniform float3 win;
+uniform float okl;
+uniform float3x3 labToLms;
+uniform float3x3 lmsToSrgb;
+
+float3 okLabToSrgb(float l, float a, float b) {
+    float3 lms = labToLms * float3(l, a, b);
+    return lmsToSrgb * (lms * lms * lms);
+}
+
+// The largest chroma over lightness sRGB reaches at the hue (a, b), whose cone slopes are k.
+float maxSaturation(float a, float b, float3 k) {
+    float s = 0.0;
+    float3 w = float3(0.0);
+    if (-1.88170328 * a - 0.80936493 * b > 1.0) {
+        s = 1.19086277 + 1.76576728 * a + 0.59662641 * b + 0.75515197 * a * a + 0.56771245 * a * b;
+        w = float3(4.0767416621, -3.3077115913, 0.2309699292);
+    } else if (1.81444104 * a - 1.19445276 * b > 1.0) {
+        s = 0.73956515 - 0.45954404 * a + 0.08285427 * b + 0.12541070 * a * a + 0.14503204 * a * b;
+        w = float3(-1.2684380046, 2.6097574011, -0.3413193965);
+    } else {
+        s = 1.35733652 - 0.00915799 * a - 1.15130210 * b - 0.50559606 * a * a + 0.00692167 * a * b;
+        w = float3(-0.0041960863, -0.7034186147, 1.7076147010);
+    }
+    float3 x = float3(1.0) + k * s;
+    float f = dot(w, x * x * x);
+    float f1 = 3.0 * dot(w, k * x * x);
+    float f2 = 6.0 * dot(w, k * k * x);
+    return s - f * f1 / (f1 * f1 - 0.5 * f * f2);
+}
+
+half4 main(float2 p) {
+    float u = win.x + p.x / (size.x * win.z);
+    float v = win.y + p.y / (size.y * win.z);
+    float s = clamp(1.0 - v, 0.0, 1.0);
+    float h = radians(clamp(u, 0.0, 1.0) * 360.0);
+    float a = cos(h);
+    float b = sin(h);
+    float c = 0.0;
+    // Black and white have no chroma, and a hair from either the sums run out of digits.
+    if (okl > 0.001 && okl < 0.9999) {
+        float3 k = labToLms * float3(0.0, a, b);
+        float sMax = maxSaturation(a, b, k);
+        float3 top = okLabToSrgb(1.0, sMax * a, sMax * b);
+        float lCusp = pow(1.0 / max(top.x, max(top.y, top.z)), 1.0 / 3.0);
+        float tMax = lCusp * sMax / (1.0 - lCusp);
+        float most = okl * sMax;
+        if (okl > lCusp) {
+            float t = (1.0 - okl) * tMax;
+            float3 x = float3(okl) + k * t;
+            float3 f = lmsToSrgb * (x * x * x) - float3(1.0);
+            float3 f1 = lmsToSrgb * (k * x * x) * 3.0;
+            float3 f2 = lmsToSrgb * (k * k * x) * 6.0;
+            float3 r = f1 / (f1 * f1 - f * f2 * 0.5);
+            float3 d = -f * r;
+            float near = 1000.0;
+            if (r.x >= 0.0) near = min(near, d.x);
+            if (r.y >= 0.0) near = min(near, d.y);
+            if (r.z >= 0.0) near = min(near, d.z);
+            most = near < 1000.0 ? max(t + near, 0.000001) : t;
+        }
+        float bulge = most / min(okl * sMax, (1.0 - okl) * tMax);
+        float sMid = 0.11516993 + 1.0 / (7.44778970 + 4.15901240 * b + a * (-2.19557347 + 1.75198401 * b + a * (-2.13704948 - 10.02301043 * b + a * (-4.24894561 + 5.38770819 * b + 4.69891013 * a))));
+        float tMid = 0.11239642 + 1.0 / (1.61320320 - 0.68124379 * b + a * (0.40370612 + 0.90148123 * b + a * (-0.27087943 + 0.61223990 * b + a * (0.00299215 - 0.45399568 * b - 0.14661872 * a))));
+        // Each soft minimum is worked out from the two sides' ratio: their fourth powers alone
+        // would leave a float's range near black and white.
+        float ma = okl * sMid;
+        float mb = (1.0 - okl) * tMid;
+        float mLow = min(ma, mb);
+        float mr = mLow / max(ma, mb);
+        float mid = 0.9 * bulge * mLow / sqrt(sqrt(1.0 + mr * mr * mr * mr));
+        float za = okl * 0.4;
+        float zb = (1.0 - okl) * 0.8;
+        float zLow = min(za, zb);
+        float zr = zLow / max(za, zb);
+        float zero = zLow / sqrt(1.0 + zr * zr);
+        if (s < 0.8) {
+            float t = s * 1.25;
+            float k1 = 0.8 * zero;
+            c = t * k1 / (1.0 - (1.0 - k1 / mid) * t);
+        } else {
+            float t = (s - 0.8) * 5.0;
+            float k1 = 0.2 * mid * mid * 1.5625 / zero;
+            c = mid + t * k1 / (1.0 - (1.0 - k1 / (most - mid)) * t);
+        }
+    }
+    float3 lin = clamp(okLabToSrgb(okl, a * c, b * c), 0.0, 1.0);
+    return half4(fromLinearSrgb(half3(lin)), 1.0);
 }
 """
     }

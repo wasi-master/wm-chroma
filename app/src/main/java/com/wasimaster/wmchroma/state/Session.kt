@@ -16,7 +16,7 @@ import com.wasimaster.wmchroma.engine.Colour
  * Each commit is a step that Undo and Redo walk, up to [LIMIT] back.
  */
 @Stable
-class Session(initial: Colour = DEFAULT) {
+class Session(initial: Colour = DEFAULT) : History<Colour> {
     var colour by mutableStateOf(initial)
         private set
     var committed by mutableStateOf(initial)
@@ -25,9 +25,9 @@ class Session(initial: Colour = DEFAULT) {
     /** The hue the editor keeps for a grey, which has none of its own. */
     var hue by mutableDoubleStateOf(initial.oklch.c3.takeIf { !it.isNaN() } ?: 40.0)
 
-    var canUndo by mutableStateOf(false)
+    override var canUndo by mutableStateOf(false)
         private set
-    var canRedo by mutableStateOf(false)
+    override var canRedo by mutableStateOf(false)
         private set
 
     /** The colour settled on before [committed], for an old-beside-new swatch; null at the start. */
@@ -41,23 +41,26 @@ class Session(initial: Colour = DEFAULT) {
     var onCommit: ((Colour) -> Unit)? = null
 
     /** Moves on at every step, even one that lands on an equal colour, so a view of [behind] and [ahead] redraws. */
-    var version by mutableIntStateOf(0)
+    override var version by mutableIntStateOf(0)
         private set
 
     private val past = ArrayDeque<Colour>()
     private val future = ArrayDeque<Colour>()
 
     /** The steps Undo walks back through, oldest first. Read with [version]. */
-    val behind: List<Colour> get() = past.toList()
+    override val behind: List<Colour> get() = past.toList()
 
     /** The steps Redo walks forward through, the next one first. Read with [version]. */
-    val ahead: List<Colour> get() = future.asReversed().toList()
+    override val ahead: List<Colour> get() = future.asReversed().toList()
+
+    /** The step the history is at: the colour settled on. */
+    override val here: Colour get() = committed
 
     /**
      * Moves [steps] along the history in one go, back when negative, as that many presses of
      * Undo or Redo would, but with one commit at the end so the store keeps only where it lands.
      */
-    fun jump(steps: Int): Boolean {
+    override fun jump(steps: Int): Boolean {
         var to = committed
         var moved = 0
         if (steps < 0) {
@@ -91,14 +94,14 @@ class Session(initial: Colour = DEFAULT) {
         set(c)
     }
 
-    fun undo(): Boolean {
+    override fun undo(): Boolean {
         val prev = past.removeLastOrNull() ?: return false
         future.addLast(committed)
         set(prev)
         return true
     }
 
-    fun redo(): Boolean {
+    override fun redo(): Boolean {
         val next = future.removeLastOrNull() ?: return false
         past.addLast(committed)
         set(next)

@@ -29,8 +29,9 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
  * ticked: tapping down a column or along a row hits the next one where it was. The column count
  * comes from the widest label, so no label is cut short, two at the fewest and four at the most.
  *
- * An option with an icon shows it until ticked, when the tick takes its place; one without
- * shows the tick alone.
+ * An option with an icon keeps it when ticked and gains a tick after its label; only when the
+ * cells are too narrow for both does the tick take the icon's place. One without an icon shows
+ * the tick alone.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,22 +45,32 @@ fun ChipGrid(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Chip furniture around the label: start padding, the icon, its gap and the end padding.
-    val widest = remember(options, style) {
-        with(density) { options.maxOf { measurer.measure(it.second, style).size.width }.toDp() } + 52.dp
+    val widestLabel = remember(options, style) {
+        with(density) { options.maxOf { measurer.measure(it.second, style).size.width }.toDp() }
     }
+    val widest = widestLabel + 52.dp
     val gap = 8.dp
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         val columns = ((maxWidth + gap) / (widest + gap)).toInt().coerceIn(2, 4)
         val cell = (maxWidth - gap * (columns - 1)) / columns
+        // A trailing tick costs its own width and gap on top of the leading icon.
+        val roomForBoth = cell >= widest + FilterChipDefaults.IconSize + 8.dp
         FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), maxItemsInEachRow = columns) {
             for ((option, label) in options) {
                 val on = option in selected
-                val glyph = if (on) Icons.Outlined.Check else icons[option]
+                val own = icons[option]
+                val lead = when {
+                    own == null -> if (on) Icons.Outlined.Check else null
+                    on && !roomForBoth -> Icons.Outlined.Check
+                    else -> own
+                }
+                val trail = if (on && own != null && roomForBoth) Icons.Outlined.Check else null
                 FilterChip(
                     selected = on,
                     onClick = { onToggle(option) },
                     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = glyph?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) } },
+                    leadingIcon = lead?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) } },
+                    trailingIcon = trail?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) } },
                     modifier = Modifier.width(cell),
                 )
             }

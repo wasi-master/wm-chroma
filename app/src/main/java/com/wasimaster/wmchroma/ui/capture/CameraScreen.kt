@@ -1,8 +1,13 @@
 package com.wasimaster.wmchroma.ui.capture
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.RectF
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageAnalysis
@@ -36,12 +41,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +59,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +113,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Lock
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LockOpen
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Remove
 import java.util.concurrent.Executors
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /**
  * The camera as a colour meter. The colour under the reticle is averaged over frames in linear
@@ -125,7 +136,7 @@ fun CameraScreen(onBack: () -> Unit, openPick: () -> Unit) {
             else -> Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.camera_why), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text(stringResource(if (asked) R.string.camera_ask_again else R.string.camera_allow)) }
+                Button(onClick = { ask.launch(Manifest.permission.CAMERA) }, shape = Corners.pill) { Text(stringResource(if (asked) R.string.camera_ask_again else R.string.camera_allow)) }
             }
         }
     }
@@ -152,6 +163,12 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
     var gains by remember { mutableStateOf<DoubleArray?>(null) }
     var locked by remember { mutableStateOf(false) }
     var torch by remember { mutableStateOf(host.prefs[S.torch]) }
+    // Whether the scene is light behind the controls over the viewfinder, start and end, so
+    // their ink can stay readable on it.
+    var lightStart by remember { mutableStateOf(false) }
+    var lightEnd by remember { mutableStateOf(false) }
+    var startRow by remember { mutableStateOf(Rect.Zero) }
+    var endRow by remember { mutableStateOf(Rect.Zero) }
     val main = remember { ContextCompat.getMainExecutor(context) }
     val meter = remember {
         ColourMeter(
@@ -159,6 +176,7 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
             onReading = { lin -> main.execute { current.add(lin); reading = current.mean(); steady = current.steadiness(); held = current.readings() } },
             onFrozen = { b -> main.execute { onFrozen(b) } },
             onSample = { s -> main.execute { sample = s } },
+            onBackdrop = { ys -> main.execute { lightStart = stillLight(lightStart, ys.getOrElse(0) { -1.0 }); lightEnd = stillLight(lightEnd, ys.getOrElse(1) { -1.0 }) } },
         )
     }
     val controller = remember {
@@ -210,26 +228,39 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
             AnimatedVisibility(showSample, Modifier.align(Alignment.BottomCenter).padding(12.dp), enter = fadeIn(motion.fadeIn()), exit = fadeOut(motion.fadeOut())) {
                 SamplePanel(sample?.cells, held.map { CameraMaths.colour(it, gains) }, frames, colour)
             }
-            Row(Modifier.align(Alignment.TopStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Tell the meter where the controls sit in the frame, to read the scene behind them.
+            val fw = sample?.frameWidth ?: 0; val fh = sample?.frameHeight ?: 0
+            val behind = remember(startRow, endRow, view, fw, fh) {
+                if (fw == 0 || fh == 0 || view.width == 0 || view.height == 0) emptyList() else listOf(inFrame(startRow, view, fw, fh), inFrame(endRow, view, fw, fh))
+            }
+            SideEffect { meter.backdrops = behind }
+            // Light ink on a dark scene and dark on a light one, over a faint veil for busy ones.
+            val startInk by animateColorAsState(if (lightStart) INK_DARK else Color.White, motion.glide(), label = "startInk")
+            val startVeil by animateColorAsState(if (lightStart) Color.White.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.3f), motion.glide(), label = "startVeil")
+            val endInk by animateColorAsState(if (lightEnd) INK_DARK else Color.White, motion.glide(), label = "endInk")
+            Row(Modifier.align(Alignment.TopStart).padding(12.dp).onGloballyPositioned { startRow = it.boundsInParent() }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(locked, {
                     val want = !locked
                     if (CameraLocks.set(controller.cameraControl, want)) { locked = want; haptics.click(); rolling.clear() } else { haptics.reject(); host.say(cantLock) }
-                }, label = { Text(stringResource(if (locked) R.string.camera_locked else R.string.camera_lock)) }, leadingIcon = { Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, Modifier.size(18.dp)) })
+                }, label = { Text(stringResource(if (locked) R.string.camera_locked else R.string.camera_lock)) }, leadingIcon = { Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, Modifier.size(18.dp)) },
+                    colors = FilterChipDefaults.filterChipColors(containerColor = startVeil, labelColor = startInk, iconColor = startInk),
+                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = locked, borderColor = startInk.copy(alpha = 0.6f)),
+                )
                 AnimatedVisibility(gains != null, enter = fadeIn(motion.fadeIn()), exit = fadeOut(motion.fadeOut())) {
                     FilterChip(true, { gains = null; haptics.click() }, label = { Text(stringResource(R.string.camera_balanced_chip)) }, trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.camera_unbalance), Modifier.size(18.dp)) })
                 }
             }
-            Row(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp).onGloballyPositioned { endRow = it.boundsInParent() }) {
                 androidx.compose.material3.IconToggleButton(
                     showSample, { host.prefs[S.cameraSample] = it; haptics.click() },
                     colors = androidx.compose.material3.IconButtonDefaults.iconToggleButtonColors(
-                        contentColor = Color.White, checkedContentColor = Color.White, checkedContainerColor = Color.White.copy(alpha = 0.25f),
+                        contentColor = endInk, checkedContentColor = endInk, checkedContainerColor = endInk.copy(alpha = 0.25f),
                     ),
                 ) {
-                    Icon(Icons.Outlined.GridOn, stringResource(R.string.camera_sample_toggle), tint = Color.White)
+                    Icon(Icons.Outlined.GridOn, stringResource(R.string.camera_sample_toggle), tint = endInk)
                 }
                 IconButton(onClick = { torch = !torch; controller.enableTorch(torch); haptics.click() }) {
-                    Icon(if (torch) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff, stringResource(R.string.camera_torch), tint = Color.White)
+                    Icon(if (torch) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff, stringResource(R.string.camera_torch), tint = endInk)
                 }
             }
         }
@@ -241,8 +272,8 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
                 if (host.prefs[S.lockOnWhite] && !locked && CameraLocks.set(controller.cameraControl, true)) locked = true
                 gains = g; rolling.clear(); haptics.confirm(); host.say(balanced)
             }
-        }) { Text(stringResource(R.string.camera_white)) }
-        FilledTonalButton(onClick = { haptics.click(); meter.freeze() }) { Text(stringResource(R.string.camera_freeze)) }
+        }, shape = Corners.pill) { Text(stringResource(R.string.camera_white)) }
+        FilledTonalButton(onClick = { haptics.click(); meter.freeze() }, shape = Corners.pill) { Text(stringResource(R.string.camera_freeze)) }
         if (!side) Spacer(Modifier.weight(1f))
         val collect = host.collecting
         Button(enabled = colour != null, onClick = {
@@ -254,7 +285,7 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
             host.addToTray(c)
             host.session.commit(c)
             openPick()
-        }) { Text(if (collect != null) stringResource(R.string.collect_use_for, collect.label) else stringResource(R.string.camera_use)) }
+        }, shape = Corners.pill) { Text(if (collect != null) stringResource(R.string.collect_use_for, collect.label) else stringResource(R.string.camera_use)) }
     }
     // Turned on its side the viewfinder takes the height, the reading and buttons a column beside it.
     if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) Row(Modifier.fillMaxSize()) {
@@ -270,12 +301,37 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
     }
 }
 
+/** Ink over a light scene. */
+private val INK_DARK = Color(0xFF111316)
+
+/**
+ * Whether a scene behind a control, of relative luminance [y], counts as light, given whether
+ * it did. The two thresholds sit either side of where white and [INK_DARK] read equally well
+ * (about 0.19), so the ink doesn't flicker over a scene near it. A negative [y] is no reading.
+ */
+private fun stillLight(was: Boolean, y: Double): Boolean = when {
+    y < 0 -> was
+    was -> y > 0.13
+    else -> y > 0.24
+}
+
+/**
+ * Where [r], in a preview of [view] that fills it and crops (FILL_CENTER), falls in the upright
+ * [fw]×[fh] frame, as fractions of the frame.
+ */
+private fun inFrame(r: Rect, view: IntSize, fw: Int, fh: Int): RectF {
+    val s = maxOf(view.width.toFloat() / fw, view.height.toFloat() / fh)
+    val w = fw * s; val h = fh * s
+    val dx = (view.width - w) / 2; val dy = (view.height - h) / 2
+    return RectF((r.left - dx) / w, (r.top - dy) / h, (r.right - dx) / w, (r.bottom - dy) / h)
+}
+
 /**
  * A ring around the sampled spot, filled with the reading, that closes as readings settle. At
  * its centre, [spot] (pixels a side on screen, when known) draws the window read, to scale.
  */
 @Composable
-private fun Reticle(fill: Color, steady: Float, locked: Boolean, spot: Float?, modifier: Modifier) {
+internal fun Reticle(fill: Color, steady: Float, locked: Boolean, spot: Float?, modifier: Modifier) {
     val motion = LocalMotion.current
     val shown by animateColorAsState(fill, motion.snap(), label = "reticle")
     val gap by animateFloatAsState(if (locked) 0.18f else 0.3f, motion.snap(), label = "lock")
@@ -312,14 +368,15 @@ private fun Reading(c: Colour?, steady: Double) {
     }
     val description = said?.let { spoken(host.prefs, it, nameOf(it)) } ?: stringResource(R.string.camera_settling)
     val openLabel = stringResource(R.string.open_details)
+    val spot = rememberFlightSpot()
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(SquircleShape(18.dp)).background(fill)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).flightSwatch(spot, 18.dp).then(if (c != null) Modifier.flightPress(spot, c) else Modifier).clip(SquircleShape(18.dp)).background(fill)
             .clickable(enabled = c != null, role = Role.Button, onClickLabel = openLabel) { c?.let { host.openDetail(it) } }.padding(16.dp)
             .clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(hex, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+            Text(hex, Modifier.flightLabel(spot, hex, ink), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
             if (name != null) Text(name, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
         }
         Text(stringResource(if (steady > 0.85) R.string.camera_steady else R.string.camera_settling), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))

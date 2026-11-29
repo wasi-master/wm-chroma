@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colour vision: all types together -->
+    <string name="vis_all">All types</string>
+    <string name="vis_severity">Severity</string>
+    <string name="vis_all_severity">Severity changes the first three kinds. No colour is always at full strength.</string>
+    <string name="vis_all_help">In each row, colours with the same mark run together for that kind of vision. Tap a colour to change it.</string>
+    <string name="vis_all_clear">No two colours run together for any of these kinds. Tap a colour to change it.</string>
+    <string name="vis_no_pairs">All clear</string>
+    <plurals name="vis_pairs">
+        <item quantity="one">%d pair clashes</item>
+        <item quantity="other">%d pairs clash</item>
+    </plurals>
+    <string name="vis_cell">%1$s: %2$s</string>
+    <string name="vis_cell_clear">Easy to tell from the others</string>
+    <string name="vis_cell_clash">Hard to tell from %1$s</string>
+
+    <!-- Colour vision: fixing clashes -->
+    <string name="vis_fix">Fix clashes</string>
+    <string name="vis_fix_note">Makes small changes so every kind of vision chosen can tell these colours apart. Lightness moves first; hue and chroma only where that is not enough. Nothing changes until you tap Apply.</string>
+    <string name="vis_fix_severity">At %1$d%% severity. No colour is always at full strength.</string>
+    <string name="vis_fix_colours">Tap a colour to lock it</string>
+    <string name="vis_fix_preview">Before and after</string>
+    <string name="vis_fix_left">Still hard to tell apart</string>
+    <string name="vis_fix_left_help">Unlock a colour or choose fewer kinds to give these more room, or tell them apart with a label or shape as well.</string>
+    <string name="vis_fix_none">Nothing clashes for the kinds chosen.</string>
+    <string name="vis_fix_cannot">No small change clears any of these clashes.</string>
+    <plurals name="vis_fix_all">
+        <item quantity="one">Clears every clash by changing %d colour.</item>
+        <item quantity="other">Clears every clash by changing %d colours.</item>
+    </plurals>
+    <plurals name="vis_fix_some">
+        <item quantity="one">Clears all but %d pair.</item>
+        <item quantity="other">Clears all but %d pairs.</item>
+    </plurals>
+    <string name="vis_fix_counts">Clashing pairs: %1$d before, %2$d after</string>
+    <string name="vis_fix_apply">Apply</string>
+    <string name="vis_fix_applied">Clashes fixed</string>
+    <string name="vis_fix_stale">The colours have changed since. Try the fix again.</string>
+    <string name="vis_fix_row">%1$s becomes %2$s. %3$s</string>
+    <string name="vis_fix_row_same">%1$s, no change</string>
+    <string name="vis_unlocked">Can change</string>
+    <string name="vis_change_none">No change</string>
+    <string name="vis_change_lighter">Lighter</string>
+    <string name="vis_change_darker">Darker</string>
+    <string name="vis_change_hue">Hue or chroma moved</string>
+    <string name="vis_before">Before</string>
+    <string name="vis_after">After</string>
+
+    <!-- Contrast: views -->
+    <string name="con_pairs">Pairs</string>
+    <string name="con_system">System</string>
+    <string name="con_partners">Find partners</string>
+
+    <!-- Contrast: the system grid -->
+    <string name="con_even">Even chroma</string>
+    <string name="con_vivid">Vivid</string>
+    <string name="con_even_note">Each column gets one chroma, the most all its hues can share at that target.</string>
+    <string name="con_vivid_note">Each hue is as colourful as sRGB allows at that target.</string>
+    <string name="con_background">Background</string>
+    <string name="con_white">White</string>
+    <string name="con_black">Black</string>
+    <string name="con_choose">Choose a colour</string>
+    <string name="con_targets">Targets</string>
+    <string name="con_target_add">Add a target</string>
+    <string name="con_target_change">Change target</string>
+    <string name="con_target_edit">%1$s, change or remove</string>
+    <string name="con_target_remove">Remove</string>
+    <string name="con_target_ratio">Contrast ratio</string>
+    <string name="con_target_lc">Lightness contrast (Lc)</string>
+    <string name="con_target_range">From %1$s to %2$s</string>
+    <string name="con_worst">Worst %1$s</string>
+    <string name="con_out_of_reach">Out of reach</string>
+    <string name="con_column">Target %1$s, worst %2$s</string>
+    <string name="con_column_some">Target %1$s, worst %2$s, %3$d out of reach</string>
+    <string name="con_column_none">Target %1$s, out of reach</string>
+    <string name="con_cell">%1$s at %2$s: contrast %3$s, %4$s</string>
+    <string name="con_cell_none">%1$s at %2$s: out of reach</string>
+    <string name="con_grey">Grey</string>
+    <string name="con_out_of_reach_note">A cross means no colour reaches that target on this background.</string>
+    <string name="con_shared_rows">Colours of nearly the same hue share a row, and so do greys.</string>
+    <string name="con_palette_title">%1$s on %2$s</string>
+    <plurals name="con_save">
+        <item quantity="one">Save as %d palette</item>
+        <item quantity="other">Save as %d palettes</item>
+    </plurals>
+    <plurals name="con_saved">
+        <item quantity="one">%d palette saved to the library</item>
+        <item quantity="other">%d palettes saved to the library</item>
+    </plurals>
+
+    <!-- Contrast: partners -->
+    <string name="con_partners_note">Keeps one colour and finds others of every hue that reach the target with it.</string>
+    <string name="con_keep">Colour to keep</string>
+    <string name="con_keep_background">As the background</string>
+    <string name="con_keep_text">As the text</string>
+    <string name="con_found">Partners</string>
+    <string name="con_partners_none">No colour reaches %1$s with this one. Try a lower target.</string>
+    <string name="con_others">Show others</string>
+    <string name="con_partner">%1$s, contrast %2$s</string>
+    <string name="con_add">Add to these colours</string>
+    <string name="con_added">Added to your colours</string>
+
+    <!-- Steps for the two guides -->
+    <string name="vis_guide_all">All types shows every kind at once. Colours with the same mark in a row run together there; tap one to change it.</string>
+    <string name="vis_guide_fix">Fix clashes suggests small changes that keep your colours apart. Lock any you want to keep, compare before and after, then tap Apply.</string>
+    <string name="con_guide_system">System makes a grid of your hues at the contrast targets you set. Even chroma keeps each column equally colourful; Vivid takes the most each hue has. Save each row as a palette.</string>
+    <string name="con_guide_partners">Find partners keeps one colour and finds others that reach the target with it.</string>
+</resources>

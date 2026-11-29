@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gradient: easing between stops -->
+    <string name="bl_ease_title">Easing to the next stop</string>
+    <string name="bl_ease_linear">Linear</string>
+    <string name="bl_ease_in">Ease in</string>
+    <string name="bl_ease_out">Ease out</string>
+    <string name="bl_ease_in_out">Ease in and out</string>
+    <string name="bl_ease_custom">Custom</string>
+    <string name="bl_ease_note_linear">A midpoint makes one colour give way sooner. Easing shapes the whole change, such as a slow start and a slow end, and takes the midpoint\'s place.</string>
+    <string name="bl_ease_note_eased">Easing has taken the place of this gap\'s midpoint. Choose Linear to get the midpoint back. CSS has no easing between stops, so the code has extra stops that follow the curve.</string>
+    <string name="bl_curve_desc">Easing curve %1$s</string>
+    <string name="bl_curve_handle_1">First handle</string>
+    <string name="bl_curve_handle_2">Second handle</string>
+    <string name="bl_curve_handle_at">%1$d%% across, %2$d%% up</string>
+    <string name="bl_curve_reading">Across is the way from this stop to the next; up is how far the colour has changed. Drag the round handle for the start and the square one for the end, or type the numbers.</string>
+    <string name="bl_curve_numbers">cubic-bezier</string>
+    <string name="bl_curve_help">x1, y1, x2, y2, each from 0 to 1</string>
+    <string name="bl_curve_bad">Type four numbers from 0 to 1, with commas between them</string>
+    <string name="bl_space_note_eased">Colours mix in this space. The code then writes the result as plain sRGB stops, because a gap is eased.</string>
+
+    <!-- Gradient: scrim -->
+    <string name="bl_preset_scrim">Scrim</string>
+    <string name="bl_scene">Show over a scene</string>
+    <string name="bl_scene_title">Hills above the lake</string>
+    <string name="bl_scene_body">Light text reads where the scrim is strongest.</string>
+
+    <!-- Gradient: compare spaces -->
+    <string name="bl_compare_title">Compare spaces</string>
+    <string name="bl_compare_note">The same stops mixed in each space. Tap a strip to mix your gradient that way.</string>
+    <string name="bl_compare_note_example">An example only: your stops stay as they are. Some spaces turn purple between blue and white. Tap a strip to mix your gradient that way.</string>
+    <string name="bl_compare_yours">Your gradient</string>
+    <string name="bl_compare_example">Blue to white</string>
+    <string name="bl_compare_steps">Steps</string>
+    <string name="bl_compare_smooth">Smooth</string>
+    <string name="bl_compare_said">%1$s. Halfway: %2$s</string>
+
+    <!-- Generator: ramp -->
+    <string name="bl_ramp">Ramp</string>
+    <string name="bl_ramp_sum">In order of lightness, with the hue turning as it goes</string>
+    <string name="bl_ramp_rising">Dark to light</string>
+    <string name="bl_ramp_falling">Light to dark</string>
+    <string name="bl_ramp_dark_middle">Dark middle</string>
+    <string name="bl_ramp_light_middle">Light middle</string>
+
+    <!-- Generator: path -->
+    <string name="bl_path">Path</string>
+    <string name="bl_path_sum">Colours taken along a line you draw across a disc of hue and lightness</string>
+    <string name="bl_path_shape">Shape the path</string>
+    <plurals name="bl_path_anchors"><item quantity="one">%1$d anchor</item><item quantity="other">%1$d anchors</item></plurals>
+    <string name="bl_path_reading">Around the disc is hue. The centre is black and the rim is white. Drag the numbered anchors; the dots are the colours, in order from anchor 1. Locked colours stay as they are.</string>
+    <string name="bl_path_disc">Disc of hue and lightness with a path through %1$d anchors</string>
+    <string name="bl_path_anchor">Anchor %1$d</string>
+    <string name="bl_path_anchor_desc">Anchor %1$d of %2$d, %3$s</string>
+    <string name="bl_path_anchor_at">Hue %1$d°, lightness %2$d%%</string>
+    <string name="bl_path_select">Select anchor</string>
+    <string name="bl_path_add">Add anchor</string>
+    <string name="bl_path_remove">Remove anchor</string>
+    <string name="bl_path_degrees">%1$d°</string>
+    <string name="bl_path_percent">%1$d%%</string>
+    <string name="bl_path_chroma_note">Where sRGB does not have this much chroma, a colour takes as much as there is and keeps its hue and lightness.</string>
+    <string name="bl_path_spacing">Spacing</string>
+    <string name="bl_path_even">Even</string>
+
+    <!-- Guides and tours -->
+    <string name="bl_guide_ease">Easing to the next stop changes how the blend runs: slow to start, slow to end, both, or a curve of your own. It takes the place of that gap\'s midpoint, and the code has extra stops that follow it.</string>
+    <string name="bl_guide_scrim">Scrim, under Start from, fades a dark colour to clear with easing, shown over a scene with light text.</string>
+    <string name="bl_guide_compare">Compare spaces shows your stops mixed every way at once, smooth or in steps. Tap a strip to choose that space.</string>
+    <string name="bl_guide_ramp">Ramp puts the colours in order of lightness: dark to light, light to dark, or with the dark or light ones in the middle. Locked colours stay, and the rest fit around them.</string>
+    <string name="bl_guide_path">Path takes its colours along a line on a disc of hue and lightness. Drag its 2 to 4 anchors, and set the chroma and spacing. Undo goes back a drag at a time.</string>
+    <string name="bl_coach_compare_title">Compare spaces</string>
+    <string name="bl_coach_compare_body">Your stops mixed in every space, smooth or in steps. Tap a strip to choose its space.</string>
+    <string name="bl_coach_path_title">The path</string>
+    <string name="bl_coach_path_body">The colours come from along this line. Shape it by its anchors, with a finger or the sliders.</string>
+    <!-- What the gradient's sliders set, said by a screen reader. -->
+    <string name="bl_position">Stop position</string>
+    <string name="bl_midpoint">Midpoint</string>
+    <string name="bl_angle">Angle</string>
+    <string name="bl_repeat">Repeat size</string>
+</resources>

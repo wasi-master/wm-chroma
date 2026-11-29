@@ -1,11 +1,17 @@
 package com.wasimaster.wmchroma.ui.capture
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +48,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.focusable
@@ -78,10 +88,18 @@ import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.contentOn
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
+import kotlin.math.floor
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** The most pins a picture holds. More than this and the palette stops being one. */
 const val MAX_PINS = 8
+
+// The pin loupe's zoom, as view pixels to a picture pixel, and where it is kept.
+private const val KEY_PIN_ZOOM = "pin_zoom"
+private const val MIN_PIN_ZOOM = 2f
+private const val MAX_PIN_ZOOM = 48f
 
 /**
  * A picture and the pins on it. Pins sit in picture pixels, so they stay put when the view
@@ -98,6 +116,9 @@ class ProbeState(val bitmap: Bitmap, private val window: () -> Int) {
     /** Counts up whenever pins are placed together, so they can appear together. */
     var placed by mutableIntStateOf(0)
         private set
+
+    /** Picture pixels a side of the square each pin's colour is the mean of. */
+    val sample: Int get() = window()
 
     fun colourAt(p: Offset): Colour {
         val x = p.x.roundToInt().coerceIn(0, width - 1)
@@ -128,7 +149,8 @@ fun rememberProbe(bitmap: Bitmap): ProbeState {
 
 /**
  * The picture with its pins. Drag a pin to move it, with a loupe above the finger; tap the
- * picture to add a pin, tap a pin to open its colour, hold one to remove it.
+ * picture to add a pin, tap a pin to open its colour, hold one to remove it. While one finger
+ * drags, a second one zooms the loupe: slide it up to look closer, down to see more.
  */
 @Composable
 fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
@@ -137,6 +159,9 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
     val motion = LocalMotion.current
     var view by remember { mutableStateOf(IntSize.Zero) }
     var dragging by remember { mutableStateOf<Int?>(null) }
+    // How big a picture pixel looks in the loupe, in view pixels; kept for the next picture.
+    val kept = LocalContext.current.let { remember { it.getSharedPreferences("loupe", android.content.Context.MODE_PRIVATE) } }
+    var zoom by remember { mutableFloatStateOf(kept.getFloat(KEY_PIN_ZOOM, 6f).coerceIn(MIN_PIN_ZOOM, MAX_PIN_ZOOM)) }
     val appear = remember { Animatable(1f) }
     LaunchedEffect(state.placed) {
         if (state.placed > 0) {
@@ -195,17 +220,41 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
                 )
             }
             .pointerInput(state, scale, origin) {
-                detectDragGestures(
-                    onDragStart = { v -> dragging = pinAt(v); if (dragging != null) haptics.lift() },
-                    onDragEnd = { if (dragging != null) haptics.click(); dragging = null },
-                    onDragCancel = { dragging = null },
-                    onDrag = { change, amount ->
-                        val i = dragging ?: return@detectDragGestures
-                        change.consume()
-                        val now = toView(state.pins[i]) + amount
-                        state.pins[i] = toImage(now)
-                    },
-                )
+                // Sliding the second finger this far doubles the zoom, or halves it.
+                val doubling = 64.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    // Past the slop it is a drag, taken here so it is not also a tap or a hold.
+                    val first = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                    val i = pinAt(down.position) ?: return@awaitEachGesture
+                    dragging = i
+                    haptics.lift()
+                    val was = zoom
+                    fun moveBy(d: Offset) { if (i in state.pins.indices) state.pins[i] = toImage(toView(state.pins[i]) + d) }
+                    moveBy(first.position - down.position)
+                    var zoomer: PointerId? = null
+                    try {
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            val drag = e.changes.firstOrNull { it.id == first.id }
+                            if (drag == null || !drag.pressed) break
+                            if (drag.positionChanged()) { moveBy(drag.positionChange()); drag.consume() }
+                            val other = e.changes.firstOrNull { it.id != first.id && it.pressed }
+                            if (other != null && other.id == zoomer) {
+                                val before = zoom
+                                zoom = (zoom * 2f.pow(-other.positionChange().y / doubling)).coerceIn(MIN_PIN_ZOOM, MAX_PIN_ZOOM)
+                                // A tick at every half doubling, so the zoom can be felt.
+                                if (floor(log2(before) * 2) != floor(log2(zoom) * 2)) haptics.tick()
+                            }
+                            other?.consume()
+                            zoomer = other?.id
+                        }
+                        haptics.click()
+                    } finally {
+                        dragging = null
+                        if (zoom != was) kept.edit().putFloat(KEY_PIN_ZOOM, zoom).apply()
+                    }
+                }
             }
             .semantics {
                 contentDescription = pinsWord
@@ -233,26 +282,34 @@ fun Probe(state: ProbeState, modifier: Modifier = Modifier) {
                 val at = toView(state.pins[i])
                 val lr = 56.dp.toPx()
                 val centre = Offset(at.x, (at.y - lr - 40.dp.toPx()).let { if (it < lr) at.y + lr + 40.dp.toPx() else it })
-                val zoom = 6f
-                val src = state.pins[i]
-                val half = lr / zoom
+                // An odd number of picture pixels across, centred on the one the pin reads, so it
+                // stays in the middle; past the picture's edge the loupe is black.
+                val px = state.pins[i].x.roundToInt(); val py = state.pins[i].y.roundToInt()
+                val k = (lr / zoom).toInt()
+                val cell = lr * 2 / (2 * k + 1)
                 val path = Path().apply { addOval(Rect(centre, lr)) }
                 clipPath(path) {
                     drawRect(Color.Black, centre - Offset(lr, lr), Size(lr * 2, lr * 2))
-                    val sx = (src.x - half).roundToInt(); val sy = (src.y - half).roundToInt()
-                    val sw = (half * 2).roundToInt().coerceAtLeast(1)
-                    drawImage(
+                    val x0 = maxOf(px - k, 0); val y0 = maxOf(py - k, 0)
+                    val x1 = minOf(px + k + 1, state.width); val y1 = minOf(py + k + 1, state.height)
+                    if (x1 > x0 && y1 > y0) drawImage(
                         state.image,
-                        IntOffset(sx.coerceIn(0, state.width - sw), sy.coerceIn(0, state.height - sw)),
-                        IntSize(sw.coerceAtMost(state.width), sw.coerceAtMost(state.height)),
-                        IntOffset((centre.x - lr).roundToInt(), (centre.y - lr).roundToInt()),
-                        IntSize((lr * 2).roundToInt(), (lr * 2).roundToInt()),
+                        IntOffset(x0, y0),
+                        IntSize(x1 - x0, y1 - y0),
+                        IntOffset((centre.x - lr + (x0 - px + k) * cell).roundToInt(), (centre.y - lr + (y0 - py + k) * cell).roundToInt()),
+                        IntSize(((x1 - x0) * cell).roundToInt(), ((y1 - y0) * cell).roundToInt()),
                         filterQuality = FilterQuality.None,
                     )
                 }
                 drawCircle(shown.getOrElse(i) { Color.Gray }, lr, centre, style = Stroke(8.dp.toPx()))
                 drawCircle(outline, lr + 4.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
-                drawCircle(outline, 3.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
+                // Close enough to tell, the square of pixels the colour is the mean of; else a ring at the middle.
+                val side = state.sample * cell
+                if (side >= 6.dp.toPx()) {
+                    val tl = centre - Offset(side / 2, side / 2)
+                    drawRect(shadow, tl, Size(side, side), style = Stroke(3.dp.toPx()))
+                    drawRect(outline, tl, Size(side, side), style = Stroke(1.dp.toPx()))
+                } else drawCircle(outline, 3.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
             }
         }
         // Each pin as a target of its own for a screen reader, Switch Access or a keyboard: a
@@ -310,8 +367,9 @@ fun PinStrip(state: ProbeState, onUse: ((Colour) -> Unit)? = null) {
             val fill = c.shown()
             val hex = Formats.Hex.write(c)
             val said = stringResource(R.string.probe_pin_n, i + 1, spoken(host.prefs, c, nameOf(c)))
+            val spot = rememberFlightSpot()
             Column(
-                Modifier.clip(SquircleShape(14.dp)).background(fill)
+                Modifier.flightSwatch(spot, 14.dp).flightPress(spot, c).clip(SquircleShape(14.dp)).background(fill)
                     .combinedClickable(
                         onClickLabel = clickLabel, onLongClickLabel = removeLabel,
                         onClick = { if (onUse != null) onUse(c) else host.openDetail(c) },
@@ -327,7 +385,7 @@ fun PinStrip(state: ProbeState, onUse: ((Colour) -> Unit)? = null) {
                 horizontalAlignment = Alignment.Start,
             ) {
                 Box(Modifier.size(width = 56.dp, height = 20.dp))
-                Text(hex, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = contentOn(fill))
+                Text(hex, Modifier.flightLabel(spot, hex, contentOn(fill)), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = contentOn(fill))
             }
         }
         if (state.pins.isEmpty()) Text(stringResource(R.string.probe_empty), Modifier.height(56.dp).padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

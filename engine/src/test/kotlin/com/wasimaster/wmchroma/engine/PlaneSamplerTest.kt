@@ -16,7 +16,7 @@ class PlaneSamplerTest {
     /** Every plane, both gamuts, small (one thread) and large (many): the same colours as the plain way. */
     @Test fun fastRendererMatchesThePlainOne() {
         for (plane in Plane.entries) for (g in listOf(Gamut.SRGB, Gamut.DISPLAY_P3)) for (hue in hues) for (size in listOf(24, 120)) {
-            val fixed = if (plane == Plane.SPECTRUM) 0.7 else hue
+            val fixed = if (plane.fixesHue) hue else 0.7
             val span = PlaneRenderer.span(plane, fixed, g)
             val out = ByteArray(size * size * 4)
             PlaneRenderer.render(plane, fixed, size, size, g, out, span)

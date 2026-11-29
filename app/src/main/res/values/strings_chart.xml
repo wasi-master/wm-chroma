@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tool and its modes -->
+    <string name="chart_title">Chart colours</string>
+    <string name="chart_summary">Ramps and categories for charts and maps, checked for colour-vision deficiency</string>
+    <string name="chart_ordered">Ordered</string>
+    <string name="chart_two_sided">Two-sided</string>
+    <string name="chart_categories">Categories</string>
+    <string name="chart_between">Between</string>
+    <string name="chart_library">Library</string>
+    <string name="chart_note_ordered">For amounts that run from low to high. OKLCH lightness runs one way, in even steps.</string>
+    <string name="chart_note_two_sided">For amounts either side of a middle, such as zero. Each arm runs in even steps of lightness from the middle to its own end.</string>
+    <string name="chart_note_categories">For groups with no order. Locked colours stay as they are. The others are the furthest apart a search of about 370 colours found, so a better set may exist.</string>
+    <string name="chart_note_between">Steps from one colour to another, evenly spaced in OKLCH.</string>
+    <string name="chart_note_library">ColorBrewer\'s schemes for maps. Each number of classes has its own colours and its own ratings.</string>
+
+    <!-- How many, and what from -->
+    <string name="chart_count_name">Number of colours</string>
+    <string name="chart_count_n">Colours: %1$d</string>
+    <string name="chart_classes_n">Classes: %1$d</string>
+    <string name="chart_from_base">Base colour</string>
+    <string name="chart_from_set">Lab\'s colours</string>
+    <string name="chart_from_set_note">Takes the first %1$d colours or fewer, from lightest to darkest. Each shapes the ramp near its own lightness, so it may not be one of the steps.</string>
+    <string name="chart_dark_first">Dark first</string>
+    <string name="chart_lightness">Lightness %1$d%% to %2$d%%</string>
+    <string name="chart_lightness_arms">Lightness: low end %1$d%%, middle %2$d%%, high end %3$d%%</string>
+    <string name="chart_low">Low</string>
+    <string name="chart_middle">Middle</string>
+    <string name="chart_high">High</string>
+    <string name="chart_middle_light">Light middle</string>
+    <string name="chart_middle_dark">Dark middle</string>
+    <string name="chart_middle_note">The middle is kept neutral: a vivid colour is greyed. An end too close to it in lightness is moved away.</string>
+    <string name="chart_matched">Ends equally light</string>
+    <string name="chart_start">From</string>
+    <string name="chart_end">To</string>
+    <string name="chart_end_said">%1$s: %2$s</string>
+
+    <!-- Between -->
+    <string name="chart_moved">Moved into sRGB</string>
+    <string name="chart_moved_n">Steps moved into sRGB: %1$d of %2$d. Each is marked below.</string>
+    <string name="chart_moved_none">Every step was inside sRGB.</string>
+
+    <!-- The colours -->
+    <string name="chart_colours">Colours</string>
+    <string name="chart_place">Colour %1$d</string>
+    <string name="chart_place_said">%1$d, %2$s</string>
+    <string name="chart_change_place">Change colour %1$d</string>
+    <string name="chart_lock_place">Lock colour %1$d</string>
+    <string name="chart_unlock_place">Unlock colour %1$d</string>
+
+    <!-- Categories -->
+    <string name="chart_new">New colours</string>
+    <string name="chart_lock_set">Lock the Lab\'s colours</string>
+    <string name="chart_unlock_all">Unlock all</string>
+    <string name="chart_apart">How far apart</string>
+    <string name="chart_apart_note">The closest two colours to each kind of vision, and the colours as it sees them. Simulated at full strength, so it is approximate.</string>
+    <string name="chart_smallest">Smallest difference: ΔE 2000 %1$s, between %2$d and %3$d. %4$s</string>
+    <string name="chart_smallest_said">Smallest difference: delta E 2000 %1$s, between %2$d and %3$d. %4$s</string>
+    <string name="chart_closest">%1$d and %2$d, ΔE %3$s</string>
+    <string name="chart_closest_said">%1$s. The closest are %2$d and %3$d, delta E %4$s. Seen as: %5$s</string>
+    <string name="chart_clash">Colours that clash</string>
+    <string name="chart_clash_pair">%1$d and %2$d</string>
+    <string name="chart_clash_seen">%1$s: ΔE %2$s</string>
+    <string name="chart_clash_seen_said">%1$s, delta E %2$s</string>
+    <string name="chart_clash_none">No two colours are closer than ΔE %1$d to any of these kinds of vision.</string>
+    <string name="chart_clash_none_said">No two colours are closer than delta E %1$d to any of these kinds of vision.</string>
+    <string name="chart_clash_note">Two colours less than ΔE %1$d apart are easy to mix up in lines and small marks. Change one, use fewer colours, or label them. Patterns and marker shapes help too.</string>
+    <string name="chart_clash_note_said">Two colours less than delta E %1$d apart are easy to mix up in lines and small marks. Change one, use fewer colours, or label them. Patterns and marker shapes help too.</string>
+
+    <!-- Library -->
+    <string name="chart_scheme">Scheme</string>
+    <string name="chart_only">Only show</string>
+    <string name="chart_blind">Colour-blind friendly</string>
+    <string name="chart_photocopy">Photocopy friendly</string>
+    <string name="chart_screen">LCD friendly</string>
+    <string name="chart_print">Print friendly</string>
+    <string name="chart_ratings">ColorBrewer\'s ratings</string>
+    <string name="chart_yes">Yes</string>
+    <string name="chart_maybe">Possibly not</string>
+    <string name="chart_no">No</string>
+    <string name="chart_none_match">No scheme of this kind has that many classes and every rating you chose. Try fewer classes or fewer ratings.</string>
+    <string name="chart_credit" translatable="false">This product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/).</string>
+
+    <!-- The sample charts -->
+    <string name="chart_samples">On a chart</string>
+    <string name="chart_samples_note">Sample data, on a light ground and a dark one.</string>
+    <string name="chart_numbers">Numbers</string>
+    <string name="chart_bars">Bars</string>
+    <string name="chart_lines">Lines</string>
+    <string name="chart_heatmap">Heatmap</string>
+    <string name="chart_on_light">light ground</string>
+    <string name="chart_on_dark">dark ground</string>
+    <string name="chart_sample_said">%1$s on a %2$s, in %3$d colours</string>
+
+    <!-- Saving: the names palettes are saved under -->
+    <string name="chart_saved">Chart colours saved to the library</string>
+    <string name="chart_name_ordered">Ordered %1$s</string>
+    <string name="chart_name_two_sided">Two-sided, %1$s to %2$s</string>
+    <string name="chart_name_categories">Categories (%1$d)</string>
+    <string name="chart_name_between">%1$s to %2$s</string>
+    <string name="chart_name_scheme">%1$s (%2$d)</string>
+
+    <!-- The guide -->
+    <string name="chart_guide_what">Makes colours for charts and maps, from the Lab\'s colours or from ColorBrewer\'s schemes, and shows them on sample charts.</string>
+    <string name="chart_guide_1">Choose a tab by what the colours stand for. Ordered is for low to high, Two-sided for either side of a middle value and Categories for groups. Between steps from one colour to another, and Library holds ColorBrewer\'s schemes.</string>
+    <string name="chart_guide_2">Set how many colours you need. Ordered and Categories start from the base colour at the top, or from the Lab\'s colours under it. On Two-sided and Between, tap an end to change it.</string>
+    <string name="chart_guide_3">On Categories, lock the colours you want to keep, then tap New colours. The smallest difference between any two, locked ones included, is above the sample charts. Any pairs that clash are listed below them.</string>
+    <string name="chart_guide_4">On Between, a step marked Moved into sRGB was too vivid for sRGB. It is the nearest colour by CSS gamut mapping.</string>
+    <string name="chart_guide_5">On Library, the ratings are ColorBrewer\'s own, for the number of classes chosen. Possibly not means it may not suit that use. The differences further down are measured here.</string>
+    <string name="chart_guide_6">Save the colours as a palette, or add them to the tray, from the buttons under them.</string>
+
+    <!-- The tour -->
+    <string name="chart_tour_modes_title">What the colours are for</string>
+    <string name="chart_tour_modes_body">Amounts in order, amounts either side of a middle, or groups. Between steps from one colour to another, and Library has ColorBrewer\'s schemes.</string>
+    <string name="chart_tour_controls_title">How they are made</string>
+    <string name="chart_tour_controls_body">How many colours, what they start from, and the other choices each tab has.</string>
+    <string name="chart_tour_samples_title">On a chart</string>
+    <string name="chart_tour_samples_body">The colours as bars, lines and a heatmap, on a light ground and a dark one. Numbers match each colour to its place in the list.</string>
+    <string name="chart_tour_colours_title">The colours</string>
+    <string name="chart_tour_colours_body">Tap one for its details. On Categories you can also change it or lock it.</string>
+    <string name="chart_tour_save_title">Keep them</string>
+    <string name="chart_tour_save_body">Save the colours as a palette in the library, or add them all to the tray.</string>
+</resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,11 +59,13 @@ import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.vision.Kind
+import com.wasimaster.wmchroma.engine.vision.Sight
 import com.wasimaster.wmchroma.engine.vision.Vision
 import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.EmptyNote
 import com.wasimaster.wmchroma.ui.common.ToolScaffold
+import com.wasimaster.wmchroma.ui.kit.Corners
 import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
@@ -83,7 +86,8 @@ fun visionName(k: Kind): String = stringResource(
 
 /**
  * A palette as people with each kind of colour-vision deficiency see it, side by side with
- * typical vision, and a warning for each pair that becomes hard to tell apart.
+ * typical vision, and a warning for each pair that becomes hard to tell apart. All types puts
+ * every kind on one screen, and Fix clashes offers small changes that keep the colours apart.
  */
 @Composable
 fun VisionScreen(onBack: () -> Unit) {
@@ -91,30 +95,50 @@ fun VisionScreen(onBack: () -> Unit) {
     val haptics = rememberHaptics()
     var kind by rememberSaveable { mutableStateOf(Kind.DEUTAN.id) }
     var severity by rememberSaveable { mutableFloatStateOf(1f) }
+    // All types sits beside the kind, which stays chosen for when it is turned off again.
+    var all by rememberSaveable { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Int?>(null) }
+    var fixing by remember { mutableStateOf(false) }
     val k = Kind.of(kind)
+    // The preview and the warnings both go by this, so they always agree.
+    val sight = Sight.of(k, severity.toDouble())
     val colours = host.lab.set.toList()
-    val clashes = remember(colours, k) { if (k == Kind.NONE) emptyList() else Vision.confusable(colours, k) }
+    val clashes = remember(colours, sight) { Vision.confusable(colours, sight.kind, severity = sight.severity) }
+    val rows = remember(colours, severity, all) { if (all) seenRows(colours, severity.toDouble()) else emptyList() }
+    val clashing = rows.any { it.clashes.isNotEmpty() }
     val cc = LocalChromaColors.current
     LabScaffold(stringResource(R.string.tool_vision), onBack, guide = VISION_GUIDE, tour = VISION_TOUR, set = true) {
         val controls: @Composable () -> Unit = {
-            // All four kinds at once, two by two, so none hides off the edge.
-            val kinds = Kind.entries.filter { it != Kind.NONE }
+            // All four kinds at once, two by two, so none hides off the edge, then the four together.
+            val kinds = BLINDNESS
             Column(Modifier.padding(horizontal = 16.dp).coachTarget("vision-kinds"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (row in kinds.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (v in row) FilterChip(kind == v.id, { haptics.tick(); kind = v.id }, label = { Text(visionName(v), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
+                    for (v in row) FilterChip(!all && kind == v.id, { haptics.tick(); all = false; kind = v.id }, label = { Text(visionName(v), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
                 }
+                FilterChip(all, { haptics.tick(); all = true }, label = { Text(stringResource(R.string.vis_all)) }, modifier = Modifier.fillMaxWidth())
             }
             ToolNote(stringResource(R.string.vision_note))
-            if (k != Kind.ACHROMA) Column(Modifier.coachTarget("vision-severity")) {
+            if (all || k != Kind.ACHROMA) Column(Modifier.coachTarget("vision-severity")) {
+                val severityName = stringResource(R.string.vis_severity)
                 // The slider says the severity itself; left alone it would read a bare percentage.
                 val severitySaid = stringResource(R.string.severity_n, (severity * 100).toInt())
                 Text(severitySaid, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
-                Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp).semantics { stateDescription = severitySaid }, valueRange = 0.1f..1f)
+                Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = severityName; stateDescription = severitySaid }, valueRange = 0.1f..1f)
+                if (all) ToolNote(stringResource(R.string.vis_all_severity))
             }
         }
+        val fix: @Composable () -> Unit = {
+            FilledTonalButton(onClick = { haptics.click(); fixing = true }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), shape = Corners.pill) { Text(stringResource(R.string.vis_fix)) }
+        }
         val bands: @Composable () -> Unit = {
+            if (all) Column(Modifier.padding(bottom = 8.dp)) {
+                if (colours.isEmpty()) EmptyNote(stringResource(R.string.contrast_need_two))
+                AllTypes(colours, rows) { haptics.click(); editing = it }
+                ToolNote(stringResource(if (clashing) R.string.vis_all_help else R.string.vis_all_clear))
+                if (clashing) { ToolNote(stringResource(R.string.vision_clash_help)); fix() }
+            } else {
             // Each band of colours is read as the colours it shows, as seen.
-            val seen = colours.map { Vision.simulate(it, k, severity.toDouble()) }
+            val seen = colours.map { Vision.simulate(it, sight) }
             Column(Modifier.coachTarget("vision-typical")) {
                 ToolHeading(R.string.vision_typical)
                 Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() }, colours.map { spoken(host.prefs, it, nameOf(it)) }.joinToString(", "))
@@ -137,6 +161,8 @@ fun VisionScreen(onBack: () -> Unit) {
                     }
                 }
                 ToolNote(stringResource(R.string.vision_clash_help))
+                fix()
+            }
             }
             }
         }
@@ -158,15 +184,20 @@ fun VisionScreen(onBack: () -> Unit) {
         // With room beside them, the kind and its settings sit on one side and what they show on the other.
         if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
             com.wasimaster.wmchroma.ui.common.SidePanes(main = {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { controls(); everywhere() }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { controls(); if (!all) everywhere() }
             }) {
                 bands()
                 Spacer(Modifier.height(24.dp))
             }
         } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
-            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { controls(); bands(); everywhere() } }
+            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { controls(); bands(); if (!all) everywhere() } }
         }
     }
+    // The key is the set bar's own, so a colour captured for this slot comes back through it.
+    editing?.let { i ->
+        ColourChooser(stringResource(R.string.lab_set_change), colours.getOrNull(i) ?: host.lab.base, "lab-set-$i", { editing = null }) { host.lab.replace(i, it) }
+    }
+    if (fixing && colours.size >= 2) FixClashesSheet(colours, severity.toDouble(), if (all) BLINDNESS else listOf(k)) { fixing = false }
 }
 
 @Composable

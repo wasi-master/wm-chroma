@@ -1,5 +1,9 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -81,6 +85,7 @@ import com.wasimaster.wmchroma.ui.kit.shown
 import com.wasimaster.wmchroma.ui.kit.toCompose
 import kotlin.math.cos
 import kotlin.math.sin
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** The rule names people know, in the order they usually learn them. */
 @Composable
@@ -136,7 +141,7 @@ fun HarmonyScreen(onBack: () -> Unit) {
                     colours.forEachIndexed { i, c -> HarmonyRow(c, isBase = i == 0 && Rule.of(rule) != Rule.MONOCHROMATIC) }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { trying = true; haptics.click() }) {
+                    FilledTonalButton(onClick = { trying = true; haptics.click() }, shape = Corners.pill) {
                         Icon(Icons.Outlined.Preview, null, Modifier.size(18.dp)); Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
                     }
                 }
@@ -172,13 +177,16 @@ private fun HarmonyRow(c: Colour, isBase: Boolean) {
     val inPick = stringResource(R.string.sent_to_pick)
     val said = spoken(host.prefs, c, nameOf(c))
     val baseWord = stringResource(R.string.base)
+    val spot = rememberFlightSpot()
     Row(
-        Modifier.fillMaxWidth().height(56.dp).clip(SquircleShape(14.dp)).background(fill)
+        Modifier.fillMaxWidth().height(56.dp).flightSwatch(spot, 14.dp).flightPress(spot, c).clip(SquircleShape(14.dp)).background(fill)
             .clickable(onClickLabel = stringResource(R.string.open_details)) { haptics.click(); host.openDetail(c) }.padding(start = 16.dp)
             .semantics { contentDescription = said; if (isBase) stateDescription = baseWord },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(hex, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+        Box(Modifier.weight(1f)) {
+            Text(hex, Modifier.flightLabel(spot, hex, ink), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
+        }
         if (isBase) Text(stringResource(R.string.base), Modifier.padding(end = 4.dp), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more), tint = ink) }

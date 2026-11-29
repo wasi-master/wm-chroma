@@ -2,21 +2,24 @@
 <resources>
     <!-- Cards that grow out of the pick screen's gamut chip, copy, undo and redo buttons, hex and name on a hold. -->
     <string name="hold_use">Use this colour</string>
+    <string name="hold_use_step">Go to this step</string>
     <string name="hold_exact">Exact</string>
     <string name="hold_delta">ΔE %1$s</string>
 
     <!-- The gamut card. -->
     <string name="hold_g_open">Show where it fits</string>
     <string name="hold_g_where">Where it fits</string>
-    <string name="hold_g_fits">Fits as it is</string>
-    <string name="hold_g_nearest">Nearest inside is ΔE %1$s away</string>
+    <string name="hold_g_fits_short">Fits</string>
+    <string name="hold_g_outside">Outside</string>
     <string name="hold_g_vivid">How vivid</string>
     <string name="hold_g_vivid_share">%1$d%% of the most vivid sRGB colour at this lightness and hue</string>
-    <string name="hold_g_edges">Chroma %1$s · sRGB edge %2$s · P3 edge %3$s</string>
     <string name="hold_g_channels">Red, green and blue</string>
     <string name="hold_g_over">Over by %1$s%%</string>
     <string name="hold_g_under">Under by %1$s%%</string>
     <string name="hold_g_raw_note">Unclamped, 0 to 255. The arrow shows what hex and rgb() give.</string>
+    <string name="hold_g_raw_note_wide">Unclamped, 0 to 255. Past sRGB a channel can go below 0 or above 255; that is the colour asking for more than sRGB has. The arrow shows what hex and rgb() give.</string>
+    <string name="hold_g_in">In %1$s</string>
+    <string name="hold_g_hct_capped">HCT is built on sRGB, so it has no wider colour to show. You asked for chroma %1$s; at this hue and tone sRGB reaches %2$s, which is what you see.</string>
     <string name="hold_g_screen">This screen</string>
     <string name="hold_g_screen_srgb_fits">The colour fits sRGB, so every screen shows it as it is.</string>
     <string name="hold_g_screen_p3_fits">This screen shows Display P3, so you see the colour as it is.</string>
@@ -26,7 +29,12 @@
 
     <!-- The copy card. -->
     <string name="hold_c_open">Show every format</string>
-    <string name="hold_c_formats">Every format</string>
+    <string name="hold_c_title">Copy as</string>
+    <string name="hold_c_tap_copies">A tap copies %1$s</string>
+    <string name="hold_c_web">For the web</string>
+    <string name="hold_c_apps">For apps</string>
+    <string name="hold_c_print">For print</string>
+    <string name="hold_c_yours">Your own format</string>
     <string name="hold_c_make_default">Copy %1$s by default</string>
     <string name="hold_c_is_default">%1$s is copied by default</string>
     <string name="hold_c_with_name">With its name</string>
@@ -55,18 +63,15 @@
     <string name="hold_x_close">Shorter, close by</string>
     <string name="hold_x_short3">Nearest 3-digit hex</string>
     <string name="hold_x_websafe">Nearest web-safe</string>
-    <string name="hold_x_bytes">Byte by byte</string>
     <string name="hold_x_byte_said">%1$s: %2$s in hex, %3$d of 255</string>
 
     <!-- The name card. -->
     <string name="hold_n_open">Show names</string>
     <string name="hold_n_nearest">Nearest names</string>
     <string name="hold_n_off">Colour names are off in Settings.</string>
-    <string name="hold_n_plain">In plain words</string>
     <string name="hold_n_light">Lightness</string>
     <string name="hold_n_chroma">Chroma</string>
     <string name="hold_n_hue">Hue</string>
-    <string name="hold_n_copy">Copy</string>
     <string name="hold_n_name">Name</string>
     <string name="hold_n_name_hex">Name and hex</string>
 </resources>

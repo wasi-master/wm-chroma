@@ -61,7 +61,7 @@ class KeyboardProvider : ContentProvider() {
 
     /** A colour as the detail sheet shows it: its name, its copy text, then every format shown there. */
     private fun described(context: Context, prefs: PrefStore, c: Colour): JsonObject {
-        val names = names(context, prefs)
+        val names = Wiring.chosenNames(context, prefs)
         val options = formatOptions(prefs)
         val first = copyFormat(prefs)
         val formats = (listOf(first) + shownFormats(prefs, names ?: Names.Empty)).distinctBy { it.id }
@@ -81,7 +81,7 @@ class KeyboardProvider : ContentProvider() {
 
     private fun palettes(context: Context, prefs: PrefStore): Bundle {
         val store: ChromaStore = Wiring.store(context)
-        val names = names(context, prefs)
+        val names = Wiring.chosenNames(context, prefs)
         val recent = store.history(RECENT * 4).map { it.colour }.distinctBy { it.toArgb() }.take(RECENT)
         val values = buildJsonObject {
             put("recent", buildJsonArray { recent.forEach { c -> addJsonObject { colour(c, names, prefs) } } })
@@ -107,16 +107,6 @@ class KeyboardProvider : ContentProvider() {
         // A swatch's own name first; otherwise the nearest one, for the colour as it shows.
         put("name", own.ifBlank { names?.nearest(Colour.fromArgb(c.toArgb()))?.firstOrNull()?.name.orEmpty() })
         put("text", copyFormat(prefs).write(c, formatOptions(prefs)))
-    }
-
-    /** The name list in force, read from the APK the first time; null when names are off. */
-    private fun names(context: Context, prefs: PrefStore): Names? = when (prefs[S.names]) {
-        "off" -> null
-        "css" -> Wiring.cssNames
-        else -> {
-            Wiring.loadNames(context)
-            Wiring.names.value
-        }
     }
 
     private fun reply(state: String) = Bundle().apply {

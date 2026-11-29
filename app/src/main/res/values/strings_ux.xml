@@ -55,6 +55,7 @@
     <string name="lab_load_captured">Recent captures</string>
     <string name="lab_load_history">Recent colours</string>
     <string name="lab_load_daily">Today\'s palette</string>
+    <string name="lab_tray_short">The tray needs two colours or more, so for now the Lab uses colours made from your colour</string>
 
     <!-- Colour chooser -->
     <string name="chooser_value">Colour</string>
@@ -71,7 +72,14 @@
     <string name="chooser_captured">Captured lately</string>
     <string name="chooser_captured_none">Nothing captured yet</string>
     <string name="chooser_capture_new">Capture a new one</string>
-    <string name="chooser_capture_note">The colour comes straight back here when you use it</string>
+    <string name="chooser_capture_note">The camera and photos open right here. A screen pick comes straight back when you use it</string>
+    <string name="chooser_camera_take">Take this colour</string>
+    <string name="chooser_camera_wait">Point the ring at a colour</string>
+    <string name="chooser_camera_full">Full camera</string>
+    <string name="chooser_photo_help">Tap or drag on the photo to take a colour from it</string>
+    <string name="chooser_photo_centre">Take the colour at the centre</string>
+    <string name="chooser_photo_found">In this photo</string>
+    <string name="chooser_photo_another">Another photo</string>
     <string name="collect_use_for">Use for %1$s</string>
     <string name="collect_tap_pin">Tap a colour below to use it for %1$s</string>
 
@@ -111,6 +119,18 @@
     <string name="playground_roles">Who plays what</string>
     <string name="playground_guessed">Arranged for you: text that reads on its background, a quiet background, the most colourful colour that stands out for buttons. Tap a part to change it.</string>
     <string name="playground_give">Colour for %1$s</string>
+    <string name="playground_neutrals">Neutrals</string>
+    <string name="playground_neutrals_note">The page, cards and text added to your colours: off-white or dark grey to start, with a trace of your palette\'s hue. A colour of your own still takes the part when it fits.</string>
+    <string name="ground_white">White</string>
+    <string name="ground_off_white">Off-white</string>
+    <string name="ground_light_grey">Light grey</string>
+    <string name="ground_black">Black</string>
+    <string name="ground_dark_grey">Dark grey</string>
+    <string name="ground_dim">Dim</string>
+    <string name="neutral_palette">Palette tint</string>
+    <string name="neutral_warm">Warm</string>
+    <string name="neutral_cool">Cool</string>
+    <string name="neutral_grey">Grey</string>
 
     <!-- Gradients -->
     <string name="gradient_conic">Conic</string>
@@ -309,4 +329,23 @@
     <string name="disclose_share_body">To pick a colour from another app, WM Chroma needs a picture of your screen. Android will ask next whether to share it. WM Chroma reads only colours from it: nothing is recorded, saved or sent anywhere, and sharing stops as soon as the picture is taken or the loupe is closed.</string>
     <string name="disclose_overlay_title">Floating over other apps</string>
     <string name="disclose_overlay_body">The loupe floats over whatever app you are in. Android keeps that behind a setting: on the next page, turn on Display over other apps for WM Chroma, then come back.</string>
+    <string name="disclose_bubble_body">The button floats over the app you want a colour from, and Android keeps that behind a setting: on the next page, turn on Display over other apps for WM Chroma, then come back. The button shows only while a pick waits.</string>
+    <string name="trigger_title">How should the picture be taken?</string>
+    <string name="trigger_body">Open the app or page you want a colour from, then take the picture.</string>
+    <string name="trigger_settings_note">To use one every time, choose it in Settings, under Capture.</string>
+    <string name="trigger_button_sum">Floats over the app. Tap it when ready</string>
+    <string name="trigger_notification_sum">Drops down from the top. Tap it when ready</string>
+    <string name="trigger_tile_sum">In Quick Settings. Picks at once, from anywhere</string>
+    <string name="trigger_tile_label">Quick Settings tile</string>
+    <string name="trigger_tile_how_manual">Open Quick Settings, tap the pencil and drag Pick colour in. Then open what you want a colour from and tap the tile.</string>
+    <string name="trigger_tile_how">Open what you want a colour from, then tap Pick colour in Quick Settings.</string>
+    <string name="c_trigger_ask">Ask every time</string>
+    <string name="c_trigger_button">Floating button</string>
+    <string name="c_trigger_notification">Notification</string>
+    <string name="s_screen_trigger">Take the screen picture with</string>
+    <string name="s_screen_trigger_sum">After you open what to pick from: a button floating over it, or a notification</string>
+    <string name="bubble_take">Take picture</string>
+    <string name="bubble_cancel">Cancel the pick</string>
+    <string name="bubble_hint">Open what you want to pick from, then tap the floating button. Drag it to the × to put it away.</string>
+    <string name="bubble_no_overlay">Not allowed to display over other apps, so this pick uses the notification.</string>
 </resources>

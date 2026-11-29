@@ -3,6 +3,8 @@
 <resources>
     <string name="hold_use">Use this color</string>
     <string name="hold_g_vivid_share">%1$d%% of the most vivid sRGB color at this lightness and hue</string>
+    <string name="hold_g_raw_note_wide">Unclamped, 0 to 255. Past sRGB a channel can go below 0 or above 255; that is the color asking for more than sRGB has. The arrow shows what hex and rgb() give.</string>
+    <string name="hold_g_hct_capped">HCT is built on sRGB, so it has no wider color to show. You asked for chroma %1$s; at this hue and tone sRGB reaches %2$s, which is what you see.</string>
     <string name="hold_g_screen_srgb_fits">The color fits sRGB, so every screen shows it as it is.</string>
     <string name="hold_g_screen_p3_fits">This screen shows Display P3, so you see the color as it is.</string>
     <string name="hold_g_screen_p3_past">This screen shows Display P3. The color goes past it, so you see the nearest P3 color.</string>

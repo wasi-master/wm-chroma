@@ -39,8 +39,8 @@ class AccessTest(private val screen: String, private val route: String?) {
         fun params(): List<Array<Any?>> = listOf(
             arrayOf("pick", null), arrayOf("capture", "capture"), arrayOf("library", "library"), arrayOf("lab", "lab"),
             arrayOf("palette", "palette/SEED"), arrayOf("settings", "settings"), arrayOf("settings-library", "settings/library"),
-            arrayOf("lab-generate", "lab/generate"), arrayOf("lab-harmony", "lab/harmony"), arrayOf("lab-scale", "lab/scale"),
-            arrayOf("lab-contrast", "lab/contrast"), arrayOf("lab-vision", "lab/vision"), arrayOf("lab-compare", "lab/compare"),
+            arrayOf("lab-generate", "lab/generate"), arrayOf("lab-harmony", "lab/harmony"), arrayOf("lab-scale", "lab/scale"), arrayOf("lab-chart", "lab/chart"),
+            arrayOf("lab-contrast", "lab/contrast"), arrayOf("lab-vision", "lab/vision"), arrayOf("lab-compare", "lab/compare"), arrayOf("lab-gamut", "lab/gamut"),
             arrayOf("lab-gradient", "lab/gradient"), arrayOf("lab-mix", "lab/mix"), arrayOf("lab-mesh", "lab/mesh"),
             arrayOf("lab-theme", "lab/theme"), arrayOf("lab-playground", "lab/playground"), arrayOf("lab-game", "lab/game"),
             arrayOf("lab-code", "lab/code"), arrayOf("lab-wallpaper", "lab/wallpaper"), arrayOf("lab-recolour", "lab/recolour"),

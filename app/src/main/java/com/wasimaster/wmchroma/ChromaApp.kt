@@ -97,9 +97,10 @@ object Wiring {
     /** Background work that should outlive a screen: writing the session, adding to history. */
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** The full name table, empty until it has been read from the APK. */
+    /** The full name table, empty until it has been read from the APK. See [namesFor] for the list the setting picks. */
     val names = MutableStateFlow(Names.Empty)
     val cssNames: Names by lazy { Names.css() }
+    val cssSpacedNames: Names by lazy { Names.css(spaced = true) }
 
     fun prefs(context: Context): PrefStore = prefs ?: synchronized(this) {
         prefs ?: PrefStore(context.applicationContext, S).also { prefs = it }
@@ -132,6 +133,31 @@ object Wiring {
         val bytes = runCatching { context.assets.open("colornames.bin").use { it.readBytes() } }.getOrNull() ?: return
         names.value = Names.load(bytes)
     }
+
+    /**
+     * The list the Names setting [choice] picks out of [full]: the whole table, its best of, its
+     * short names or the CSS names; null when names are off. A table not read yet gives an empty list.
+     */
+    fun namesFor(choice: String, full: Names = names.value): Names? = when (choice) {
+        "off" -> null
+        "css" -> cssNames
+        CSS_SPACED -> cssSpacedNames
+        "best" -> full.bestOf
+        "short" -> full.short
+        else -> full
+    }
+
+    /** [namesFor] the setting as it stands, reading the table from the APK first if it is needed. Call off the main thread. */
+    fun chosenNames(context: Context, p: PrefStore = prefs(context)): Names? {
+        val choice = nameChoice(p)
+        if (choice != "off" && choice != "css" && choice != CSS_SPACED) loadNames(context)
+        return namesFor(choice)
+    }
+
+    /** The name list [namesFor] should give: the names setting, with CSS names split into words when asked. */
+    fun nameChoice(p: PrefStore): String = p[S.names].let { if (it == "css" && p[S.cssSpaced]) CSS_SPACED else it }
+
+    private const val CSS_SPACED = "css_spaced"
 }
 
 /** See [Wiring.phoneColours]; [at] is elapsedRealtime, so a stale notice is dropped. */

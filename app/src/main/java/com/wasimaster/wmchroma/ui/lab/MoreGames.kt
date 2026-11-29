@@ -57,6 +57,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.random.Random
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 // ---- Mosaic ----
 
@@ -143,7 +144,7 @@ fun MosaicGame() {
                 Text(stringResource(if (solved) R.string.game_mosaic_done else R.string.game_moves, moves), style = MaterialTheme.typography.titleMedium, color = if (solved) cc.pass else MaterialTheme.colorScheme.onSurface)
                 if (best > 0) Text(stringResource(R.string.game_fewest, 1000 - best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(if (solved) R.string.game_next else R.string.game_new)) }
+            OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(if (solved) R.string.game_next else R.string.game_new)) }
         }
     }
 }
@@ -221,7 +222,7 @@ fun PairsGame() {
                 Text(stringResource(if (done) R.string.game_pairs_done else R.string.game_turns, turns), style = MaterialTheme.typography.titleMedium, color = if (done) cc.pass else MaterialTheme.colorScheme.onSurface)
                 if (best > 0) Text(stringResource(R.string.game_fewest_turns, 1000 - best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(if (done) R.string.game_next else R.string.game_new)) }
+            OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(if (done) R.string.game_next else R.string.game_new)) }
         }
     }
 }
@@ -299,7 +300,7 @@ fun RushGame() {
                     .semantics { contentDescription = if (i == 0) "Left colour" else "Right colour" },
             )
         }
-        if (!running) Button(onClick = { score = 0; left = 300; over = false; seed = System.nanoTime(); running = true; haptics.click() }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        if (!running) Button(onClick = { score = 0; left = 300; over = false; seed = System.nanoTime(); running = true; haptics.click() }, Modifier.fillMaxWidth().padding(top = 12.dp), shape = Corners.pill) {
             Text(stringResource(if (over) R.string.game_again_play else R.string.game_start))
         }
     }
@@ -355,15 +356,15 @@ fun ReadableGame() {
         }
         if (said == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             fun answer(yes: Boolean) { said = yes; if (yes == passes) { haptics.confirm(); streak++; keep(streak) } else { haptics.reject(); streak = 0 } }
-            Button(onClick = { answer(true) }, Modifier.weight(1f)) { Text(stringResource(R.string.game_read_yes)) }
-            OutlinedButton(onClick = { answer(false) }, Modifier.weight(1f)) { Text(stringResource(R.string.game_read_no)) }
+            Button(onClick = { answer(true) }, Modifier.weight(1f), shape = Corners.pill) { Text(stringResource(R.string.game_read_yes)) }
+            OutlinedButton(onClick = { answer(false) }, Modifier.weight(1f), shape = Corners.pill) { Text(stringResource(R.string.game_read_no)) }
         } else Text(
             stringResource(if (said == passes) R.string.game_read_right else R.string.game_read_wrong, Contrast.wcagText(round.ratio)),
             style = MaterialTheme.typography.bodyMedium, color = if (said == passes) cc.pass else cc.fail,
         )
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.guess_streak, streak, best), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Button(enabled = said != null, onClick = { seed = System.nanoTime(); haptics.click() }) { Text(stringResource(R.string.game_next)) }
+            Button(enabled = said != null, onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.game_next)) }
         }
     }
 }

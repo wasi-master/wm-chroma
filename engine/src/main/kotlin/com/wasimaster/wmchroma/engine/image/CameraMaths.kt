@@ -82,6 +82,40 @@ object CameraMaths {
         return Cells(n, up, maxOf(mw, mh))
     }
 
+    /**
+     * Relative luminance, 0 to 1 in linear light, of part of an RGBA_8888 frame, for choosing
+     * what reads over it. The part is given as fractions of the frame turned upright by
+     * [rotation] degrees clockwise (a camera frame's rotationDegrees), so it can come straight
+     * from where something is drawn over the preview. Every [step]th pixel each way is read;
+     * null when the part holds none.
+     */
+    fun areaLuminance(
+        rgba: ByteArray, width: Int, height: Int, rowStride: Int,
+        left: Float, top: Float, right: Float, bottom: Float, rotation: Int = 0, step: Int = 4,
+    ): Double? {
+        // The same part, in the frame as the sensor delivered it.
+        val (l, r, t, b) = when (((rotation % 360) + 360) % 360) {
+            90 -> floatArrayOf(top, bottom, 1 - right, 1 - left)
+            180 -> floatArrayOf(1 - right, 1 - left, 1 - bottom, 1 - top)
+            270 -> floatArrayOf(1 - bottom, 1 - top, left, right)
+            else -> floatArrayOf(left, right, top, bottom)
+        }
+        val x0 = (l.coerceIn(0f, 1f) * width).toInt(); val x1 = (r.coerceIn(0f, 1f) * width).toInt()
+        val y0 = (t.coerceIn(0f, 1f) * height).toInt(); val y1 = (b.coerceIn(0f, 1f) * height).toInt()
+        val s = step.coerceAtLeast(1)
+        var sum = 0.0; var n = 0
+        for (y in y0 until y1 step s) {
+            val row = y * rowStride
+            for (x in x0 until x1 step s) {
+                val i = row + x * 4
+                if (i + 2 >= rgba.size) continue
+                sum += 0.2126 * toLinear[rgba[i].toInt() and 0xFF] + 0.7152 * toLinear[rgba[i + 1].toInt() and 0xFF] + 0.0722 * toLinear[rgba[i + 2].toInt() and 0xFF]
+                n++
+            }
+        }
+        return if (n == 0) null else sum / n
+    }
+
     private fun encode(r: Double, g: Double, b: Double): Int {
         fun ch(v: Double) = (Convert.linearToSrgb(v.coerceIn(0.0, 1.0)) * 255.0 + 0.5).toInt().coerceIn(0, 255)
         return (0xFF shl 24) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)

@@ -73,6 +73,7 @@ import com.wasimaster.wmchroma.ui.files.rememberSaver
 import com.wasimaster.wmchroma.ui.files.shareFile
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** Where each kind of file goes once it is saved, in a line. */
 private fun whereOf(f: EditorFormat): Int = when (f) {
@@ -202,8 +203,8 @@ fun CodeThemeScreen(onBack: () -> Unit) {
             ToolNote(stringResource(whereOf(format)))
             CodeBlock(code, Modifier.padding(16.dp), maxHeight = 320.dp, onCopy = { haptics.confirm(); host.copy(code, format.label) })
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).coachTarget("code-actions"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { shareFile(context, file(), format.label) }) { Text(stringResource(R.string.share)) }
-                OutlinedButton(onClick = { saver(file()) }) { Text(stringResource(R.string.save_file)) }
+                FilledTonalButton(onClick = { shareFile(context, file(), format.label) }, shape = Corners.pill) { Text(stringResource(R.string.share)) }
+                OutlinedButton(onClick = { saver(file()) }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
             }
         }
         if (LocalRoom.current.split) {

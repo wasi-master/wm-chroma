@@ -38,6 +38,12 @@
     <string name="loupe_nudge_down">Move one pixel down</string>
     <string name="loupe_nudge_left">Move one pixel left</string>
     <string name="loupe_nudge_right">Move one pixel right</string>
+    <string name="loupe_zoom_in">Zoom in</string>
+    <string name="loupe_zoom_out">Zoom out</string>
+    <plurals name="loupe_across">
+        <item quantity="one">%1$d pixel across</item>
+        <item quantity="other">%1$d pixels across</item>
+    </plurals>
     <string name="loupe_started">Live loupe is on. Stop it from its notification</string>
     <plurals name="snap_countdown">
         <item quantity="one">The picture is taken in %1$d second</item>

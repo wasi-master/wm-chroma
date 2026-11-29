@@ -13,6 +13,8 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_none">No setting matches that.</string>
     <string name="search">Search</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="done">Done</string>
@@ -40,7 +42,7 @@
     <string name="imported_n">Changed %d settings</string>
     <string name="version">Version %s</string>
     <string name="licence">Free and open source under the MIT licence. No ads, no account, no network access.</string>
-    <string name="credits">Colour names from meodai/color-names (MIT). Material colour from material-color-utilities (Apache 2.0). Icons are Material Symbols (Apache 2.0).</string>
+    <string name="credits">Colour names from meodai/color-names (MIT). Everyday colour names from the xkcd colour survey (CC0). Paint mixing from spectral.js, copyright 2025 Ronald van Wijnen (MIT). Chart schemes from ColorBrewer (Apache 2.0): this product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/). Material colour from material-color-utilities (Apache 2.0). Icons are Material Symbols (Apache 2.0).</string>
     <string name="template_help">Tokens: {hex} {r} {g} {b} {a} {h} {s} {l} {L} {C} {H} and {name}. r, g and b are 0 to 255.</string>
     <string name="copy_value">Copy %s</string>
     <string name="entry_title">Type a colour</string>
@@ -52,6 +54,7 @@
     <string name="gamut_p3">Display P3 only</string>
     <string name="gamut_2020">Rec. 2020 only</string>
     <string name="gamut_none">Beyond Rec. 2020</string>
+    <string name="gamut_hct_capped">sRGB, chroma capped</string>
     <string name="plane_name">Colour plane</string>
     <string name="plane_lighter">Lighter</string>
     <string name="plane_darker">Darker</string>

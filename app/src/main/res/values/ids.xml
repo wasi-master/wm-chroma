@@ -10,4 +10,6 @@
     <item name="loupe_nudge_down" type="id" />
     <item name="loupe_nudge_left" type="id" />
     <item name="loupe_nudge_right" type="id" />
+    <item name="loupe_zoom_in" type="id" />
+    <item name="loupe_zoom_out" type="id" />
 </resources>

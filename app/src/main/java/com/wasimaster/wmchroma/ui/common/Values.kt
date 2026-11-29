@@ -48,11 +48,7 @@ fun copyFormat(p: PrefStore): Format = Formats.byId(p[S.copyFormat]) ?: Formats.
 fun rememberNames(): Names? {
     val p = LocalHost.current.prefs
     val full by Wiring.names.collectAsState()
-    return when (p[S.names]) {
-        "off" -> null
-        "css" -> Wiring.cssNames
-        else -> full
-    }
+    return Wiring.namesFor(Wiring.nameChoice(p), full)
 }
 
 /**

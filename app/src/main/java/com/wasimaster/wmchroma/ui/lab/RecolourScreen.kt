@@ -96,6 +96,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 private fun RecolourMode.label(): Int = when (this) {
     RecolourMode.SWAP -> R.string.recolour_swap
@@ -237,7 +238,7 @@ fun RecolourScreen(onBack: () -> Unit) {
                 if (uri != null) CircularProgressIndicator(Modifier.semantics { contentDescription = working })
                 else {
                     Text(stringResource(R.string.recolour_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { choose() }, Modifier.padding(top = 16.dp).coachTarget("recolour-photo")) {
+                    Button(onClick = { choose() }, Modifier.padding(top = 16.dp).coachTarget("recolour-photo"), shape = Corners.pill) {
                         Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp))
                         Text(stringResource(R.string.recolour_choose), Modifier.padding(start = 8.dp))
                     }
@@ -321,9 +322,9 @@ fun RecolourScreen(onBack: () -> Unit) {
                 Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).coachTarget("recolour-actions"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilledTonalButton(onClick = { busyWith { jpeg()?.let { shareFile(context, it, title) } } }, enabled = !busy) { Text(stringResource(R.string.share)) }
-                OutlinedButton(onClick = { busyWith { jpeg()?.let { saver(it) } } }, enabled = !busy) { Text(stringResource(R.string.save_file)) }
-                OutlinedButton(onClick = { asking = true }, enabled = !busy) { Text(stringResource(R.string.wall_set)) }
+                FilledTonalButton(onClick = { busyWith { jpeg()?.let { shareFile(context, it, title) } } }, enabled = !busy, shape = Corners.pill) { Text(stringResource(R.string.share)) }
+                OutlinedButton(onClick = { busyWith { jpeg()?.let { saver(it) } } }, enabled = !busy, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
+                OutlinedButton(onClick = { asking = true }, enabled = !busy, shape = Corners.pill) { Text(stringResource(R.string.wall_set)) }
             }
             // Empty until the photo is being made, so the buttons going dim is said, not only seen.
             Text(if (busy) working else "", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

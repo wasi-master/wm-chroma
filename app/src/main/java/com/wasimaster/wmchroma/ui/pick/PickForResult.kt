@@ -96,6 +96,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
 import com.wasimaster.wmsuite.settings.LocalReduceMotion
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 private val ColourSaver = Saver<Colour, String>({ ColourText.encode(it) }, { ColourText.decode(it) })
 
@@ -218,8 +219,8 @@ private fun Body(start: Colour, current: Colour, change: (Colour) -> Unit, alpha
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            Button(onClick = use) {
+            OutlinedButton(onClick = onCancel, shape = Corners.pill) { Text(stringResource(R.string.cancel)) }
+            Button(onClick = use, shape = Corners.pill) {
                 Swatch(current, Modifier.size(18.dp), SquircleShape(6.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.pfr_use))

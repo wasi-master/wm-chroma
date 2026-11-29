@@ -1,5 +1,9 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,6 +90,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Shuffle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** Each mood's name and the line that sets the scene. */
 private val MOOD_WORDS: Map<Mood, Pair<Int, Int>> = mapOf(
@@ -160,18 +165,18 @@ fun DailyScreen(onBack: () -> Unit) {
                     Poster(colours, Modifier.padding(horizontal = 16.dp))
                     ToolNote(stringResource(R.string.daily_note))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { trying = true; haptics.click() }, Modifier.weight(1f)) {
+                        Button(onClick = { trying = true; haptics.click() }, Modifier.weight(1f), shape = Corners.pill) {
                             Icon(Icons.Outlined.Preview, null, Modifier.size(18.dp)); Text(stringResource(R.string.try_short), Modifier.padding(start = 6.dp))
                         }
-                        FilledTonalButton(onClick = { remix(); haptics.click() }, Modifier.weight(1f)) {
+                        FilledTonalButton(onClick = { remix(); haptics.click() }, Modifier.weight(1f), shape = Corners.pill) {
                             Icon(Icons.Outlined.Shuffle, null, Modifier.size(18.dp)); Text(stringResource(R.string.daily_remix), Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { haptics.confirm(); host.copy(hexes, fromDaily) }, Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { haptics.confirm(); host.copy(hexes, fromDaily) }, Modifier.weight(1f), shape = Corners.pill) {
                             Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)); Text(stringResource(R.string.daily_copy_all), Modifier.padding(start = 6.dp))
                         }
-                        OutlinedButton(onClick = { saving = true }, Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { saving = true }, Modifier.weight(1f), shape = Corners.pill) {
                             Icon(Icons.Outlined.LibraryAdd, null, Modifier.size(18.dp)); Text(stringResource(R.string.daily_save), Modifier.padding(start = 6.dp))
                         }
                     }
@@ -240,8 +245,10 @@ private fun Bands(p: DailyPalette, isToday: Boolean) {
             val ink = contentOn(fill)
             val hex = Formats.Hex.write(c, opts)
             val said = spoken(host.prefs, c, nameOf(c))
+            val spot = rememberFlightSpot()
             Box(
                 Modifier.weight(1f).fillMaxHeight().then(if (isToday) Modifier.sharedMorph(dailyKey(i)) else Modifier)
+                    .flightSwatch(spot, 0.dp).flightPress(spot, c)
                     .background(fill, RectangleShape)
                     .clickable(role = Role.Button, onClickLabel = openLabel) { host.openDetail(c) }
                     .semantics { contentDescription = said }
@@ -261,12 +268,13 @@ private fun LeadRow(c: Colour) {
     val names = rememberNames()
     val name = remember(names, c) { names?.nearest(c)?.firstOrNull()?.name ?: Describe.plain(c) }
     val hex = Formats.Hex.write(c, formatOptions(host.prefs))
-    Surface(onClick = { host.openDetail(c) }, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val spot = rememberFlightSpot()
+    Surface(onClick = { host.openDetail(c) }, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).flightPress(spot, c)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.wasimaster.wmchroma.ui.kit.Swatch(c, Modifier.size(64.dp), SquircleShape(18.dp))
+            com.wasimaster.wmchroma.ui.kit.Swatch(c, Modifier.size(64.dp), SquircleShape(18.dp), spot = spot)
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                Text(hex, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(hex, Modifier.flightLabel(spot, hex, MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

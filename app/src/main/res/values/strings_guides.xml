@@ -47,6 +47,11 @@
     <string name="guide_vision_3">Turn on the preview everywhere to see the whole app that way. A bar at the bottom of the screen says while it is on, with a button to turn it off.</string>
 
     <!-- Compare -->
+    <string name="guide_gamut_what">Shows which colours a screen can make. Lightness, chroma and hue make a space of three directions; each graph is one flat cut through it, taken at the colour in Pick.</string>
+    <string name="guide_gamut_1">Colour fills what your screen shows. The lines mark where sRGB ends, and Display P3 and Rec. 2020 when their chips are on.</string>
+    <string name="guide_gamut_2">Drag on a graph, or the slider under it, to change the colour. A finger stays inside what the screen shows and slides along the edge.</string>
+    <string name="guide_gamut_3">The two thin lines cross at the colour. Move one graph and the others redraw, since each is cut where the colour now is.</string>
+    <string name="guide_gamut_4">The model is all three at once: hue across, lightness deep, chroma high. The lines on it are where the three graphs cut, and the pin stands at the colour. Drag sideways to turn it, pinch to zoom.</string>
     <string name="guide_compare_what">Puts two colours side by side and tells you how different they look, in plain words and in ΔE, the number printers use.</string>
     <string name="guide_compare_1">Tap either half to choose its colour from anywhere, or drag one in from the tray.</string>
     <string name="guide_compare_2">Under 1 is too close to see; around 2 needs a close look; over 10 they are different colours. The bars show whether the gap is in lightness, vividness or hue.</string>
@@ -79,7 +84,7 @@
     <string name="guide_playground_3">Tap a part on the screen or in the list, then a colour, to change it. A red badge marks text that is hard to read.</string>
 
     <!-- Games -->
-    <string name="guide_game_what">Small games that train your eye for colour. Each keeps your best score.</string>
+    <string name="guide_game_what">Small games that train your eye for colour. Each keeps your best score; the daily puzzle keeps your streak.</string>
 
     <!-- First-run tour -->
     <string name="intro_skip">Skip</string>
@@ -136,6 +141,8 @@
     <string name="coach_play_screen_body">Your colours on an app. Tap any part to choose who plays it; text that is hard to read is marked.</string>
     <string name="coach_play_roles_title">Who plays what</string>
     <string name="coach_play_roles_body">The first guess favours readable text and a vivid primary. Pick a part here, then give it a colour below.</string>
+    <string name="coach_play_ground_title">Neutrals</string>
+    <string name="coach_play_ground_body">How light or dark the page sits and which way its greys lean. Pure white and black are here too, for a stark look or an OLED theme.</string>
     <string name="coach_grad_stop_title">This stop</string>
     <string name="coach_grad_stop_body">The stop you chose. Tap its swatch to change the colour; the arrows step to the stops either side. Duplicate it to make a hard edge, or set its exact position and midpoint with the sliders.</string>
     <string name="coach_grad_presets_title">Start from</string>
@@ -170,6 +177,10 @@
     <string name="coach_vision_everywhere_body">Turn on to see every screen of this app this way. A bar at the bottom lets you turn it off.</string>
     <string name="coach_vision_phone_title">Whole phone</string>
     <string name="coach_vision_phone_body">Shows every app this way using Android\'s own setting. It needs Shizuku or root, set up in Settings, System.</string>
+    <string name="coach_gamut_shown_title">Space and gamuts</string>
+    <string name="coach_gamut_shown_body">Switch between OKLCH and CIE LCH, and choose which gamuts get an outline.</string>
+    <string name="coach_gamut_graph_title">A cut through the space</string>
+    <string name="coach_gamut_graph_body">Drag to pick. The colour stays inside what your screen shows; the grey beyond is what it cannot.</string>
     <string name="coach_compare_sides_title">Two colours</string>
     <string name="coach_compare_sides_body">Tap a side to choose its colour, or drag a swatch from the tray onto it. The halves touch, so small gaps show.</string>
     <string name="coach_compare_swap_title">Swap</string>
@@ -207,7 +218,7 @@
     <string name="coach_scale_save_title">Keep it</string>
     <string name="coach_scale_save_body">Save the whole scale as a palette in the library, or add every step to the tray.</string>
     <string name="coach_game_grid_title">The games</string>
-    <string name="coach_game_grid_body">Nine short games that train your eye: putting colours in order, spotting the odd one, guessing values and more.</string>
+    <string name="coach_game_grid_body">Seventeen short games that train your eye: putting colours in order, spotting the odd one, guessing values and more.</string>
     <string name="coach_game_card_title">Play</string>
     <string name="coach_game_card_body">Tap a card to start that game. Each one keeps your best score, and back brings you here.</string>
     <string name="coach_game_tint_title">Your colours</string>

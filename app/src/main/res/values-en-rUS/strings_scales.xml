@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_scales.xml. Do not edit. -->
+<resources>
+    <string name="sc_pin">Pin my color to</string>
+    <string name="sc_pin_note">Your color is step %1$s, and the steps on each side are spread to fit. They still run from light to dark.</string>
+    <string name="sc_pin_lighter">Your color is much lighter than a usual %1$s: lightness %2$d%%, where %1$s is usually %3$d%%. The steps are unevenly spaced to fit it.</string>
+    <string name="sc_pin_darker">Your color is much darker than a usual %1$s: lightness %2$d%%, where %1$s is usually %3$d%%. The steps are unevenly spaced to fit it.</string>
+    <string name="sc_pin_same">Some steps come out the same, because there is no lightness left on that side of your color.</string>
+    <string name="sc_drift_note">Turns the light steps one way round the color wheel and the dark steps the other, a little more at each step. Your color stays as it is.</string>
+    <string name="sc_ui_note">Twelve steps of your hue, one for each job in an app or site. The text and the strong border are checked against the backgrounds they go on, as 8-bit colors.</string>
+    <string name="sc_ui_not_base">Your color is not in this scale. It is too close to the app background to be seen as a solid, so step 9 is the same hue moved to %1$s against the background.</string>
+    <string name="sc_opaque">Your color is see-through. This uses it as if it were solid.</string>
+    <string name="sc_over_note">The most see-through color that looks the same as a solid one over the background you choose. Over any other background it looks different.</string>
+    <string name="sc_over_other">Another color…</string>
+    <string name="sc_over_choose">Background color</string>
+    <string name="sc_over_picture">The solid %1$s beside the transparent color, both over %2$s</string>
+    <string name="sc_over_none">Nothing see-through gives this color over that background, so it stays solid.</string>
+    <string name="sc_over_wide">This works in sRGB, so a color outside sRGB is matched by its nearest sRGB color.</string>
+    <string name="pg_hint">Shuffle makes new colors for every part you have not locked. They stay on this screen, and your palette does not change.</string>
+    <string name="pg_ruled_out_light">With these parts locked, no colors meet every target on a light screen:</string>
+    <string name="pg_ruled_out_dark">With these parts locked, no colors meet every target on a dark screen:</string>
+    <string name="pg_coach_shuffle_body">Makes new colors for the parts you have not locked, calm, standard or bold. Lock a part in the list below. Undo goes back to the colors before.</string>
+    <string name="pg_guide_shuffle">Shuffle makes new colors for every part you have not locked, so text stays readable. It says when the locked colors make that impossible. Save the result from the menu; nothing else in the app changes.</string>
+    <string name="sc_guide_ui">UI 12 gives twelve steps named by their job, for a light or dark screen. Under the steps, Transparent over… finds the see-through color that looks the same as a step over a background you choose.</string>
+</resources>

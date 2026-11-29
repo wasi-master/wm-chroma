@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/gen_en_us.py from ../values/strings_picker2.xml. Do not edit. -->
+<resources>
+    <string name="pk2_near">Near a color</string>
+    <string name="pk2_near_pick">The color in Pick</string>
+    <string name="pk2_near_choose">Choose a color</string>
+    <string name="pk2_near_title">Palettes with a color near</string>
+    <string name="pk2_near_said">Palettes with a color near %1$s</string>
+    <string name="pk2_near_said_pick">Palettes with a color near the one in Pick, %1$s</string>
+    <string name="pk2_near_remove">Show palettes of any color</string>
+    <string name="pk2_near_none">No palette here has a color that near. Let colors be further apart, or remove a filter.</string>
+</resources>

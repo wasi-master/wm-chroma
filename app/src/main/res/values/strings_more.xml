@@ -11,6 +11,8 @@
     <string name="p_hsl">HSL</string>
     <string name="p_okhsv" translatable="false">Okhsv</string>
     <string name="p_oklch">OKLCH</string>
+    <string name="p_hue_chroma">Hue × chroma</string>
+    <string name="p_hue_lightness">Hue × lightness</string>
     <string name="p_lch">CIE LCH</string>
     <string name="p_hct" translatable="false">HCT</string>
     <string name="s_show_alpha">Opacity slider</string>
@@ -19,6 +21,9 @@
     <string name="wheel_hue_up">Turn hue on</string>
     <string name="wheel_hue_down">Turn hue back</string>
     <string name="grid_name">Colour grid</string>
+    <string name="slice_name_lc">Lightness and chroma graph</string>
+    <string name="slice_name_hc">Hue and chroma graph</string>
+    <string name="slice_name_hl">Hue and lightness graph</string>
     <string name="previous_colour">Previous colour, %1$s. Tap to go back to it</string>
     <string name="recent_colours">Recent</string>
 
@@ -30,7 +35,7 @@
     <string name="loupe_need_overlay">To float the loupe over other apps, allow WM Chroma to display over other apps</string>
     <string name="loupe_channel">Live loupe</string>
     <string name="loupe_running">Live loupe is on</string>
-    <string name="loupe_running_text">Drag it over anything. The tick keeps the colour, the cross or Stop closes it</string>
+    <string name="loupe_running_text">Drag it over anything. While you drag, slide a second finger on it up or down to zoom. The tick keeps the colour, the cross or Stop closes it</string>
     <string name="loupe_stop">Stop</string>
     <string name="loupe_failed">The loupe couldn\'t start</string>
     <string name="capture_wallpaper">Wallpaper colours</string>

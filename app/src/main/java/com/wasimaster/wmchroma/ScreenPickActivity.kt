@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.wasimaster.wmchroma.bridge.ChromaWire
@@ -57,9 +58,16 @@ class ScreenPickActivity : ComponentActivity() {
             return@registerForActivityResult
         }
         val wait = intent.getBooleanExtra(EXTRA_DELAY, false)
-        ScreenSnapService.grabIntent = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ScreenSnapService.start(this, r.resultCode, r.data!!, wait)
+        val grab = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ScreenSnapService.grabIntent = grab
+        // With the button as the cue, the notification Android needs during a screen share stays quiet.
+        ScreenSnapService.start(this, r.resultCode, r.data!!, wait, loud = trigger != "button")
         if (wait) {
+            // The service's notification stays (Android shows one for any screen share); the
+            // button floats beside it when chosen.
+            if (trigger == "button") ScreenBubble.show(this, grab) { ctx ->
+                runCatching { ctx.startService(Intent(ctx, ScreenSnapService::class.java).setAction(ScreenSnapService.ACTION_CANCEL)) }
+            }
             // Step aside so the person can open what they want to pick from.
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
@@ -94,16 +102,31 @@ class ScreenPickActivity : ComponentActivity() {
      * picker to want notifications or screen sharing. [key] marks it explained once Continue is tapped.
      */
     private fun explain(key: String, title: Int, body: Int, onGo: () -> Unit, onNo: () -> Unit) {
-        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val style = if (night) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
         var went = false
-        android.app.AlertDialog.Builder(this, style)
+        android.app.AlertDialog.Builder(this, dialogStyle())
             .setTitle(title)
             .setMessage(body)
             .setPositiveButton(R.string.disclose_continue) { _, _ -> went = true; told.edit().putBoolean(key, true).apply(); onGo() }
             .setNegativeButton(R.string.disclose_not_now) { _, _ -> }
             .setOnDismissListener { if (!went) onNo() }
             .show()
+    }
+
+    /**
+     * How a pick that waits for the person is taken: from a floating button or a notification,
+     * or "ask" for the question each time. Read once per pick from Settings and never written
+     * back: the answer to the question, or a refusal to draw over other apps (which falls back
+     * to the notification), holds for this pick only.
+     */
+    private var trigger = "notification"
+
+    /** Back from the page that lets apps draw over others, for the floating button. */
+    private val overlayForButton = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (!ScreenBubble.allowed(this)) {
+            Toast.makeText(this, R.string.bubble_no_overlay, Toast.LENGTH_LONG).show()
+            trigger = "notification"
+        }
+        route()
     }
 
     /** Back from the system page that lets apps draw over others: go on only if it was allowed. */
@@ -121,6 +144,13 @@ class ScreenPickActivity : ComponentActivity() {
             token != null -> KeyboardPicks.begin(this, token)
             intent.action != ACTION_TAKE && intent.action != ACTION_SHELL_TAKE -> KeyboardPicks.cancel(this)
         }
+        trigger = Wiring.prefs(this)[S.screenTrigger]
+        route()
+    }
+
+    /** Each start, and each answer to a question on the way, comes back here for the next step. */
+    private fun route() {
+        val delayed = intent.getBooleanExtra(EXTRA_DELAY, false)
         when {
             intent.getBooleanExtra(EXTRA_LIVE, false) && !android.provider.Settings.canDrawOverlays(this) ->
                 explain("overlay", R.string.disclose_overlay_title, R.string.disclose_overlay_body, onGo = {
@@ -128,15 +158,26 @@ class ScreenPickActivity : ComponentActivity() {
                 }, onNo = { finish() })
             intent.getBooleanExtra(EXTRA_LIVE, false) -> askConsent()
             intent.action == ACTION_TAKE -> {
+                ScreenBubble.hide()
                 ScreenSnapService.grab(this)
                 awaitSnapshot()
             }
             // From the shell's own "Take picture" notification: the shade is still closing.
-            intent.action == ACTION_SHELL_TAKE -> shellSnap(NOTIFICATION_SETTLE_MS)
-            !intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 37 && canEyedrop() ->
+            intent.action == ACTION_SHELL_TAKE -> {
+                ScreenBubble.hide()
+                shellSnap(NOTIFICATION_SETTLE_MS)
+            }
+            !delayed && Build.VERSION.SDK_INT >= 37 && canEyedrop() ->
                 runCatching { eyedropper.launch(Intent(ACTION_EYE_DROPPER)) }.onFailure { askConsent() }
+            // Unless Settings has a way for every time, each pick that waits asks how to take it.
+            delayed && trigger == "ask" -> askTrigger()
+            delayed && trigger == "button" && !ScreenBubble.allowed(this) ->
+                explain("bubble", R.string.disclose_overlay_title, R.string.disclose_bubble_body, onGo = {
+                    runCatching { overlayForButton.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }
+                        .onFailure { trigger = "notification"; route() }
+                }, onNo = { trigger = "notification"; route() })
             // Asked once: after that, without notifications, the picture is taken after a countdown.
-            intent.getBooleanExtra(EXTRA_DELAY, false) && Build.VERSION.SDK_INT >= 33 && !told.getBoolean("notify_asked", false) &&
+            delayed && trigger != "button" && Build.VERSION.SDK_INT >= 33 && !told.getBoolean("notify_asked", false) &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
                 explain("notify_asked", R.string.disclose_notify_title, R.string.disclose_notify_body, onGo = {
                     notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -146,6 +187,61 @@ class ScreenPickActivity : ComponentActivity() {
     }
 
     private fun canEyedrop() = Intent(ACTION_EYE_DROPPER).resolveActivity(packageManager) != null
+
+    /**
+     * Asks how this pick should be taken, each way drawn so it is seen: a button floating over
+     * the other app, a notification, or the Quick Settings tile, which takes the picture at once
+     * from anywhere. The answer is for this pick only; a way for every time is set in Settings.
+     */
+    private fun askTrigger() {
+        val p = Wiring.prefs(this)
+        val seed = Wiring.session(this).colour.toArgb()
+        setContent {
+            com.wasimaster.wmchroma.ui.kit.ChromaTheme(com.wasimaster.wmchroma.settings.Looks.look(p, seed), applyToWindow = false) {
+                com.wasimaster.wmchroma.ui.capture.TriggerChooser(
+                    onPick = { way ->
+                        setContent {}
+                        if (way == com.wasimaster.wmchroma.ui.capture.Trigger.TILE) addTile()
+                        else { trigger = way.id; route() }
+                    },
+                    onDismiss = { finish() },
+                )
+            }
+        }
+    }
+
+    /**
+     * Offers the Pick tile for Quick Settings, then steps aside for the person to use it from
+     * the app they want. Before Android 13 an app cannot offer it, so it says how to add it.
+     * Not added, the question comes back for another way.
+     */
+    private fun addTile() {
+        val sbm = if (Build.VERSION.SDK_INT >= 33) getSystemService(android.app.StatusBarManager::class.java) else null
+        fun aside(how: Int) {
+            Toast.makeText(this, how, Toast.LENGTH_LONG).show()
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        }
+        if (Build.VERSION.SDK_INT < 33 || sbm == null) { aside(R.string.trigger_tile_how_manual); return }
+        sbm.requestAddTileService(
+            android.content.ComponentName(this, com.wasimaster.wmchroma.tiles.PickTileService::class.java),
+            getString(R.string.tile_pick),
+            android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_tile_pick),
+            mainExecutor,
+        ) { result ->
+            if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                com.wasimaster.wmchroma.tiles.PickTileState.set(this, true)
+                aside(R.string.trigger_tile_how)
+            } else {
+                route()
+            }
+        }
+    }
+
+    private fun dialogStyle(): Int {
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        return if (night) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+    }
 
     /** Snapshots through the shell when it can, else through Android's screen-share consent. */
     private fun askConsent() {
@@ -195,7 +291,10 @@ class ScreenPickActivity : ComponentActivity() {
     private fun waitForShellTake() {
         val take = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_SHELL_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val canNotify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (canNotify) {
+        // Nothing to stop on a hold: no screen share is running while the shell waits.
+        if (trigger == "button" && ScreenBubble.show(this, take) { }) {
+            // The button is the cue; no notification beside it.
+        } else if (canNotify) {
             val nm = getSystemService(android.app.NotificationManager::class.java)
             nm.createNotificationChannel(android.app.NotificationChannel(SHELL_CHANNEL, getString(R.string.shell_snap_channel), android.app.NotificationManager.IMPORTANCE_HIGH))
             val pi = android.app.PendingIntent.getActivity(this, 3, take, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
@@ -204,6 +303,7 @@ class ScreenPickActivity : ComponentActivity() {
                 .setContentTitle(getString(R.string.shell_snap_title))
                 .setContentText(getString(R.string.shell_snap_text))
                 .setContentIntent(pi)
+                .setCategory(android.app.Notification.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setTimeoutAfter(WAIT_LIMIT_MS)
                 .build()

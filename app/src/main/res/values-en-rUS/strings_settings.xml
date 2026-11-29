@@ -27,6 +27,7 @@
     <string name="s_tray_sum">The strip of colors you are working with, above the bar on every screen</string>
     <string name="s_shake">Shake for new colors</string>
     <string name="s_shake_sum">In the generator, a shake rolls the unlocked colors</string>
+    <string name="s_flights">Flying titles and colors</string>
     <string name="s_haptic_drag">When dragging colors</string>
     <string name="s_describe">TalkBack reads a color as</string>
     <string name="s_vision">Preview color vision</string>

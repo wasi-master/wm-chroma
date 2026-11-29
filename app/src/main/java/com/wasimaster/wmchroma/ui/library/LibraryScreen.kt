@@ -1,5 +1,9 @@
 package com.wasimaster.wmchroma.ui.library
 
+import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
+import com.wasimaster.wmchroma.ui.kit.flightPress
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import androidx.compose.material3.LocalContentColor
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
@@ -28,7 +32,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -48,7 +51,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.data.ColourText
 import com.wasimaster.wmchroma.data.HistoryItem
+import com.wasimaster.wmchroma.data.Near
 import com.wasimaster.wmchroma.data.Palette
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -58,6 +63,7 @@ import com.wasimaster.wmchroma.ui.common.ColourStrip
 import com.wasimaster.wmchroma.ui.common.EmptyNote
 import com.wasimaster.wmchroma.ui.common.NameDialog
 import com.wasimaster.wmchroma.ui.common.TabScaffold
+import com.wasimaster.wmchroma.ui.common.searchItemMotion
 import com.wasimaster.wmchroma.ui.common.formatOptions
 import com.wasimaster.wmchroma.ui.common.rememberQuery
 import com.wasimaster.wmchroma.ui.kit.DragOrigin
@@ -118,6 +124,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Where a colour captured for the library's colour filter is sent back to. */
+private const val NEAR_SLOT = "library-near"
+
 /** Palettes and history: what the person has kept, and everything they have picked. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -131,12 +140,23 @@ fun LibraryScreen(open: (String) -> Unit) {
     val tab = pager.currentPage
     var creating by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    // Search happens in the bar: the title gives way to a field and the palettes below are the results.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = { searchOpen = false; query = "" }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
     var folder by rememberSaveable { mutableStateOf<Long?>(null) }
     val folders by rememberQuery(emptyList<com.wasimaster.wmchroma.data.Folder>()) { it.folders() }
     // A folder deleted while it was showing: back to every palette.
     LaunchedEffect(folders) { if (folder != null && folders.none { it.id == folder }) folder = null }
-    val palettes by rememberQuery(emptyList<Palette>(), query, tag, folder) { it.palettes(tag, query, folder) }
+    // Only palettes with a colour near this one: Pick's, as it changes, or one chosen here.
+    var nearKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var nearWithin by rememberSaveable { mutableStateOf(NEAR_WITHIN) }
+    var choosingNear by remember { mutableStateOf(false) }
+    val nearChosen = remember(nearKey) { nearKey?.takeIf { it != NEAR_PICK }?.let { ColourText.decode(it) } }
+    val nearColour = if (nearKey == NEAR_PICK) host.session.committed else nearChosen
+    val near = nearColour?.let { Near(it, nearWithin / 100.0) }
+    com.wasimaster.wmchroma.ui.lab.CollectedEffect(NEAR_SLOT) { _, c -> nearKey = ColourText.encode(c) }
+    val palettes by rememberQuery(emptyList<Palette>(), query, tag, folder, near) { it.palettes(tag, query, folder, near) }
     LaunchedEffect(palettes) { palettes.forEach { knownPalettes[it.id] = it } }
     // Palettes chosen with a long press; while any are, the bar acts on them.
     val selected = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Long>, Long>({ it.toList() }, { it.toMutableStateList() })) { mutableStateListOf() }
@@ -152,6 +172,9 @@ fun LibraryScreen(open: (String) -> Unit) {
     val short = com.wasimaster.wmchroma.ui.common.LocalRoom.current.short
     val anyChosen = selected.isNotEmpty() || picked.isNotEmpty()
     androidx.activity.compose.BackHandler(anyChosen) { selected.clear(); picked.clear() }
+    androidx.activity.compose.BackHandler(searchOpen && !anyChosen) { closeSearch() }
+    // The query filters palettes only, so the field goes when History is shown.
+    LaunchedEffect(tab) { if (tab != 0 && searchOpen) closeSearch() }
     val selecting = when {
         selected.isNotEmpty() -> com.wasimaster.wmchroma.ui.common.Selecting(
             context.resources.getQuantityString(R.plurals.selected_n, selected.size, selected.size),
@@ -163,7 +186,11 @@ fun LibraryScreen(open: (String) -> Unit) {
         ) { HistoryActions(history.filter { it.id in picked }, history, picked) }
         else -> null
     }
-    TabScaffold(stringResource(R.string.tab_library), open, selecting = selecting, actions = {
+    val searching = if (searchOpen) com.wasimaster.wmchroma.ui.common.Searching(query, { query = it }, stringResource(R.string.library_search), closeSearch) else null
+    TabScaffold(stringResource(R.string.tab_library), open, selecting = selecting, searching = searching, actions = {
+        AnimatedVisibility(tab == 0, enter = fadeIn(motion.fadeIn()) + expandHorizontally(motion.glide()), exit = fadeOut(motion.fadeOut()) + shrinkHorizontally(motion.glide())) {
+            IconButton(onClick = { searchOpen = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.library_search)) }
+        }
         // The import button is on both pages; the others come and go beside it as the page
         // changes, so the one that stays slides over instead of the whole row blinking.
         // Where the window is short the floating button would sit on the first palettes, so it moves up here.
@@ -183,7 +210,13 @@ fun LibraryScreen(open: (String) -> Unit) {
             }
             Box(Modifier.weight(1f)) {
                 HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !anyChosen, beyondViewportPageCount = 1, key = { it }) { page ->
-                    if (page == 0) Palettes(palettes, query, { query = it }, tag, { tag = it }, folders, folder, { folder = it }, selected, open) else History(history, source, { source = it }, picked)
+                    if (page == 0) Palettes(palettes, query, tag, { tag = it }, folders, folder, { folder = it }, selected, open, near != null) {
+                        NearFilter(
+                            nearColour, nearKey == NEAR_PICK, nearWithin,
+                            onPick = { nearKey = NEAR_PICK }, onChoose = { choosingNear = true },
+                            onWithin = { nearWithin = it }, onRemove = { nearKey = null },
+                        )
+                    } else History(history, source, { source = it }, picked)
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     tab == 0 && !short && selected.isEmpty(),
@@ -199,6 +232,9 @@ fun LibraryScreen(open: (String) -> Unit) {
                 }
             }
         }
+    }
+    if (choosingNear) com.wasimaster.wmchroma.ui.lab.ColourChooser(stringResource(R.string.pk2_near_title), nearColour ?: host.session.committed, NEAR_SLOT, { choosingNear = false }) { c ->
+        nearKey = ColourText.encode(c)
     }
     if (creating) NameDialog(stringResource(R.string.new_palette), "", onDismiss = { creating = false }) { name ->
         creating = false
@@ -288,11 +324,13 @@ fun MoveToFolder(palettes: List<Palette>, onDismiss: () -> Unit, onDone: () -> U
 @Composable
 private fun Palettes(
     palettes: List<Palette>,
-    query: String, onQuery: (String) -> Unit,
+    query: String,
     tag: String?, onTag: (String?) -> Unit,
     folders: List<com.wasimaster.wmchroma.data.Folder>, folder: Long?, onFolder: (Long?) -> Unit,
     selected: MutableList<Long>,
     open: (String) -> Unit,
+    near: Boolean,
+    nearFilter: @Composable () -> Unit,
 ) {
     val host = LocalHost.current
     val tags by rememberQuery(emptyList<String>()) { it.tags() }
@@ -308,12 +346,10 @@ private fun Palettes(
     // One column on a phone; on a wider window the palettes sit side by side, each still a phone's width.
     val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan) = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(340.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item(span = full) {
-            OutlinedTextField(
-                query, onQuery, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) }, label = { Text(stringResource(R.string.library_search)) },
-            )
-        }
+        // The colour filter, unless there are no palettes to filter. First and keyed, so it stays
+        // under the finger on its slider while the list below it changes.
+        val filtered = near || query.isNotBlank() || tag != null || folder != null
+        if (filtered || palettes.isNotEmpty()) item(key = "near", span = full) { nearFilter() }
         // Folders: tap one to see only what it holds. They are made from a palette's "Move to folder".
         if (folders.isNotEmpty()) item(span = full) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,13 +385,13 @@ private fun Palettes(
                 }
             }
         }
-        if (palettes.isEmpty()) item(span = full) { EmptyNote(stringResource(if (query.isBlank() && tag == null && folder == null) R.string.palettes_empty else R.string.palettes_none), Modifier.height(240.dp)) }
+        if (palettes.isEmpty()) item(span = full) { EmptyNote(stringResource(if (near) R.string.pk2_near_none else if (!filtered) R.string.palettes_empty else R.string.palettes_none), Modifier.height(240.dp)) }
         gridItems(palettes, key = { it.id }) { p ->
             val on = p.id in selected
             val toggle = { haptics.click(); if (on) selected.remove(p.id) else selected.add(p.id); Unit }
             val toggleWord = if (on) deselectWord else selectWord
             PaletteRow(
-                p, on, Modifier.animateItem(fadeInSpec = motion.fadeIn(), placementSpec = motion.glide(), fadeOutSpec = motion.fadeOut()),
+                p, on, searchItemMotion(motion),
                 clickLabel = if (selected.isNotEmpty()) toggleWord else openWord,
                 longClickLabel = if (selected.isEmpty()) selectWord else toggleWord,
                 tagLabel = tagWord,
@@ -536,8 +572,10 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
                     onRemove = { haptics.confirm(); host.change(removed) { host.store.deleteHistory(h.id) } },
                     modifier = Modifier.animateItem(fadeInSpec = motion.fadeIn(), placementSpec = motion.glide(), fadeOutSpec = motion.fadeOut()),
                 ) {
+                val spot = rememberFlightSpot()
                 Row(
                     Modifier.fillMaxWidth().background(bg)
+                        .flightPress(spot, h.colour)
                         .combinedClickable(
                             onClickLabel = tapWord, onLongClickLabel = holdWord,
                             onClick = { if (choosing) toggle() else host.openDetail(h.colour) },
@@ -564,6 +602,7 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
                                 tapLabel = tapWord, holdLabel = holdWord,
                             ),
                             SquircleShape(12.dp),
+                            spot = spot,
                         )
                         androidx.compose.animation.AnimatedVisibility(on, Modifier.align(Alignment.Center), enter = androidx.compose.animation.scaleIn(motion.lively()) + androidx.compose.animation.fadeIn(motion.fadeIn()), exit = androidx.compose.animation.scaleOut(motion.glide()) + androidx.compose.animation.fadeOut(motion.fadeOut())) {
                             Icon(Icons.Outlined.CheckCircle, null, Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape), tint = MaterialTheme.colorScheme.onPrimary)
@@ -571,7 +610,7 @@ private fun History(items: List<HistoryItem>, source: Source?, onSource: (Source
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         // Shown as hex, said as the accessibility settings ask: a hex is read a letter at a time.
-                        Text(Formats.Hex.write(h.colour, o), Modifier.clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
+                        Text(Formats.Hex.write(h.colour, o), Modifier.flightLabel(spot, Formats.Hex.write(h.colour, o), LocalContentColor.current).clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
                         Text(stringResource(R.string.source_at, stringResource(sourceLabel(h.source)), DateFormat.getTimeFormat(context).format(java.util.Date(h.ts))), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     AnimatedVisibility(!choosing, enter = fadeIn(motion.fadeIn()) + expandHorizontally(motion.glide()), exit = fadeOut(motion.fadeOut()) + shrinkHorizontally(motion.glide())) {

@@ -72,7 +72,9 @@
     <string name="s_custom_format">Your own format</string>
     <string name="s_custom_format_sum">A template such as {r}, {g}, {b}; it appears in every colour\'s detail</string>
     <string name="s_names">Colour names</string>
-    <string name="s_names_sum">The nearest name from a list of about 30,000, or only the 148 CSS names</string>
+    <string name="s_names_sum">The nearest name from about 32,000, the 5,000 best of them, the 3,100 of those that are short, or only the 148 CSS names</string>
+    <string name="s_css_spaced">Write CSS names as words</string>
+    <string name="s_css_spaced_sum">Light Goldenrod Yellow rather than lightgoldenrodyellow</string>
     <string name="s_theme_mode">Theme</string>
     <string name="s_look">App colour</string>
     <string name="s_look_sum">Where the bars and buttons take their colour from</string>
@@ -97,6 +99,8 @@
     <string name="s_detent_step">Detent every</string>
     <string name="s_detent_palette">Detents at palette hues</string>
     <string name="s_detent_palette_sum">Also settle on the hues already in the tray</string>
+    <string name="s_hue_graphs">Hue graphs in Pick</string>
+    <string name="s_hue_graphs_sum">Two more pickers beside OKLCH: hue across, with chroma or lightness up. The Lab\'s Gamut tool has them either way</string>
     <string name="s_fence">Gamut edge</string>
     <string name="s_fence_sum">A line on the plane where sRGB ends</string>
     <string name="s_fence_p3">Show P3 colours past the edge</string>
@@ -139,6 +143,8 @@
     <string name="s_shake_sum">In the generator, a shake rolls the unlocked colours</string>
     <string name="s_motion_level">Animations</string>
     <string name="s_motion_speed">Animation speed</string>
+    <string name="s_flights">Flying titles and colours</string>
+    <string name="s_flights_sum">What you tap moves into the screen or sheet it opens, and back again when you leave</string>
     <string name="s_haptics">Vibration</string>
     <string name="s_haptic_detents">On detents and the gamut edge</string>
     <string name="s_haptic_drag">When dragging colours</string>
@@ -151,7 +157,6 @@
     <string name="s_big_loupe">Large magnifier</string>
     <string name="s_vision">Preview colour vision</string>
     <string name="s_vision_sum">Show every colour as someone with this colour vision would see it</string>
-    <string name="s_depth">Settings shown</string>
 
     <!-- Choices -->
     <string name="c_off">Off</string>
@@ -178,6 +183,8 @@
     <string name="c_alpha_always">Always</string>
     <string name="c_alpha_never">Never</string>
     <string name="c_names_full">Full list</string>
+    <string name="c_names_best">Best of</string>
+    <string name="c_names_short">Short names</string>
     <string name="c_names_css">CSS names only</string>
     <string name="c_bg_both">White and black</string>
     <string name="c_bg_white">White</string>
@@ -206,9 +213,6 @@
     <string name="c_vision_deutan">Deutan (green-weak)</string>
     <string name="c_vision_tritan">Tritan (blue-weak)</string>
     <string name="c_vision_achroma">No colour</string>
-    <string name="depth_simple">The essentials</string>
-    <string name="depth_standard">Standard</string>
-    <string name="depth_everything">Everything</string>
 
     <!-- Formats -->
     <string name="f_hex">Hex</string>

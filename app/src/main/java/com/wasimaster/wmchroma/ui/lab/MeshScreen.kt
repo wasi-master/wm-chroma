@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.hypot
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 private const val SESSION_KEY = "mesh"
 
@@ -277,11 +278,11 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                         val png = withContext(Dispatchers.Default) { meshPng(m) }
                         shareFile(context, OutFile("mesh-gradient.png", "image/png", png), name)
                     }
-                }) { Text(stringResource(R.string.gradient_png)) }
-                OutlinedButton(onClick = { asking = true }) { Text(stringResource(R.string.wall_set)) }
-                OutlinedButton(onClick = { keep(m.shuffled()); haptics.click() }) { Text(stringResource(R.string.mesh_shuffle)) }
-                OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, m.colours)); haptics.click() }) { Text(stringResource(R.string.mesh_straighten)) }
-                OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, palette)); haptics.click() }) { Text(stringResource(R.string.mesh_from_lab)) }
+                }, shape = Corners.pill) { Text(stringResource(R.string.gradient_png)) }
+                OutlinedButton(onClick = { asking = true }, shape = Corners.pill) { Text(stringResource(R.string.wall_set)) }
+                OutlinedButton(onClick = { keep(m.shuffled()); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.mesh_shuffle)) }
+                OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, m.colours)); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.mesh_straighten)) }
+                OutlinedButton(onClick = { keep(Mesh.grid(m.cols, m.rows, palette)); haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.mesh_from_lab)) }
             }
         }
         // With room beside it, the mesh fills the height on one side, out of any scroll so a drag

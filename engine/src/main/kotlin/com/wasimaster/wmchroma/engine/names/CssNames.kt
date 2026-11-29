@@ -2,6 +2,32 @@ package com.wasimaster.wmchroma.engine.names
 
 /** The 148 named colours of CSS Color 4, as 0xRRGGBB. Grey and gray are both listed, as CSS lists them. */
 object CssNames {
+    /** Every word the CSS names are run together from. A few compounds stay whole, as dictionaries spell them. */
+    private val words = (
+        "alice antique aqua aquamarine azure beige bisque black blanched almond blue violet brown burlywood cadet chartreuse " +
+            "chocolate coral cornflower cornsilk crimson cyan dark goldenrod gray grey green khaki magenta olive orange orchid " +
+            "red salmon sea slate turquoise deep pink sky dim dodger firebrick floral white forest fuchsia gainsboro ghost gold " +
+            "yellow honeydew hot indian indigo ivory lavender blush lawn lemon chiffon light steel lime linen maroon medium " +
+            "purple spring midnight mint cream misty rose moccasin navajo navy old lace drab pale papaya whip peach puff peru " +
+            "plum powder rebecca rosy royal saddle sandy seashell sienna silver snow tan teal thistle tomato wheat smoke"
+        ).split(' ').toSet()
+
+    /**
+     * [keyword] split into its words and each capitalised, as "lightgoldenrodyellow" reads
+     * "Light Goldenrod Yellow". Of the splits that use only known words, the one with fewest
+     * words wins, so "seashell" stays whole. A keyword that will not split is capitalised whole.
+     */
+    fun spaced(keyword: String): String {
+        val k = keyword.lowercase()
+        val best = arrayOfNulls<List<String>>(k.length + 1).also { it[0] = emptyList() }
+        for (end in 1..k.length) for (start in 0 until end) {
+            val before = best[start] ?: continue
+            if (k.substring(start, end) !in words) continue
+            if (best[end] == null || before.size + 1 < best[end]!!.size) best[end] = before + k.substring(start, end)
+        }
+        return (best[k.length] ?: listOf(k)).joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+    }
+
     val all: Map<String, Int> = linkedMapOf(
         "aliceblue" to 0xF0F8FF, "antiquewhite" to 0xFAEBD7, "aqua" to 0x00FFFF, "aquamarine" to 0x7FFFD4, "azure" to 0xF0FFFF,
         "beige" to 0xF5F5DC, "bisque" to 0xFFE4C4, "black" to 0x000000, "blanchedalmond" to 0xFFEBCD, "blue" to 0x0000FF,

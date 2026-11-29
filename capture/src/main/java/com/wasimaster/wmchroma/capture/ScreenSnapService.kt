@@ -56,6 +56,8 @@ class ScreenSnapService : Service() {
     /** The newest frame, held so a still screen can still be read. */
     private var held: android.media.Image? = null
     private var waiting = false
+    /** Whether the waiting notification drops down to be tapped; quiet when a floating button is the cue instead. */
+    private var loud = true
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,6 +70,7 @@ class ScreenSnapService : Service() {
             return START_NOT_STICKY
         }
         waiting = intent?.getBooleanExtra(EXTRA_WAIT, false) == true
+        loud = intent?.getBooleanExtra(EXTRA_LOUD, true) != false
         val code = intent?.getIntExtra(EXTRA_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         @Suppress("DEPRECATION")
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java) else intent?.getParcelableExtra(EXTRA_DATA)
@@ -79,11 +82,26 @@ class ScreenSnapService : Service() {
 
     private fun goForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.snap_channel), if (waiting) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW))
-        val b = Notification.Builder(this, CHANNEL)
+        // Two channels, not one: Android fixes a channel's importance when it is first made, so a
+        // channel first made quiet for a quick snapshot kept every later "tap here" quiet too.
+        // The one that waits for the person is high, so it drops down over the app they opened.
+        // With a floating button to tap instead, Android still wants a notification while the
+        // screen is shared, but it stays quiet in the shade: one cue, the same every time.
+        val pops = waiting && loud
+        val channel = if (pops) WAIT_CHANNEL else CHANNEL
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                if (pops) NotificationChannel(WAIT_CHANNEL, getString(R.string.snap_wait_channel), NotificationManager.IMPORTANCE_HIGH)
+                else NotificationChannel(CHANNEL, getString(R.string.snap_channel), NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+        val b = Notification.Builder(this, channel)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle(getString(if (waiting) R.string.snap_waiting else R.string.snap_running))
             .setOngoing(true)
+            .setCategory(if (waiting) Notification.CATEGORY_REMINDER else Notification.CATEGORY_SERVICE)
+        // Android 12 and later may hold a service's notification back for ten seconds; this one is the cue to act.
+        if (pops && Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         if (waiting) {
             grabIntent?.let { gi ->
                 val pi = android.app.PendingIntent.getActivity(this, 1, gi, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
@@ -189,6 +207,7 @@ class ScreenSnapService : Service() {
 
     companion object {
         private const val CHANNEL = "snap"
+        private const val WAIT_CHANNEL = "snap_wait"
         private const val NOTE_ID = 7
         private const val SETTLE_MS = 450L
         private const val TIMEOUT_MS = 4000L
@@ -198,6 +217,7 @@ class ScreenSnapService : Service() {
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
         const val EXTRA_WAIT = "wait"
+        const val EXTRA_LOUD = "loud"
         const val ACTION_GRAB = "com.wasimaster.wmchroma.capture.GRAB"
         const val ACTION_CANCEL = "com.wasimaster.wmchroma.capture.CANCEL"
 
@@ -205,9 +225,10 @@ class ScreenSnapService : Service() {
         @Volatile var grabIntent: Intent? = null
 
         /** Starts a snapshot. With [wait], the picture is taken when [grab] is called. */
-        fun start(context: Context, code: Int, data: Intent, wait: Boolean = false) {
+        /** [loud] false keeps a waiting notification in the shade, for when a floating button is the cue to tap. */
+        fun start(context: Context, code: Int, data: Intent, wait: Boolean = false, loud: Boolean = true) {
             Snapshots.result.value = null
-            val i = Intent(context, ScreenSnapService::class.java).putExtra(EXTRA_CODE, code).putExtra(EXTRA_DATA, data).putExtra(EXTRA_WAIT, wait)
+            val i = Intent(context, ScreenSnapService::class.java).putExtra(EXTRA_CODE, code).putExtra(EXTRA_DATA, data).putExtra(EXTRA_WAIT, wait).putExtra(EXTRA_LOUD, loud)
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
         }
 

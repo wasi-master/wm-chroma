@@ -4,6 +4,7 @@ import com.materialkolor.hct.Hct
 import com.wasimaster.wmchroma.engine.Convert
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.HctEdge
+import com.wasimaster.wmchroma.engine.Okhsl
 import com.wasimaster.wmchroma.engine.Okhsv
 import java.util.stream.IntStream
 import kotlin.math.cos
@@ -15,7 +16,7 @@ import kotlin.math.sin
  * transfer curves are tables, and the rows are shared out over the cores.
  *
  * Each plane reaches linear light through a basis of its own: OKLab's cone responses cubed for
- * OKLCH and Okhsv, D50 XYZ for CIE LCH, linear sRGB for the sRGB cylinders and HCT. One matrix
+ * OKLCH, Okhsv and Okhsl, D50 XYZ for CIE LCH, linear sRGB for the sRGB cylinders and HCT. One matrix
  * per gamut takes a basis to that gamut's linear light.
  */
 internal object Fast {
@@ -187,7 +188,7 @@ internal class PlaneSampler(
     private val v0: Double,
     private val part: Double,
     private val bleed: Boolean,
-    /** Per column, shared by every band: u, and for Okhsv its column constants. */
+    /** Per column, shared by every band: u, and for Okhsv and Okhsl their column constants. */
     private val cols: Columns,
 ) {
     /** What holds down each column, worked out once per render. */
@@ -196,6 +197,9 @@ internal class PlaneSampler(
         val lv: DoubleArray?
         val cv: DoubleArray?
         val scale: DoubleArray?
+
+        /** For Okhsl, whose fixed coordinate is the lightness and whose columns are hues. */
+        val okhsl: Okhsl.Columns? = if (plane == Plane.OKHSL) Okhsl.Columns(hue, u) else null
 
         init {
             if (plane == Plane.OKHSV) {
@@ -211,12 +215,12 @@ internal class PlaneSampler(
     private val cosH = cos(rad)
     private val sinH = sin(rad)
     private val toTarget = when (plane) {
-        Plane.OKLCH, Plane.OKHSV -> Fast.LMS[target.ordinal]
+        Plane.OKLCH, Plane.OKHSV, Plane.OKHSL -> Fast.LMS[target.ordinal]
         Plane.LCH -> Fast.D50[target.ordinal]
         else -> Fast.SRGB[target.ordinal]
     }
     private val toSrgb = when (plane) {
-        Plane.OKLCH, Plane.OKHSV -> Fast.LMS[Gamut.SRGB.ordinal]
+        Plane.OKLCH, Plane.OKHSV, Plane.OKHSL -> Fast.LMS[Gamut.SRGB.ordinal]
         Plane.LCH -> Fast.D50[Gamut.SRGB.ordinal]
         else -> null
     }
@@ -266,6 +270,16 @@ internal class PlaneSampler(
                         Okhsv.value(value, cols.lv!![x], cols.cv!![x], cols.scale!![x], ok)
                         val l = ok[0]; val c = ok[1]
                         val l1 = l * k[0] + c * s0; val m1 = l * k[3] + c * s1; val n1 = l * k[6] + c * s2
+                        p = l1 * l1 * l1; q = m1 * m1 * m1; r = n1 * n1 * n1
+                    }
+                    Plane.OKHSL -> {
+                        val col = cols.okhsl!!
+                        val l = col.lightness
+                        val c = col.chroma(x, value)
+                        val a = c * col.cosH[x]; val b = c * col.sinH[x]
+                        val l1 = l * k[0] + a * k[1] + b * k[2]
+                        val m1 = l * k[3] + a * k[4] + b * k[5]
+                        val n1 = l * k[6] + a * k[7] + b * k[8]
                         p = l1 * l1 * l1; q = m1 * m1 * m1; r = n1 * n1 * n1
                     }
                     Plane.LCH -> {
@@ -371,8 +385,8 @@ internal fun renderFast(
 
 /**
  * The matrices a GPU needs to draw a plane as [PlaneRenderer] does, as column-major floats (what
- * a shader's float3x3 takes). The basis is the plane's own: cubed OKLab cone responses for OKLCH
- * and Okhsv, D50 XYZ for CIE LCH.
+ * a shader's float3x3 takes). The basis is the plane's own: cubed OKLab cone responses for OKLCH,
+ * Okhsv and Okhsl, D50 XYZ for CIE LCH.
  */
 class PlaneShaderMatrices(plane: Plane, target: Gamut) {
     private fun cols(m: DoubleArray) = FloatArray(9) { i -> m[(i % 3) * 3 + i / 3].toFloat() }

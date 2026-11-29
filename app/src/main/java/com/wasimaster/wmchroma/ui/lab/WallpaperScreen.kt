@@ -89,6 +89,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
+import com.wasimaster.wmchroma.ui.kit.Corners
 
 private fun Template.label(): Int = when (this) {
     Template.BLOBS -> R.string.wall_t_blobs
@@ -288,12 +289,12 @@ fun WallpaperScreen(onBack: () -> Unit) {
                 Modifier.fillMaxWidth().padding(top = 12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).coachTarget("wall-actions"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = { asking = true }, enabled = !setting) { Text(stringResource(if (setting) R.string.wall_setting else R.string.wall_set)) }
-                FilledTonalButton(onClick = { shuffle() }) { Text(stringResource(R.string.wall_shuffle)) }
-                OutlinedButton(onClick = { fullScreen = true; haptics.click() }) { Text(stringResource(R.string.wall_full)) }
-                OutlinedButton(onClick = { order++; haptics.click() }) { Text(stringResource(R.string.wall_turn)) }
-                OutlinedButton(onClick = { scope.launch { shareFile(context, OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() }), title) } }) { Text(stringResource(R.string.gradient_png)) }
-                OutlinedButton(onClick = { scope.launch { saver(OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() })) } }) { Text(stringResource(R.string.save_file)) }
+                Button(onClick = { asking = true }, enabled = !setting, shape = Corners.pill) { Text(stringResource(if (setting) R.string.wall_setting else R.string.wall_set)) }
+                FilledTonalButton(onClick = { shuffle() }, shape = Corners.pill) { Text(stringResource(R.string.wall_shuffle)) }
+                OutlinedButton(onClick = { fullScreen = true; haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.wall_full)) }
+                OutlinedButton(onClick = { order++; haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.wall_turn)) }
+                OutlinedButton(onClick = { scope.launch { shareFile(context, OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() }), title) } }, shape = Corners.pill) { Text(stringResource(R.string.gradient_png)) }
+                OutlinedButton(onClick = { scope.launch { saver(OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() })) } }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
             }
             // The button's "Setting…" said aloud; empty the rest of the time.
             Text(if (setting) stringResource(R.string.wall_setting) else "", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

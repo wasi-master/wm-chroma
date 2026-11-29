@@ -141,7 +141,7 @@ class Kit(
     operator fun get(p: Part): Colour = raw.getValue(p)
 
     /** Marks [p] when chosen and makes a tap choose it. */
-    fun tap(p: Part, shape: androidx.compose.ui.graphics.Shape = SquircleShape(10.dp)): Modifier =
+    fun tap(p: Part, shape: androidx.compose.ui.graphics.Shape = SquircleShape(10.dp, scaled = false)): Modifier =
         (if (p == selected) Modifier.border(2.dp, ring, shape) else Modifier).clickable { select(p) }
 }
 
@@ -230,7 +230,7 @@ private fun SectionTitle(k: Kit, @StringRes title: Int, modifier: Modifier = Mod
     }
 }
 
-private fun Modifier.k(k: Kit, p: Part, shape: androidx.compose.ui.graphics.Shape = SquircleShape(10.dp)): Modifier = this.then(k.tap(p, shape))
+private fun Modifier.k(k: Kit, p: Part, shape: androidx.compose.ui.graphics.Shape = SquircleShape(10.dp, scaled = false)): Modifier = this.then(k.tap(p, shape))
 
 /** A pill button in the primary. */
 @Composable
@@ -256,7 +256,7 @@ private fun StoreDemo(k: Kit) {
             Spacer(Modifier.weight(1f))
             I(Icons.Outlined.FavoriteBorder, k.text); Spacer(Modifier.width(16.dp)); I(Icons.Outlined.ShoppingCart, k.text)
         }
-        Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(196.dp).clip(SquircleShape(22.dp)).k(k, Part.ACCENT, SquircleShape(22.dp))) {
+        Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(196.dp).clip(SquircleShape(22.dp, scaled = false)).k(k, Part.ACCENT, SquircleShape(22.dp, scaled = false))) {
             Art(lerp(k.accent, k.surface, 0.35f), k.accent, Modifier.fillMaxSize())
             T(stringResource(R.string.demo_store_new), k.onAccent, 11.sp, Modifier.padding(12.dp).clip(RoundedCornerShape(8.dp)).background(k.accent).padding(horizontal = 8.dp, vertical = 3.dp), weight = FontWeight.Bold)
         }
@@ -319,7 +319,7 @@ private fun MusicDemo(k: Kit) {
             }
             I(Icons.Outlined.MoreVert, k.text)
         }
-        Box(Modifier.padding(top = 14.dp).size(232.dp).clip(SquircleShape(18.dp)).k(k, Part.ACCENT, SquircleShape(18.dp))) {
+        Box(Modifier.padding(top = 14.dp).size(232.dp).clip(SquircleShape(18.dp, scaled = false)).k(k, Part.ACCENT, SquircleShape(18.dp, scaled = false))) {
             Art(k.accent, lerp(k.primary, k.bg, 0.2f), Modifier.fillMaxSize(), turn = 0.15f)
         }
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +381,7 @@ private fun BankDemo(k: Kit) {
         }
         Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             Column(
-                Modifier.fillMaxWidth().clip(SquircleShape(24.dp)).background(Brush.linearGradient(listOf(k.primary, lerp(k.primary, k.accent, 0.35f)))).k(k, Part.PRIMARY, SquircleShape(24.dp)).padding(18.dp),
+                Modifier.fillMaxWidth().clip(SquircleShape(24.dp, scaled = false)).background(Brush.linearGradient(listOf(k.primary, lerp(k.primary, k.accent, 0.35f)))).k(k, Part.PRIMARY, SquircleShape(24.dp, scaled = false)).padding(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T(stringResource(R.string.demo_bank_total), k.onPrimary.copy(alpha = 0.8f), 12.sp, Modifier.weight(1f))
@@ -405,7 +405,7 @@ private fun BankDemo(k: Kit) {
         }
         SectionTitle(k, R.string.demo_bank_recent, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Column(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(k.surface).k(k, Part.SURFACE, SquircleShape(18.dp))) {
+            Column(Modifier.fillMaxWidth().clip(SquircleShape(18.dp, scaled = false)).background(k.surface).k(k, Part.SURFACE, SquircleShape(18.dp, scaled = false))) {
                 val rows = listOf(
                     Triple(R.string.demo_bank_t1, R.string.demo_bank_t1_sub, "−$4.80"), Triple(R.string.demo_bank_t2, R.string.demo_bank_t2_sub, "+$3,200.00"),
                     Triple(R.string.demo_bank_t3, R.string.demo_bank_t3_sub, "−$62.15"),
@@ -413,7 +413,7 @@ private fun BankDemo(k: Kit) {
                 rows.forEachIndexed { i, (name, sub, amount) ->
                     if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(k.line))
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(if (i == 1) k.soft else lerp(k.accent, k.surface, 0.8f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).clip(SquircleShape(12.dp, scaled = false)).background(if (i == 1) k.soft else lerp(k.accent, k.surface, 0.8f)), contentAlignment = Alignment.Center) {
                             I(if (i == 1) Icons.Outlined.ArrowDownward else Icons.Outlined.Payments, if (i == 1) k.primary else k.accent, 20.dp)
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -508,7 +508,7 @@ private fun SiteDemo(k: Kit) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(22.dp).clip(SquircleShape(7.dp)).background(k.accent).k(k, Part.ACCENT)) {
+            Box(Modifier.size(22.dp).clip(SquircleShape(7.dp, scaled = false)).background(k.accent).k(k, Part.ACCENT)) {
                 Box(Modifier.align(Alignment.Center).size(9.dp).clip(CircleShape).background(k.onAccent))
             }
             T(stringResource(R.string.demo_site_brand), k.text, 16.sp, Modifier.padding(start = 8.dp).weight(1f), weight = FontWeight.Bold)
@@ -543,8 +543,8 @@ private fun SiteDemo(k: Kit) {
                 for (w in listOf(52, 40, 58, 46)) Box(Modifier.size(w.dp, 12.dp).clip(RoundedCornerShape(3.dp)).background(k.text.copy(alpha = 0.22f)))
             }
             Box(Modifier.padding(top = 18.dp)) {
-                Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(k.surface).border(1.dp, k.line, SquircleShape(18.dp)).k(k, Part.SURFACE, SquircleShape(18.dp)).padding(14.dp)) {
-                    Box(Modifier.size(36.dp).clip(SquircleShape(10.dp)).background(lerp(k.accent, k.surface, 0.8f)), contentAlignment = Alignment.Center) { I(Icons.Outlined.Bolt, k.accent, 20.dp) }
+                Row(Modifier.fillMaxWidth().clip(SquircleShape(18.dp, scaled = false)).background(k.surface).border(1.dp, k.line, SquircleShape(18.dp, scaled = false)).k(k, Part.SURFACE, SquircleShape(18.dp, scaled = false)).padding(14.dp)) {
+                    Box(Modifier.size(36.dp).clip(SquircleShape(10.dp, scaled = false)).background(lerp(k.accent, k.surface, 0.8f)), contentAlignment = Alignment.Center) { I(Icons.Outlined.Bolt, k.accent, 20.dp) }
                     Column(Modifier.padding(start = 12.dp)) {
                         T(stringResource(R.string.demo_site_feature), k.text, 14.sp, weight = FontWeight.Bold)
                         T(stringResource(R.string.demo_site_feature_sum), k.muted, 12.sp, line = 17.sp)
@@ -576,7 +576,7 @@ private fun FoodDemo(k: Kit) {
             T(stringResource(R.string.demo_food_search), k.muted, 13.sp, Modifier.weight(1f).padding(start = 8.dp))
             I(Icons.Outlined.Tune, k.text, 20.dp)
         }
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(108.dp).clip(SquircleShape(20.dp)).background(k.accent).k(k, Part.ACCENT, SquircleShape(20.dp))) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(108.dp).clip(SquircleShape(20.dp, scaled = false)).background(k.accent).k(k, Part.ACCENT, SquircleShape(20.dp, scaled = false))) {
             Art(lerp(k.accent, Color.White, 0.2f), lerp(k.primary, k.accent, 0.4f), Modifier.align(Alignment.CenterEnd).offset(x = 30.dp).size(130.dp).clip(CircleShape))
             Column(Modifier.padding(16.dp).fillMaxWidth(0.62f)) {
                 T(stringResource(R.string.demo_food_offer), k.onAccent, 18.sp, weight = FontWeight.ExtraBold, line = 21.sp)
@@ -591,7 +591,7 @@ private fun FoodDemo(k: Kit) {
         }
         SectionTitle(k, R.string.demo_food_popular, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Box(Modifier.padding(horizontal = 16.dp)) {
-            Column(Modifier.fillMaxWidth().clip(SquircleShape(18.dp)).background(k.surface).k(k, Part.SURFACE, SquircleShape(18.dp))) {
+            Column(Modifier.fillMaxWidth().clip(SquircleShape(18.dp, scaled = false)).background(k.surface).k(k, Part.SURFACE, SquircleShape(18.dp, scaled = false))) {
                 Box(Modifier.fillMaxWidth().height(92.dp)) {
                     Art(lerp(k.accent, k.bg, 0.3f), lerp(k.primary, k.text, 0.2f), Modifier.fillMaxSize(), 0.4f)
                     Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp).clip(CircleShape).background(k.surface), contentAlignment = Alignment.Center) { I(Icons.Outlined.FavoriteBorder, k.text, 16.dp) }
@@ -633,7 +633,7 @@ private fun FitnessDemo(k: Kit) {
             }
             Avatar("RS", k.accent, 36.dp, Modifier.padding(start = 8.dp))
         }
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(SquircleShape(22.dp)).background(k.surface).k(k, Part.SURFACE, SquircleShape(22.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(SquircleShape(22.dp, scaled = false)).background(k.surface).k(k, Part.SURFACE, SquircleShape(22.dp, scaled = false)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(112.dp).k(k, Part.PRIMARY, CircleShape)) {
                 val w = 11.dp.toPx()
                 for ((i, pair) in listOf(k.primary to 0.72f, k.accent to 0.55f, third to 0.88f).withIndex()) {
@@ -657,14 +657,14 @@ private fun FitnessDemo(k: Kit) {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((icon, label, value) in listOf(Triple(Icons.Outlined.DirectionsRun, R.string.demo_fit_steps, "8,432"), Triple(Icons.Outlined.LocalFireDepartment, R.string.demo_fit_burn, "1,860"))) {
-                Column(Modifier.weight(1f).clip(SquircleShape(18.dp)).background(k.surface).padding(12.dp)) {
+                Column(Modifier.weight(1f).clip(SquircleShape(18.dp, scaled = false)).background(k.surface).padding(12.dp)) {
                     I(icon, k.primary, 20.dp)
                     T(value, k.text, 20.sp, Modifier.padding(top = 6.dp), weight = FontWeight.Bold)
                     T(stringResource(label), k.muted, 11.sp)
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(SquircleShape(18.dp)).background(k.surface).padding(14.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(SquircleShape(18.dp, scaled = false)).background(k.surface).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(stringResource(R.string.demo_fit_week), k.text, 13.sp, Modifier.weight(1f), weight = FontWeight.SemiBold)
                 T(stringResource(R.string.demo_fit_delta), k.primary, 11.sp, Modifier.clip(RoundedCornerShape(8.dp)).background(k.soft).padding(horizontal = 6.dp, vertical = 2.dp), weight = FontWeight.SemiBold)
@@ -732,7 +732,7 @@ private fun MailDemo(k: Kit) {
             }
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-            Row(Modifier.height(52.dp).clip(SquircleShape(16.dp)).background(k.primary).k(k, Part.PRIMARY, SquircleShape(16.dp)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(52.dp).clip(SquircleShape(16.dp, scaled = false)).background(k.primary).k(k, Part.PRIMARY, SquircleShape(16.dp, scaled = false)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 I(Icons.Outlined.Edit, k.onPrimary, 20.dp)
                 T(stringResource(R.string.demo_mail_compose), k.onPrimary, 14.sp, Modifier.padding(start = 10.dp).k(k, Part.ON_PRIMARY), weight = FontWeight.SemiBold)
             }
@@ -766,7 +766,7 @@ private fun ArticleDemo(k: Kit) {
                 }
                 T(stringResource(R.string.demo_article_follow), k.primary, 12.sp, Modifier.clip(RoundedCornerShape(14.dp)).border(1.dp, k.primary, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 5.dp), weight = FontWeight.SemiBold)
             }
-            Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(124.dp).clip(SquircleShape(16.dp)).k(k, Part.SURFACE)) { Art(k.surface, lerp(k.accent, k.surface, 0.3f), Modifier.fillMaxSize(), 0.6f) }
+            Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(124.dp).clip(SquircleShape(16.dp, scaled = false)).k(k, Part.SURFACE)) { Art(k.surface, lerp(k.accent, k.surface, 0.3f), Modifier.fillMaxSize(), 0.6f) }
             T(stringResource(R.string.demo_article_caption), k.muted, 11.sp, Modifier.padding(top = 6.dp), italic = true)
             Box(Modifier.padding(top = 12.dp)) {
                 T(stringResource(R.string.demo_article_body), k.text, 15.sp, line = 23.sp, maxLines = 3)
@@ -811,7 +811,7 @@ private fun ProfileDemo(k: Kit) {
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(SquircleShape(18.dp)).background(k.surface).k(k, Part.SURFACE, SquircleShape(18.dp))) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(SquircleShape(18.dp, scaled = false)).background(k.surface).k(k, Part.SURFACE, SquircleShape(18.dp, scaled = false))) {
             for ((i, pair) in listOf(Icons.Outlined.Notifications to R.string.pg_profile_row1, Icons.Outlined.Lock to R.string.pg_profile_row2, Icons.Outlined.Payments to R.string.pg_profile_row3).withIndex()) {
                 if (i > 0) Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(1.dp).background(k.line))
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
