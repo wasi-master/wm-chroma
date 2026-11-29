@@ -7,13 +7,14 @@
 <title>WM Chroma</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
-  :root { --bg: #f7f6f3; --fg: #1b1b1a; --muted: #62615d; --accent: #3a6df0; font-family: "Google Sans Flex", "Google Sans", Roboto, system-ui, sans-serif; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #121211; --fg: #ecebe7; --muted: #a3a19b; --accent: #9db7ff; } }
+  :root { --bg: #f7f6f3; --fg: #1b1b1a; --muted: #62615d; --accent: #3a6df0; --on-accent: #ffffff; font-family: "Google Sans Flex", "Google Sans", Roboto, system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121211; --fg: #ecebe7; --muted: #a3a19b; --accent: #9db7ff; --on-accent: #121211; } }
   html, body { margin: 0; background: var(--bg); color: var(--fg); }
   main { max-width: 560px; margin: 0 auto; padding: 64px 24px; }
   h1 { font-size: 36px; margin: 16px 0 8px; }
   p { color: var(--muted); line-height: 1.55; }
   a { color: var(--accent); }
+  a.open { display: inline-block; margin-top: 8px; padding: 12px 24px; border-radius: 999px; background: var(--accent); color: var(--on-accent); text-decoration: none; }
 </style>
 </head>
 <body>
@@ -21,6 +22,7 @@
   <img src="/icon.svg" width="56" height="56" alt="">
   <h1>WM Chroma</h1>
   <p>A colour picker and palette app for Android. Palettes shared from the app open at links on this site, and in the app wherever it is installed.</p>
+  <p><a class="open" href="/app/">Open the web app</a></p>
   <p>Get it on <a href="https://play.google.com/store/apps/details?id=com.wasimaster.wmchroma">Google Play</a>, <a href="https://f-droid.org/packages/com.wasimaster.wmchroma/">F-Droid</a> or <a href="https://github.com/wasi-master/wm-chroma/releases/latest">GitHub</a>.</p>
 </main>
 </body>
