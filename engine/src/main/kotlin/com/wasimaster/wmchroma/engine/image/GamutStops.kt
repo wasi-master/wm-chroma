@@ -3,6 +3,7 @@ package com.wasimaster.wmchroma.engine.image
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
@@ -39,7 +40,7 @@ object GamutStops {
             if (channel == 1) {
                 look(0.0, Slices.maxChroma(space, base.c1, base.c3, g))
             } else {
-                val r = Math.toRadians(base.c3)
+                val r = toRadians(base.c3)
                 val range = DoubleArray(2)
                 if (base.c2 <= 0.0 || !Slices.lightnessRange(space, base.c2, cos(r), sin(r), g, range)) continue
                 val middle = (range[0] + range[1]) / 2

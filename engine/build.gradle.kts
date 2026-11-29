@@ -1,23 +1,39 @@
 plugins {
     // Version-less: the Kotlin plugin is on the build classpath through the Compose plugin.
-    kotlin("jvm")
+    kotlin("multiplatform")
 }
 
-// Plain Kotlin with no Android import: every colour space, conversion, measure and generator, so
-// they run in a JVM test exactly as they run on the phone.
+// Every colour space, conversion, measure and generator, with no platform import, so they run in a
+// JVM test and a browser as they run on the phone.
+// Common code is in src/main and the tests, which run on the JVM, in src/test.
+val wmTargets = (providers.gradleProperty("wm.kmp.targets").orNull ?: "jvm,wasm").split(',').map { it.trim() }.toSet()
+
 kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    jvm {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
-}
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-
-dependencies {
-    implementation(libs.material.color.utilities)
-    testImplementation(libs.junit)
-    // A second, independent implementation to diff conversions against. Test only, never shipped.
-    testImplementation(libs.colormath)
+    if ("wasm" in wmTargets) {
+        @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+        wasmJs { browser() }
+    }
+    compilerOptions {
+        optIn.add("kotlin.time.ExperimentalTime")
+    }
+    sourceSets {
+        commonMain {
+            kotlin.srcDir("src/main/kotlin")
+            dependencies {
+                implementation(libs.material.color.utilities)
+            }
+        }
+        jvmTest {
+            kotlin.srcDir("src/test/kotlin")
+            resources.srcDir("src/test/resources")
+            dependencies {
+                implementation(libs.junit)
+                // A second, independent implementation to diff conversions against. Test only, never shipped.
+                implementation(libs.colormath)
+            }
+        }
+    }
 }

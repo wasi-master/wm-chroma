@@ -5,7 +5,8 @@ import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.make.CodeScheme
-import java.util.Locale
+import com.wasimaster.wmchroma.engine.platform.fixed
+import com.wasimaster.wmchroma.engine.platform.hexDigits
 
 /** Whether a theme is for a code editor or a terminal. */
 enum class ThemeKind { EDITOR, TERMINAL }
@@ -50,11 +51,11 @@ object EditorThemes {
     /** The theme's name as a file or identifier name: lower case words joined by hyphens. */
     fun slug(name: String) = CodeExport.kebab(name).ifEmpty { "wm-chroma" }
 
-    private fun hex(c: Colour) = Formats.Hex.write(c.mapped(Gamut.SRGB).copy(alpha = 1.0)).lowercase(Locale.ROOT).let { if (it.startsWith("#")) it else "#$it" }
+    private fun hex(c: Colour) = Formats.Hex.write(c.mapped(Gamut.SRGB).copy(alpha = 1.0)).lowercase().let { if (it.startsWith("#")) it else "#$it" }
     private fun bare(c: Colour) = hex(c).removePrefix("#")
 
     /** [c] at [alpha], as #rrggbbaa. */
-    private fun hexA(c: Colour, alpha: Double) = hex(c) + "%02x".format(Locale.ROOT, (alpha.coerceIn(0.0, 1.0) * 255).toInt())
+    private fun hexA(c: Colour, alpha: Double) = hex(c) + hexDigits((alpha.coerceIn(0.0, 1.0) * 255).toInt(), 2)
 
     private val ANSI_NAMES = listOf("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
 
@@ -689,7 +690,7 @@ object EditorThemes {
             append("author: \"$MADE\"\n")
             append("variant: \"${if (s.dark) "dark" else "light"}\"\n")
             append("palette:\n")
-            slots.forEachIndexed { i, c -> append("  base0${"%X".format(Locale.ROOT, i)}: \"${hex(c)}\" # ${notes[i]}\n") }
+            slots.forEachIndexed { i, c -> append("  base0${hexDigits(i, 1, upper = true)}: \"${hex(c)}\" # ${notes[i]}\n") }
         }
     }
 
@@ -776,7 +777,7 @@ object EditorThemes {
             "selectionBackground" to hex(s.selection),
         )
         for (i in 0 until 8) m[names[i]] = hex(s.ansi[i])
-        for (i in 0 until 8) m["bright" + names[i].replaceFirstChar { it.uppercase(Locale.ROOT) }] = hex(s.ansi[i + 8])
+        for (i in 0 until 8) m["bright" + names[i].replaceFirstChar { it.uppercase() }] = hex(s.ansi[i + 8])
         return Json.write(m) + "\n"
     }
 
@@ -784,7 +785,7 @@ object EditorThemes {
     private fun iterm2(s: CodeScheme): String {
         fun entry(key: String, c: Colour, alpha: Double = 1.0): String {
             val r = c.mapped(Gamut.SRGB).to(Space.SRGB)
-            fun n(v: Double) = "%.6f".format(Locale.ROOT, v.coerceIn(0.0, 1.0))
+            fun n(v: Double) = fixed(v.coerceIn(0.0, 1.0), 6)
             return "\t<key>$key</key>\n\t<dict>\n" +
                 "\t\t<key>Alpha Component</key>\n\t\t<real>${n(alpha)}</real>\n" +
                 "\t\t<key>Blue Component</key>\n\t\t<real>${n(r.c3)}</real>\n" +

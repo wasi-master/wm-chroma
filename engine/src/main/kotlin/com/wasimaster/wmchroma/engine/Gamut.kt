@@ -1,6 +1,7 @@
 package com.wasimaster.wmchroma.engine
 
 import com.materialkolor.hct.Hct
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.sqrt
 
 /** OKLab distance, the measure CSS gamut mapping stops on. */
@@ -63,7 +64,7 @@ object GamutEdge {
     /** The largest OKLCH chroma at lightness [l] and hue [h] that [g] can show. */
     fun maxChroma(l: Double, h: Double, g: Gamut, limit: Double = 0.5): Double {
         // The hue's sine and cosine once, not at every step: the renderer asks this for every row.
-        val r = Math.toRadians(h)
+        val r = toRadians(h)
         return com.wasimaster.wmchroma.engine.image.Fast.okMaxChroma(l, kotlin.math.cos(r), kotlin.math.sin(r), g, limit)
     }
 

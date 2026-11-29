@@ -6,7 +6,9 @@ import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.HctEdge
 import com.wasimaster.wmchroma.engine.Okhsl
 import com.wasimaster.wmchroma.engine.Okhsv
-import java.util.stream.IntStream
+import com.wasimaster.wmchroma.engine.platform.cores
+import com.wasimaster.wmchroma.engine.platform.forBands
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -86,7 +88,7 @@ internal object Fast {
 
     /** A float as IEEE half-precision bits, rounded to nearest even, as `android.util.Half.toHalf` does. */
     fun half(f: Float): Short {
-        val bits = java.lang.Float.floatToRawIntBits(f)
+        val bits = f.toRawBits()
         val sign = (bits ushr 16) and 0x8000
         val exp = (bits ushr 23) and 0xFF
         val mant = bits and 0x7FFFFF
@@ -116,10 +118,9 @@ internal object Fast {
      * calling thread, where handing out the work would cost more than it saves.
      */
     inline fun rows(rows: Int, pixels: Int, crossinline band: (from: Int, to: Int) -> Unit) {
-        val cores = Runtime.getRuntime().availableProcessors()
         if (cores <= 1 || pixels < 8192 || rows < 8) { band(0, rows); return }
         val n = minOf(rows, cores * 2)
-        IntStream.range(0, n).parallel().forEach { b -> band(rows * b / n, rows * (b + 1) / n) }
+        forBands(n) { b -> band(rows * b / n, rows * (b + 1) / n) }
     }
 
     /** The largest OKLCH chroma at lightness [l] with hue vector ([cosH], [sinH]) that [g] shows. */
@@ -211,7 +212,7 @@ internal class PlaneSampler(
         }
     }
 
-    private val rad = Math.toRadians(if (hue.isNaN()) 0.0 else hue)
+    private val rad = toRadians(if (hue.isNaN()) 0.0 else hue)
     private val cosH = cos(rad)
     private val sinH = sin(rad)
     private val toTarget = when (plane) {

@@ -2,7 +2,9 @@ package com.wasimaster.wmchroma.engine.names
 
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
-import java.nio.ByteBuffer
+import com.wasimaster.wmchroma.engine.platform.ByteCursor
+import com.wasimaster.wmchroma.engine.platform.latin1
+import kotlin.concurrent.Volatile
 
 /** A named colour and how far it is from what was asked for (OKLab distance × 100). */
 data class Named(val name: String, val colour: Colour, val distance: Double)
@@ -104,12 +106,11 @@ class Names private constructor(
 
         /** See tools/gen_color_names.py for the layout. */
         private fun parse(bytes: ByteArray): Names {
-            val buf = ByteBuffer.wrap(bytes)
-            val magic = ByteArray(4).also { buf.get(it) }
-            require(String(magic, Charsets.US_ASCII) == "WMCN")
-            require(buf.short.toInt() == 3)
-            val count = buf.int
-            val shortLimit = buf.get().toInt() and 0xFF
+            val buf = ByteCursor(bytes)
+            require(latin1(buf.take(4)) == "WMCN")
+            require(buf.s16() == 3)
+            val count = buf.s32()
+            val shortLimit = buf.u8()
             require(count in 0..200_000)
             // The colours along a Morton curve, each the gap from the one before.
             var key = 0
@@ -117,7 +118,7 @@ class Names private constructor(
                 var gap = 0
                 var shift = 0
                 while (true) {
-                    val x = buf.get().toInt() and 0xFF
+                    val x = buf.u8()
                     gap = gap or ((x and 0x7F) shl shift)
                     if (x < 0x80) break
                     shift += 7
@@ -127,9 +128,9 @@ class Names private constructor(
                 require(key in 0..0xFFFFFF)
                 0xFF000000.toInt() or unmorton(key)
             }
-            val marks = ByteArray((count + 7) / 8).also { buf.get(it) }
+            val marks = buf.take((count + 7) / 8)
             val best = BooleanArray(count) { (marks[it shr 3].toInt() shr (it and 7)) and 1 == 1 }
-            val text = String(bytes, buf.position(), buf.remaining(), Charsets.UTF_8)
+            val text = bytes.decodeToString(buf.position, bytes.size)
             var at = 0
             val names = Array(count) {
                 val end = text.indexOf('\n', at).let { e -> if (e < 0) text.length else e }

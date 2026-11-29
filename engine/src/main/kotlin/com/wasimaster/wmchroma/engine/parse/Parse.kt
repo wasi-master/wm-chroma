@@ -4,6 +4,7 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.names.CssNames
 import com.wasimaster.wmchroma.engine.normHue
+import kotlin.concurrent.Volatile
 
 /** A colour found in a longer text, with where it was. */
 data class Found(val colour: Colour, val start: Int, val end: Int, val text: String)
@@ -114,7 +115,7 @@ object Parse {
 
     private fun arg(t: String): Arg? {
         if (t == "none") return Arg.None
-        val units = listOf("deg" to 1.0, "grad" to 0.9, "rad" to 180 / Math.PI, "turn" to 360.0)
+        val units = listOf("deg" to 1.0, "grad" to 0.9, "rad" to 180 / kotlin.math.PI, "turn" to 360.0)
         for ((u, k) in units) if (t.endsWith(u)) return t.removeSuffix(u).toDoubleOrNull()?.let { Arg.Deg(it * k) }
         if (t.endsWith("%")) return t.removeSuffix("%").toDoubleOrNull()?.let { Arg.Pct(it) }
         return t.toDoubleOrNull()?.let { Arg.Num(it) }

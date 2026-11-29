@@ -4,6 +4,7 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Convert
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.platform.toDegrees
 import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.exp
@@ -180,7 +181,7 @@ object Recolour {
     private fun skin(lab: DoubleArray): Double {
         val c = sqrt(lab[1] * lab[1] + lab[2] * lab[2])
         if (c < 0.015) return 0.0
-        val h = Math.toDegrees(atan2(lab[2], lab[1])).let { if (it < 0) it + 360 else it }
+        val h = toDegrees(atan2(lab[2], lab[1])).let { if (it < 0) it + 360 else it }
         val hue = smooth(18.0, 32.0, h) * (1 - smooth(78.0, 95.0, h))
         val chroma = smooth(0.02, 0.04, c) * (1 - smooth(0.16, 0.22, c))
         val light = smooth(0.3, 0.42, lab[0]) * (1 - smooth(0.92, 0.98, lab[0]))

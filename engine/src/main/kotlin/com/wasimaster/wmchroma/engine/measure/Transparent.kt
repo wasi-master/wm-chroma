@@ -63,7 +63,7 @@ data class Transparent(
         /** The channel value at alpha [a] over [b] that comes nearest [s], within 0 to 255. */
         private fun channel(s: Int, b: Int, a: Int): Int {
             if (a == 0) return s
-            val down = Math.floorDiv(255 * s - b * (255 - a), a)
+            val down = (255 * s - b * (255 - a)).floorDiv(a)
             val lo = down.coerceIn(0, 255)
             val hi = (down + 1).coerceIn(0, 255)
             return if (abs(exact(hi, b, a) - 255 * s) < abs(exact(lo, b, a) - 255 * s)) hi else lo

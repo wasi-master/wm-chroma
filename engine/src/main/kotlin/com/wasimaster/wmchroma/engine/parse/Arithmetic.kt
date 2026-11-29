@@ -85,7 +85,7 @@ object Arithmetic {
                 val c = text[at]
                 when {
                     // Any script's digits, as a keyboard may type them.
-                    c.isDigit() -> digits.append(Character.digit(c, 10))
+                    c.isDigit() -> digits.append(c.digitToInt())
                     c in POINTS -> {
                         if (point) return null
                         point = true

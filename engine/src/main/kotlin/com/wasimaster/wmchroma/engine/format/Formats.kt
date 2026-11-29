@@ -3,7 +3,9 @@ package com.wasimaster.wmchroma.engine.format
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
-import java.util.Locale
+import com.wasimaster.wmchroma.engine.platform.fixed
+import com.wasimaster.wmchroma.engine.platform.hexDigits
+import com.wasimaster.wmchroma.engine.platform.roundLong
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -36,8 +38,8 @@ fun num(v: Double, places: Int): String {
     if (v.isNaN()) return "0"
     val p = places.coerceIn(0, 8)
     val f = 10.0.pow(p)
-    val r = Math.round(v * f) / f
-    var s = String.format(Locale.ROOT, "%.${p}f", if (r == 0.0) 0.0 else r)
+    val r = roundLong(v * f) / f
+    var s = fixed(if (r == 0.0) 0.0 else r, p)
     if (s.contains('.')) s = s.trimEnd('0').trimEnd('.')
     return if (s == "-0") "0" else s
 }
@@ -58,8 +60,8 @@ object Formats {
         override val label = "Hex"
         override fun write(c: Colour, o: FormatOptions): String {
             val s = c.mapped(Gamut.SRGB)
-            var h = "%02x%02x%02x".format(Locale.ROOT, byte(s.c1), byte(s.c2), byte(s.c3))
-            if (showAlpha(c, o)) h += "%02x".format(Locale.ROOT, byte(c.alpha))
+            var h = hexDigits(byte(s.c1), 2) + hexDigits(byte(s.c2), 2) + hexDigits(byte(s.c3), 2)
+            if (showAlpha(c, o)) h += hexDigits(byte(c.alpha), 2)
             if (o.hexUpper) h = h.uppercase()
             return if (o.hexHash) "#$h" else h
         }
@@ -171,7 +173,7 @@ object Formats {
         }
     }
 
-    private fun argbHex(c: Colour) = "%08X".format(Locale.ROOT, c.toArgb())
+    private fun argbHex(c: Colour) = hexDigits(c.toArgb(), 8, upper = true)
 
     val Compose = object : Format {
         override val id = "compose"
@@ -234,7 +236,7 @@ object Formats {
             val hsl = s.to(Space.HSL)
             val ok = c.oklch
             val p = o.precision
-            val hex = "%02x%02x%02x".format(Locale.ROOT, byte(s.c1), byte(s.c2), byte(s.c3))
+            val hex = hexDigits(byte(s.c1), 2) + hexDigits(byte(s.c2), 2) + hexDigits(byte(s.c3), 2)
             val values = mapOf(
                 "hex" to hex, "HEX" to hex.uppercase(),
                 "r" to byte(s.c1).toString(), "g" to byte(s.c2).toString(), "b" to byte(s.c3).toString(), "a" to num(c.alpha, p),

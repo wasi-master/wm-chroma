@@ -1,5 +1,7 @@
 package com.wasimaster.wmchroma.formats
 
+import com.wasimaster.wmchroma.engine.platform.hexDigits
+
 /**
  * Just enough JSON for palette files, tokens and backups, with no reflection (so R8 has nothing
  * to keep). Parses to Map, List, String, Double, Boolean and null; nests no deeper than 64.
@@ -115,7 +117,7 @@ object Json {
             is Int, is Long -> sb.append(v)
             is Number -> {
                 val d = v.toDouble()
-                if (d == Math.rint(d) && kotlin.math.abs(d) < 1e15) sb.append(d.toLong()) else sb.append(d)
+                if (d == kotlin.math.round(d) && kotlin.math.abs(d) < 1e15) sb.append(d.toLong()) else sb.append(d)
             }
             is Map<*, *> -> {
                 if (v.isEmpty()) { sb.append("{}"); return }
@@ -147,7 +149,7 @@ object Json {
             c == '\n' -> sb.append("\\n")
             c == '\r' -> sb.append("\\r")
             c == '\t' -> sb.append("\\t")
-            c < ' ' -> sb.append("\\u%04x".format(c.code))
+            c < ' ' -> sb.append("\\u" + hexDigits(c.code, 4))
             else -> sb.append(c)
         }
         sb.append('"')

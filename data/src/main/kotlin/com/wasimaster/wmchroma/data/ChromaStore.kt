@@ -2,6 +2,8 @@ package com.wasimaster.wmchroma.data
 
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.platform.hexDigits
+import com.wasimaster.wmchroma.engine.platform.nowMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -139,7 +141,7 @@ class Undo(val run: () -> Unit)
  * [changes], which screens watch to read again. Deletes are soft for as long as an Undo can
  * reach them, and purged on the next start.
  */
-class ChromaStore(private val sql: Sql, private val now: () -> Long = System::currentTimeMillis) {
+class ChromaStore(private val sql: Sql, private val now: () -> Long = ::nowMillis) {
     private val _changes = MutableStateFlow(0L)
     val changes: StateFlow<Long> = _changes
 
@@ -162,6 +164,9 @@ class ChromaStore(private val sql: Sql, private val now: () -> Long = System::cu
     private fun bump() {
         _changes.value = _changes.value + 1
     }
+
+    /** Has every screen read again, when something other than this store changed the database. */
+    fun reread() = bump()
 
     // ---- colour columns ----
     private fun cols(c: Colour): Array<Any?> {
@@ -435,7 +440,7 @@ class ChromaStore(private val sql: Sql, private val now: () -> Long = System::cu
             "%$t%",
         ) { swatchOf(it) to it.long(12) }
         return all.filter { (s, argb) ->
-            s.name.contains(t, ignoreCase = true) || (hex != null && "%06x".format(java.util.Locale.ROOT, argb and 0xFFFFFF).contains(hex))
+            s.name.contains(t, ignoreCase = true) || (hex != null && hexDigits((argb and 0xFFFFFF).toInt(), 6).contains(hex))
         }.map { it.first }.take(limit)
     }
 

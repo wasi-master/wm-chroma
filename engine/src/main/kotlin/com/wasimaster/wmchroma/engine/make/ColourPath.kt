@@ -10,6 +10,8 @@ import com.wasimaster.wmchroma.engine.image.Fast
 import com.wasimaster.wmchroma.engine.mix.EaseKind
 import com.wasimaster.wmchroma.engine.mix.Mix
 import com.wasimaster.wmchroma.engine.normHue
+import com.wasimaster.wmchroma.engine.platform.toDegrees
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -120,14 +122,14 @@ object Ramp {
 /** A point on a [ColourPath]'s disc: its [hue] is the angle, its [light]ness the way out from the black centre to the white rim. */
 data class Anchor(val hue: Double, val light: Double) {
     /** Across and up the disc, with its centre at 0 and its rim at 1. */
-    val x: Double get() = light * cos(Math.toRadians(hue))
-    val y: Double get() = light * sin(Math.toRadians(hue))
+    val x: Double get() = light * cos(toRadians(hue))
+    val y: Double get() = light * sin(toRadians(hue))
 
     companion object {
         /** The anchor at ([x], [y]), brought in to the rim when outside it. At the centre, which has no angle, the hue is [hue]. */
         fun at(x: Double, y: Double, hue: Double = 0.0): Anchor {
             val r = hypot(x, y)
-            return Anchor(if (r < 1e-9) hue else normHue(Math.toDegrees(atan2(y, x))), min(r, 1.0))
+            return Anchor(if (r < 1e-9) hue else normHue(toDegrees(atan2(y, x))), min(r, 1.0))
         }
     }
 }

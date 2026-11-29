@@ -4,7 +4,9 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
-import java.util.Locale
+import com.wasimaster.wmchroma.engine.platform.fixed
+import com.wasimaster.wmchroma.engine.platform.hexDigits
+import com.wasimaster.wmchroma.engine.platform.roundLong
 
 /** A way to write a palette as code someone pastes into a project. */
 enum class CodeFormat(val id: String, val label: String, val extension: String) {
@@ -30,12 +32,12 @@ enum class CodeFormat(val id: String, val label: String, val extension: String) 
  */
 object CodeExport {
     private fun words(name: String): List<String> =
-        name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase(Locale.ROOT).split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
 
     fun kebab(name: String) = words(name).joinToString("-")
     fun snake(name: String) = words(name).joinToString("_")
-    fun camel(name: String) = words(name).mapIndexed { i, w -> if (i == 0) w else w.replaceFirstChar { it.uppercase(Locale.ROOT) } }.joinToString("")
-    fun pascal(name: String) = words(name).joinToString("") { w -> w.replaceFirstChar { it.uppercase(Locale.ROOT) } }
+    fun camel(name: String) = words(name).mapIndexed { i, w -> if (i == 0) w else w.replaceFirstChar { it.uppercase() } }.joinToString("")
+    fun pascal(name: String) = words(name).joinToString("") { w -> w.replaceFirstChar { it.uppercase() } }
 
     /** Identifiers for each entry in [style], numbered where blank and suffixed where repeated. */
     fun names(p: PaletteFile, style: (String) -> String, prefix: String = "color"): List<String> {
@@ -51,8 +53,8 @@ object CodeExport {
     }
 
     private fun hex(c: Colour) = Formats.Hex.write(c)
-    private fun argbHex(c: Colour) = "%08X".format(Locale.ROOT, c.toArgb())
-    private fun f(v: Double, d: Int = 4) = "%.${d}f".format(Locale.ROOT, v).trimEnd('0').trimEnd('.').ifEmpty { "0" }
+    private fun argbHex(c: Colour) = hexDigits(c.toArgb(), 8, upper = true)
+    private fun f(v: Double, d: Int = 4) = fixed(v, d).trimEnd('0').trimEnd('.').ifEmpty { "0" }
     private fun wide(c: Colour) = !c.inGamut(Gamut.SRGB, 1e-4)
     private fun oklch(c: Colour): String {
         val o = c.to(Space.OKLCH)
@@ -144,7 +146,7 @@ object CodeExport {
         CodeFormat.TEXT -> p.entries.joinToString("\n") { e -> if (e.name.isBlank()) hex(e.colour) else "${hex(e.colour)}  ${e.name}" } + "\n"
     }
 
-    private fun r4(v: Double) = Math.round(v * 10000) / 10000.0
+    private fun r4(v: Double) = roundLong(v * 10000) / 10000.0
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 

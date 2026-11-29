@@ -2,6 +2,8 @@ package com.wasimaster.wmchroma.engine.icc
 
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
+import com.wasimaster.wmchroma.engine.platform.latin1
+import com.wasimaster.wmchroma.engine.platform.utf16be
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -57,7 +59,7 @@ class IccProfile private constructor(
     companion object {
         /** Reads the bytes of an .icc or .icm file. Throws [IccException] with the reason when the profile cannot be used. */
         fun parse(bytes: ByteArray): IccProfile {
-            if (bytes.size < 132 || String(bytes, 36, 4, Charsets.ISO_8859_1) != "acsp") {
+            if (bytes.size < 132 || latin1(bytes, 36, 4) != "acsp") {
                 throw IccException("This file is not an ICC colour profile.")
             }
             val declared = Reader(bytes, bytes.size).u32(0)
@@ -242,12 +244,12 @@ private class Reader(private val bytes: ByteArray, private val end: Int) {
 
     fun text(at: Int, n: Int): String {
         need(at.toLong(), n.toLong())
-        return String(bytes, at, n, Charsets.ISO_8859_1)
+        return latin1(bytes, at, n)
     }
 
     fun utf16(at: Int, n: Int): String {
         need(at.toLong(), n.toLong())
-        return String(bytes, at, n, Charsets.UTF_16BE)
+        return utf16be(bytes, at, n)
     }
 
     /** [base] + [offset], once it is known to be inside the profile. */
@@ -268,7 +270,8 @@ private fun tagTable(r: Reader): Map<String, Tag> {
         val e = 132 + 12 * i
         val offset = r.u32(e + 4)
         if (offset > Int.MAX_VALUE) continue
-        tags.putIfAbsent(r.sig(e), Tag(offset.toInt(), r.u32(e + 8)))
+        val sig = r.sig(e)
+        if (sig !in tags) tags[sig] = Tag(offset.toInt(), r.u32(e + 8))
     }
     return tags
 }

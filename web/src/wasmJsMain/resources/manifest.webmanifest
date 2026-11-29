@@ -1,0 +1,22 @@
+{
+  "name": "WM Chroma",
+  "short_name": "WM Chroma",
+  "description": "A colour picker and palette app. No ads, no account.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f6f3",
+  "theme_color": "#f7f6f3",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": { "application/octet-stream": [".ase", ".aco", ".gpl", ".swatches"] },
+      "launch_type": "single-client"
+    }
+  ]
+}

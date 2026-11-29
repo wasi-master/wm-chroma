@@ -4,6 +4,7 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.parse.Parse
+import com.wasimaster.wmchroma.engine.platform.fixed
 
 /**
  * A mesh gradient: a grid of [cols] by [rows] points, each with a place ([xs], [ys], from 0 to 1
@@ -64,7 +65,7 @@ class Mesh(val cols: Int, val rows: Int, val xs: DoubleArray, val ys: DoubleArra
             Mesh(c, r, DoubleArray(pts.size) { pts[it].first }, DoubleArray(pts.size) { pts[it].second }, pts.map { it.third })
         }.getOrNull()
 
-        private fun num(v: Double) = "%.4f".format(java.util.Locale.ROOT, v).trimEnd('0').trimEnd('.')
+        private fun num(v: Double) = fixed(v, 4).trimEnd('0').trimEnd('.')
     }
 }
 

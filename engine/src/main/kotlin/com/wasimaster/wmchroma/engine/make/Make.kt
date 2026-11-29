@@ -9,6 +9,7 @@ import com.wasimaster.wmchroma.engine.hueOr
 import com.wasimaster.wmchroma.engine.measure.Contrast
 import com.wasimaster.wmchroma.engine.mix.Mix
 import com.wasimaster.wmchroma.engine.normHue
+import com.wasimaster.wmchroma.engine.platform.fixed
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -137,7 +138,7 @@ object Scale {
 
     /** For each WCAG ratio in [targets], the colour of [base]'s hue that reaches it against [bg]. */
     fun byContrast(base: Colour, bg: Colour, targets: List<Double>): List<Step> = targets.mapNotNull { t ->
-        Contrast.fix(base, bg, t)?.let { Step("%.1f".format(java.util.Locale.ROOT, t), it) }
+        Contrast.fix(base, bg, t)?.let { Step(fixed(t, 1), it) }
     }
 }
 

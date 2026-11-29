@@ -5,6 +5,9 @@ import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.GamutEdge
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.deltaEOk
+import com.wasimaster.wmchroma.engine.platform.fixed
+import com.wasimaster.wmchroma.engine.platform.toDegrees
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -35,7 +38,7 @@ object Difference {
         val c1p = hypot(a1p, b1); val c2p = hypot(a2p, b2)
         fun hp(bb: Double, ap: Double): Double {
             if (bb == 0.0 && ap == 0.0) return 0.0
-            val h = Math.toDegrees(atan2(bb, ap))
+            val h = toDegrees(atan2(bb, ap))
             return if (h < 0) h + 360 else h
         }
         val h1p = hp(b1, a1p); val h2p = hp(b2, a2p)
@@ -47,7 +50,7 @@ object Difference {
             h2p - h1p > 180 -> h2p - h1p - 360
             else -> h2p - h1p + 360
         }
-        val dHp = 2 * sqrt(c1p * c2p) * sin(Math.toRadians(dhp / 2))
+        val dHp = 2 * sqrt(c1p * c2p) * sin(toRadians(dhp / 2))
         val lBarp = (l1 + l2) / 2
         val cBarp = (c1p + c2p) / 2
         val hBarp = when {
@@ -56,15 +59,15 @@ object Difference {
             h1p + h2p < 360 -> (h1p + h2p + 360) / 2
             else -> (h1p + h2p - 360) / 2
         }
-        val t = 1 - 0.17 * cos(Math.toRadians(hBarp - 30)) + 0.24 * cos(Math.toRadians(2 * hBarp)) +
-            0.32 * cos(Math.toRadians(3 * hBarp + 6)) - 0.20 * cos(Math.toRadians(4 * hBarp - 63))
+        val t = 1 - 0.17 * cos(toRadians(hBarp - 30)) + 0.24 * cos(toRadians(2 * hBarp)) +
+            0.32 * cos(toRadians(3 * hBarp + 6)) - 0.20 * cos(toRadians(4 * hBarp - 63))
         val dTheta = 30 * exp(-((hBarp - 275) / 25).pow(2))
         val cBarp7 = cBarp.pow(7)
         val rc = 2 * sqrt(cBarp7 / (cBarp7 + 25.0.pow(7)))
         val sl = 1 + 0.015 * (lBarp - 50).pow(2) / sqrt(20 + (lBarp - 50).pow(2))
         val sc = 1 + 0.045 * cBarp
         val sh = 1 + 0.015 * cBarp * t
-        val rt = -sin(Math.toRadians(2 * dTheta)) * rc
+        val rt = -sin(toRadians(2 * dTheta)) * rc
         return sqrt((dLp / sl).pow(2) + (dCp / sc).pow(2) + (dHp / sh).pow(2) + rt * (dCp / sc) * (dHp / sh))
     }
 
@@ -121,7 +124,7 @@ object Contrast {
     }
 
     /** Shown to one decimal, cut rather than rounded, so a fail never displays as a pass. */
-    fun wcagText(ratio: Double): String = (kotlin.math.floor(ratio * 10) / 10).let { "%.1f".format(java.util.Locale.ROOT, it) } + ":1"
+    fun wcagText(ratio: Double): String = (kotlin.math.floor(ratio * 10) / 10).let { fixed(it, 1) } + ":1"
 
     /**
      * APCA Lc, the 0.0.98G-4g constants published in the W3C silver draft, computed from the

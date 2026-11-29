@@ -9,6 +9,7 @@ import com.wasimaster.wmchroma.engine.Okhsl
 import com.wasimaster.wmchroma.engine.Okhsv
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.normHue
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.round
 import kotlin.math.roundToInt
 
@@ -232,7 +233,7 @@ object PlaneRenderer {
     fun edgeChroma(plane: Plane, hue: Double, v: Double, g: Gamut): Double = when (plane) {
         Plane.OKLCH -> GamutEdge.maxChroma(1 - v, hue, g)
         Plane.LCH -> {
-            val r = Math.toRadians(hue)
+            val r = toRadians(hue)
             Fast.lchMaxChroma(100.0 * (1 - v), kotlin.math.cos(r), kotlin.math.sin(r), g, plane.maxChroma, 1e-9)
         }
         Plane.HCT -> HctEdge.maxChroma(hue, (1 - v) * 100)

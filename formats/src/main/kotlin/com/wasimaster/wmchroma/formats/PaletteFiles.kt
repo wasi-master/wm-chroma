@@ -5,11 +5,7 @@ import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.parse.Cmyk
 import com.wasimaster.wmchroma.engine.parse.Parse
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
+import com.wasimaster.wmchroma.engine.platform.latin1
 import kotlin.math.roundToInt
 
 /** A palette file format: how it is named, recognised, read and written. */
@@ -34,7 +30,7 @@ object PaletteFiles {
         if (at(0) == 'P'.code && at(1) == 'K'.code) return FileFormat.PROCREATE
         val ext = fileName.substringAfterLast('.', "").lowercase()
         if (ext == "aco" || (at(0) == 0 && (at(1) == 1 || at(1) == 2) && bytes.size >= 4)) return FileFormat.ACO
-        val head = String(bytes, 0, minOf(bytes.size, 64), Charsets.UTF_8).trimStart('﻿').trimStart()
+        val head = bytes.decodeToString(0, minOf(bytes.size, 64)).trimStart('﻿').trimStart()
         if (head.startsWith("GIMP Palette")) return FileFormat.GPL
         if (head.startsWith("{") || head.startsWith("[")) return FileFormat.TOKENS
         return FileFormat.TEXT
@@ -48,15 +44,15 @@ object PaletteFiles {
             when (detect(bytes, fileName)) {
                 FileFormat.ASE -> readAse(bytes, base)
                 FileFormat.ACO -> readAco(bytes, base)
-                FileFormat.GPL -> readGpl(String(bytes, Charsets.UTF_8), base)
+                FileFormat.GPL -> readGpl(bytes.decodeToString(), base)
                 FileFormat.PROCREATE -> readProcreate(bytes, base)
-                FileFormat.TOKENS -> readTokens(String(bytes, Charsets.UTF_8), base)
-                FileFormat.TEXT -> readText(String(bytes, Charsets.UTF_8), base)
+                FileFormat.TOKENS -> readTokens(bytes.decodeToString(), base)
+                FileFormat.TEXT -> readText(bytes.decodeToString(), base)
             }
         } catch (_: Truncated) {
             ReadResult.Bad(Reason.TRUNCATED)
         } catch (_: Json.Bad) {
-            readText(String(bytes, Charsets.UTF_8), base)
+            readText(bytes.decodeToString(), base)
         } catch (_: Exception) {
             ReadResult.Bad(Reason.NOT_THIS_FORMAT)
         }
@@ -69,7 +65,7 @@ object PaletteFiles {
 
     private fun readAse(bytes: ByteArray, base: String): ReadResult {
         val r = Reader(bytes)
-        if (String(r.bytes(4), Charsets.US_ASCII) != "ASEF") return ReadResult.Bad(Reason.NOT_THIS_FORMAT)
+        if (latin1(r.bytes(4)) != "ASEF") return ReadResult.Bad(Reason.NOT_THIS_FORMAT)
         r.u16(); r.u16()
         val blocks = r.u32()
         if (blocks > Limits.MAX_COLOURS * 3L) return ReadResult.Bad(Reason.TOO_BIG)
@@ -96,7 +92,7 @@ object PaletteFiles {
                 0x0001 -> {
                     val n = body.u16()
                     val name = clean(body.utf16(n))
-                    val model = String(body.bytes(4), Charsets.US_ASCII)
+                    val model = latin1(body.bytes(4))
                     val c = when (model) {
                         "RGB " -> Colour.srgb(body.f32().toDouble(), body.f32().toDouble(), body.f32().toDouble())
                         "CMYK" -> Cmyk.toColour(body.f32().toDouble(), body.f32().toDouble(), body.f32().toDouble(), body.f32().toDouble())
@@ -116,7 +112,7 @@ object PaletteFiles {
 
     fun writeAse(palettes: List<PaletteFile>): ByteArray {
         val w = Writer()
-        w.bytes("ASEF".toByteArray(Charsets.US_ASCII)); w.u16(1); w.u16(0)
+        w.bytes("ASEF".encodeToByteArray()); w.u16(1); w.u16(0)
         w.u32(palettes.sumOf { it.entries.size + 2 }.toLong())
         fun name(s: String): ByteArray { val b = Writer(); b.u16(s.length + 1); b.utf16(s); b.u16(0); return b.toByteArray() }
         for (p in palettes) {
@@ -126,7 +122,7 @@ object PaletteFiles {
                 val s = e.colour.mapped()
                 val b = Writer()
                 b.bytes(name(e.name.ifBlank { Formats.Hex.write(e.colour) }))
-                b.bytes("RGB ".toByteArray(Charsets.US_ASCII))
+                b.bytes("RGB ".encodeToByteArray())
                 b.f32(s.c1.toFloat()); b.f32(s.c2.toFloat()); b.f32(s.c3.toFloat())
                 b.u16(2)
                 val body = b.toByteArray()
@@ -212,30 +208,18 @@ object PaletteFiles {
         append("GIMP Palette\nName: ").append(p.name.replace('\n', ' ')).append("\nColumns: ").append(minOf(16, maxOf(1, p.entries.size))).append("\n#\n")
         for (e in p.entries) {
             val a = e.colour.toArgb()
-            append("%3d %3d %3d\t%s\n".format(java.util.Locale.ROOT, (a shr 16) and 255, (a shr 8) and 255, a and 255, e.name.ifBlank { Formats.Hex.write(e.colour) }))
+            append(listOf(16, 8, 0).joinToString(" ") { ((a shr it) and 255).toString().padStart(3) })
+            append('\t').append(e.name.ifBlank { Formats.Hex.write(e.colour) }).append('\n')
         }
-    }.toByteArray(Charsets.UTF_8)
+    }.encodeToByteArray()
 
     // ---- Procreate ----
 
     private fun readProcreate(bytes: ByteArray, base: String): ReadResult {
-        var json: String? = null
-        ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
-            while (true) {
-                val e = z.nextEntry ?: break
-                if (e.name.endsWith("Swatches.json", ignoreCase = true)) {
-                    val buf = ByteArrayOutputStream()
-                    val chunk = ByteArray(8192)
-                    while (true) {
-                        val n = z.read(chunk)
-                        if (n < 0) break
-                        buf.write(chunk, 0, n)
-                        if (buf.size() > Limits.MAX_BYTES) return ReadResult.Bad(Reason.TOO_BIG)
-                    }
-                    json = buf.toString("UTF-8")
-                    break
-                }
-            }
+        val json = try {
+            zipFind(bytes, "Swatches.json", Limits.MAX_BYTES)?.decodeToString()
+        } catch (_: TooBig) {
+            return ReadResult.Bad(Reason.TOO_BIG)
         }
         val root = Json.parse(json ?: return ReadResult.Bad(Reason.NOT_THIS_FORMAT))
         val sets = (root as? List<*>) ?: listOf(root)
@@ -260,13 +244,7 @@ object PaletteFiles {
             mapOf("hue" to (if (hsv.c1.isNaN()) 0.0 else hsv.c1 / 360.0), "saturation" to hsv.c2, "brightness" to hsv.c3, "alpha" to 1, "origin" to 1, "colorSpace" to 0, "colorModel" to 0, "brightnessAppPerceptual" to 1)
         }
         val json = Json.write(listOf(mapOf("name" to p.name, "swatches" to swatches)), indent = 0)
-        val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { z ->
-            z.putNextEntry(ZipEntry("Swatches.json"))
-            z.write(json.toByteArray(Charsets.UTF_8))
-            z.closeEntry()
-        }
-        return out.toByteArray()
+        return zipOf("Swatches.json", json.encodeToByteArray())
     }
 
     // ---- Design tokens ----

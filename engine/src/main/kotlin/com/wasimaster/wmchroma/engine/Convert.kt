@@ -1,6 +1,8 @@
 package com.wasimaster.wmchroma.engine
 
 import com.materialkolor.hct.Hct
+import com.wasimaster.wmchroma.engine.platform.toDegrees
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cbrt
@@ -133,12 +135,12 @@ internal object Convert {
             Space.XYZ_D50 -> mul(D50_TO_D65, a, b, d, out)
             Space.LAB -> { labToXyzD50(a, b, d, out); mul(D50_TO_D65, out[0], out[1], out[2], out) }
             Space.LCH -> {
-                val h = if (d.isNaN()) 0.0 else Math.toRadians(d)
+                val h = if (d.isNaN()) 0.0 else toRadians(d)
                 labToXyzD50(a, b * cos(h), b * sin(h), out); mul(D50_TO_D65, out[0], out[1], out[2], out)
             }
             Space.OKLAB -> oklabToXyz(a, b, d, out)
             Space.OKLCH -> {
-                val h = if (d.isNaN()) 0.0 else Math.toRadians(d)
+                val h = if (d.isNaN()) 0.0 else toRadians(d)
                 oklabToXyz(a, b * cos(h), b * sin(h), out)
             }
             Space.HCT -> {
@@ -186,7 +188,7 @@ internal object Convert {
 
     private fun polar(l: Double, a: Double, b: Double, achromatic: Double, target: Space, alpha: Double): Colour {
         val c = sqrt(a * a + b * b)
-        val h = if (c < achromatic) Double.NaN else normHue(Math.toDegrees(atan2(b, a)))
+        val h = if (c < achromatic) Double.NaN else normHue(toDegrees(atan2(b, a)))
         return Colour(target, l, c, h, alpha)
     }
 
@@ -194,12 +196,12 @@ internal object Convert {
         // Hue-preserving shortcuts, so a hue survives between the cylinders of one family.
         when {
             c.space == Space.OKLCH && target == Space.OKLAB -> {
-                val h = if (c.c3.isNaN()) 0.0 else Math.toRadians(c.c3)
+                val h = if (c.c3.isNaN()) 0.0 else toRadians(c.c3)
                 return Colour(target, c.c1, c.c2 * cos(h), c.c2 * sin(h), c.alpha)
             }
             c.space == Space.OKLAB && target == Space.OKLCH -> return polar(c.c1, c.c2, c.c3, OK_ACHROMATIC, target, c.alpha)
             c.space == Space.LCH && target == Space.LAB -> {
-                val h = if (c.c3.isNaN()) 0.0 else Math.toRadians(c.c3)
+                val h = if (c.c3.isNaN()) 0.0 else toRadians(c.c3)
                 return Colour(target, c.c1, c.c2 * cos(h), c.c2 * sin(h), c.alpha)
             }
             c.space == Space.LAB && target == Space.LCH -> return polar(c.c1, c.c2, c.c3, LCH_ACHROMATIC, target, c.alpha)
@@ -342,7 +344,7 @@ internal object Convert {
      * this once per pixel.
      */
     fun oklchToLinear(l: Double, c: Double, hDeg: Double, gamut: Gamut, out: DoubleArray) {
-        val h = Math.toRadians(hDeg)
+        val h = toRadians(hDeg)
         oklabToXyz(l, c * cos(h), c * sin(h), out)
         val m = when (gamut) {
             Gamut.SRGB -> XYZ_TO_LIN_SRGB
@@ -354,7 +356,7 @@ internal object Convert {
 
     /** As [oklchToLinear], from CIE LCH (D50): no [Colour] made, for renderers that do this per pixel. */
     fun lchToLinear(l: Double, c: Double, hDeg: Double, gamut: Gamut, out: DoubleArray) {
-        val h = Math.toRadians(hDeg)
+        val h = toRadians(hDeg)
         labToXyzD50(l, c * cos(h), c * sin(h), out)
         mul(D50_TO_D65, out[0], out[1], out[2], out)
         val m = when (gamut) {

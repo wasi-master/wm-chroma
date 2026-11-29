@@ -5,7 +5,9 @@ import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.format.num
-import java.util.Locale
+import com.wasimaster.wmchroma.engine.platform.fixed
+import com.wasimaster.wmchroma.engine.platform.toDegrees
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -176,7 +178,7 @@ data class CssGradient(
             GradientKind.LINEAR -> {
                 // The gradient line runs through the centre at the angle; its length makes the
                 // corners land exactly on 0 and 1.
-                val a = Math.toRadians(angle)
+                val a = toRadians(angle)
                 val len = abs(w * sin(a)) + abs(h * cos(a))
                 val dx = x - w / 2; val dy = y - h / 2
                 (dx * sin(a) - dy * cos(a)) / len + 0.5
@@ -186,7 +188,7 @@ data class CssGradient(
                 hypot((x - px) / rx, (y - py) / ry)
             }
             GradientKind.CONIC -> {
-                val deg = Math.toDegrees(atan2(x - px, -(y - py)))
+                val deg = toDegrees(atan2(x - px, -(y - py)))
                 (((deg - angle) % 360 + 360) % 360) / 360
             }
         }
@@ -244,7 +246,7 @@ data class CssGradient(
 
     // ---- CSS ----
 
-    private fun f(v: Double) = "%.1f".format(Locale.ROOT, v).removeSuffix(".0")
+    private fun f(v: Double) = fixed(v, 1).removeSuffix(".0")
 
     /** A stop's colour as CSS: hex while it fits sRGB, so the gradient stays "legacy"; oklch() past it. */
     private fun cssColour(c: Colour) = if (c.alpha >= 0.999 && c.inGamut(Gamut.SRGB)) Formats.Hex.write(c) else Formats.Oklch.write(c)
@@ -259,7 +261,7 @@ data class CssGradient(
     val namesSpace: Boolean get() = if (eased) wide else space != Space.SRGB || path != HuePath.SHORTER || !legacy
 
     private fun head(): String = head(
-        if (namesSpace) "in ${space.id}" + (if (space.hueIndex >= 0 && path != HuePath.SHORTER) " ${path.name.lowercase(Locale.ROOT)} hue" else "") else "",
+        if (namesSpace) "in ${space.id}" + (if (space.hueIndex >= 0 && path != HuePath.SHORTER) " ${path.name.lowercase()} hue" else "") else "",
     )
 
     private fun head(interp: String): String {

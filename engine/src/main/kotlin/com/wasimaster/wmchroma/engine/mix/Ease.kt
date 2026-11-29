@@ -1,6 +1,7 @@
 package com.wasimaster.wmchroma.engine.mix
 
 import com.wasimaster.wmchroma.engine.format.num
+import com.wasimaster.wmchroma.engine.platform.roundLong
 import kotlin.math.abs
 
 /**
@@ -67,7 +68,7 @@ data class Bezier(val x1: Double, val y1: Double, val x2: Double, val y2: Double
             if (v.size != 4 || v.any { it.isNaN() || it !in 0.0..1.0 }) null else Bezier(tidy(v[0]), tidy(v[1]), tidy(v[2]), tidy(v[3]))
 
         /** Three decimals: finer than a finger or an eye, and what [text] writes, so it reads back the same. */
-        private fun tidy(v: Double) = Math.round(v * 1000) / 1000.0
+        private fun tidy(v: Double) = roundLong(v * 1000) / 1000.0
 
         /** One coordinate of the curve at parameter [t], its handles at [a] and [b]. */
         private fun axis(t: Double, a: Double, b: Double): Double {

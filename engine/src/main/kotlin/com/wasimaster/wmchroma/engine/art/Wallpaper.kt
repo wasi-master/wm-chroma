@@ -11,6 +11,7 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -355,7 +356,7 @@ object Wallpaper {
         val land = pal.filter { it != sunColour }.ifEmpty { pal }.sortedByDescending { it.oklch.c1 }.let { if (ground.oklch.c1 > 0.6) it.reversed() else it }
         val k = 3 + (d * 4).roundToInt()
         for (i in 0 until k) {
-            val y = horizon + (a - horizon) * Math.pow(i.toDouble() / k, 1.5)
+            val y = horizon + (a - horizon) * (i.toDouble() / k).pow(1.5)
             out += Shape.Poly(doubleArrayOf(-0.02, y, 1.02, y, 1.02, a + 0.02, -0.02, a + 0.02), land[i % land.size])
         }
         return out
@@ -483,7 +484,7 @@ object Wallpaper {
             val y = row * side * 0.866
             if (y > a + side) continue
             val t = 1.0 - (hypot(x - fx, y - fy) / reach).coerceIn(0.0, 1.0)
-            val r = side * 0.5 * (0.08 + 0.92 * Math.pow(t, 0.4 + (1 - s) * 1.6))
+            val r = side * 0.5 * (0.08 + 0.92 * t.pow(0.4 + (1 - s) * 1.6))
             if (r < side * 0.04) continue
             out += Shape.Disc(x, y, r, colours[(t * (colours.size - 1)).roundToInt()])
         }

@@ -1,0 +1,333 @@
+// Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/WallpaperScreen.kt by shared/tools/port_ui.py. Do not edit.
+package com.wasimaster.wmchroma.ui.lab
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import com.wasimaster.wmchroma.compat.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.wasimaster.wmchroma.compat.LocalContext
+import com.wasimaster.wmchroma.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.engine.art.Ground
+import com.wasimaster.wmchroma.engine.art.Template
+import com.wasimaster.wmchroma.engine.art.Wallpaper
+import com.wasimaster.wmchroma.engine.art.WallpaperSpec
+import com.wasimaster.wmchroma.ui.LocalHost
+import com.wasimaster.wmchroma.ui.common.ChipRow
+import com.wasimaster.wmchroma.ui.common.LocalRoom
+import com.wasimaster.wmchroma.ui.common.SidePanes
+import com.wasimaster.wmchroma.ui.common.coachTarget
+import com.wasimaster.wmchroma.ui.common.drawScene
+import com.wasimaster.wmchroma.ui.common.screenPixels
+import com.wasimaster.wmchroma.ui.files.OutFile
+import com.wasimaster.wmchroma.ui.files.rememberSaver
+import com.wasimaster.wmchroma.ui.files.shareFile
+import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+import com.wasimaster.wmchroma.ui.kit.Corners
+
+private fun Template.label(): Int = when (this) {
+    Template.BLOBS -> R.string.wall_t_blobs
+    Template.WAVES -> R.string.wall_t_waves
+    Template.HILLS -> R.string.wall_t_hills
+    Template.STRIPES -> R.string.wall_t_stripes
+    Template.ARCS -> R.string.wall_t_arcs
+    Template.TILES -> R.string.wall_t_tiles
+    Template.FACETS -> R.string.wall_t_facets
+    Template.MESH -> R.string.wall_t_mesh
+    Template.SUNSET -> R.string.wall_t_sunset
+    Template.CONTOURS -> R.string.wall_t_contours
+    Template.TERRAZZO -> R.string.wall_t_terrazzo
+    Template.RIBBONS -> R.string.wall_t_ribbons
+    Template.RAYS -> R.string.wall_t_rays
+    Template.DOTS -> R.string.wall_t_dots
+}
+
+/** What each template's second slider changes. */
+private fun Template.shapeLabel(): Int = when (this) {
+    Template.BLOBS -> R.string.wall_shape_blobs
+    Template.WAVES -> R.string.wall_shape_waves
+    Template.HILLS -> R.string.wall_shape_hills
+    Template.STRIPES -> R.string.wall_shape_stripes
+    Template.ARCS -> R.string.wall_shape_arcs
+    Template.TILES -> R.string.wall_shape_tiles
+    Template.FACETS -> R.string.wall_shape_facets
+    Template.MESH -> R.string.wall_shape_mesh
+    Template.SUNSET -> R.string.wall_shape_sunset
+    Template.CONTOURS -> R.string.wall_shape_contours
+    Template.TERRAZZO -> R.string.wall_shape_terrazzo
+    Template.RIBBONS -> R.string.wall_shape_ribbons
+    Template.RAYS -> R.string.wall_shape_rays
+    Template.DOTS -> R.string.wall_shape_dots
+}
+
+private fun Ground.label(): Int = when (this) {
+    Ground.DARK -> R.string.wall_ground_dark
+    Ground.LIGHT -> R.string.wall_ground_light
+    Ground.COLOUR -> R.string.wall_ground_colour
+}
+
+/**
+ * A wallpaper maker: fourteen templates drawn from the Lab's colours, each with a new layout a tap
+ * away and two sliders of its own, at the size of this phone's screen, set as the home or lock
+ * screen's wallpaper (or both) without leaving the app. The preview can wear this phone's own
+ * home screen (its apps, in its dock and grid) or lock screen (its clock, date and time), laid
+ * out at the screen's real size and scaled down, or open full screen to see it as it will be.
+ */
+@Composable
+fun WallpaperScreen(onBack: () -> Unit) {
+    val host = LocalHost.current
+    val lab = host.lab
+    val haptics = rememberHaptics()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val palette = lab.set.toList().ifEmpty { fallbackColours(lab.base) }
+    var templateId by rememberSaveable { mutableStateOf(Template.BLOBS.id) }
+    val template = Template.of(templateId)
+    var seed by rememberSaveable { mutableLongStateOf(Random.nextLong(1, Long.MAX_VALUE)) }
+    var detail by rememberSaveable { mutableFloatStateOf(template.detail.toFloat()) }
+    var shape by rememberSaveable { mutableFloatStateOf(template.shape.toFloat()) }
+    var groundId by rememberSaveable { mutableStateOf(Ground.DARK.id) }
+    var order by rememberSaveable { mutableIntStateOf(0) }
+    var grain by rememberSaveable { mutableStateOf(true) }
+    var viewId by rememberSaveable { mutableStateOf(WallView.PLAIN.name) }
+    val view = WallView.valueOf(viewId)
+    var themedIcons by rememberSaveable { mutableStateOf(false) }
+    var bigClock by rememberSaveable { mutableStateOf(true) }
+    var fullScreen by remember { mutableStateOf(false) }
+    val (sw, sh) = remember { screenPixels(context) }
+    // As many app columns as a launcher puts across a screen this wide.
+    val columns = 4
+    val aspect = sh.toDouble() / sw
+    val spec = WallpaperSpec(template, seed, detail.toDouble(), shape.toDouble(), Ground.of(groundId), order)
+    // Drawn small for the screen, off the main thread; a burst of slider steps draws once.
+    val preview by produceState<ImageBitmap?>(null, spec, palette, grain, aspect) {
+        delay(24)
+        value = withContext(Dispatchers.Default) { drawScene(Wallpaper.scene(spec, palette, aspect), 480, grain).asImageBitmap() }
+    }
+    // Each template in the colours and ground chosen, for its card.
+    val thumbs by produceState<Map<Template, ImageBitmap>>(emptyMap(), palette, groundId, order, aspect) {
+        value = withContext(Dispatchers.Default) {
+            Template.entries.associateWith { t -> drawScene(Wallpaper.scene(WallpaperSpec(t, 7, ground = Ground.of(groundId), order = order), palette, aspect), 96).asImageBitmap() }
+        }
+    }
+    val title = stringResource(R.string.tool_wall)
+    val done = stringResource(R.string.wall_set_done)
+    val refused = stringResource(R.string.wall_set_failed)
+    val saved = stringResource(R.string.file_saved)
+    val failed = stringResource(R.string.save_failed)
+    val saver = rememberSaver { ok -> host.say(if (ok) saved else failed) }
+    val working = stringResource(R.string.working)
+    suspend fun full() = withContext(Dispatchers.Default) { drawScene(Wallpaper.scene(spec, palette, aspect), sw, grain) }
+    fun fileName() = "wallpaper-${template.id}.png"
+    fun shuffle() { seed = Random.nextLong(1, Long.MAX_VALUE); haptics.click() }
+
+    LabScaffold(title, onBack, guide = WALL_GUIDE, tour = WALL_TOUR, set = true) {
+        val picture: @Composable (Modifier) -> Unit = { m ->
+            val said = stringResource(R.string.wall_preview, stringResource(template.label()))
+            Box(
+                m.aspectRatio(sw.toFloat() / sh).clip(SquircleShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(24.dp))
+                    .clickable(onClickLabel = stringResource(R.string.wall_shuffle)) { shuffle() }
+                    .semantics { contentDescription = said }
+                    .coachTarget("wall-preview"),
+                contentAlignment = Alignment.Center,
+            ) {
+                val img = preview
+                if (img == null) CircularProgressIndicator(Modifier.semantics { contentDescription = working })
+                else Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (img != null && view != WallView.PLAIN) Box(Modifier.fillMaxSize().phoneScale(sw, sh)) {
+                    if (view == WallView.HOME) HomeOverlay(img, palette, themedIcons, columns) else LockOverlay(img, palette, bigClock)
+                }
+            }
+        }
+        val controls: @Composable () -> Unit = {
+            ToolNote(stringResource(R.string.wall_tap_note))
+            LazyRow(
+                Modifier.coachTarget("wall-templates").selectableGroup(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(Template.entries, key = { it.id }) { t ->
+                    val on = t == template
+                    // At least 64dp, wider where a large font needs it.
+                    Column(
+                        Modifier.widthIn(min = 64.dp).clip(SquircleShape(12.dp)).selectable(on, role = Role.RadioButton) {
+                            if (!on) { templateId = t.id; detail = t.detail.toFloat(); shape = t.shape.toFloat(); haptics.tick() }
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.size(width = 56.dp, height = 96.dp).clip(SquircleShape(10.dp))
+                                .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, SquircleShape(10.dp)),
+                        ) {
+                            thumbs[t]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        }
+                        Text(stringResource(t.label()), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            Text(stringResource(R.string.wall_view), Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                val views = WallView.entries
+                views.forEachIndexed { i, v ->
+                    SegmentedButton(
+                        view == v, { viewId = v.name; haptics.tick() }, androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, views.size), icon = {},
+                        label = { Text(stringResource(when (v) { WallView.PLAIN -> R.string.wall_view_plain; WallView.HOME -> R.string.wall_view_home; WallView.LOCK -> R.string.wall_view_lock }), maxLines = 1) },
+                    )
+                }
+            }
+            when (view) {
+                // One switch, label and all, here and for grain below.
+                WallView.HOME -> Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(themedIcons, role = Role.Switch) { themedIcons = it; haptics.click() }.padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.wall_themed), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.wall_themed_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(themedIcons, null)
+                }
+                WallView.LOCK -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.wall_clock), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    FilterChip(bigClock, { bigClock = true; haptics.tick() }, label = { Text(stringResource(R.string.wall_clock_big)) })
+                    Spacer(Modifier.width(8.dp))
+                    FilterChip(!bigClock, { bigClock = false; haptics.tick() }, label = { Text(stringResource(R.string.wall_clock_small)) })
+                }
+                WallView.PLAIN -> Unit
+            }
+            if (view != WallView.PLAIN) ToolNote(stringResource(R.string.wall_lock_note))
+            Column(Modifier.coachTarget("wall-controls")) {
+                if (template.usesGround) {
+                    Text(stringResource(R.string.wall_ground), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ChipRow(Modifier.padding(vertical = 4.dp)) {
+                        for (g in Ground.entries) FilterChip(groundId == g.id, { groundId = g.id; haptics.tick() }, label = { Text(stringResource(g.label())) })
+                    }
+                }
+                LabelledSlider(stringResource(R.string.wall_detail), detail) { detail = it }
+                LabelledSlider(stringResource(template.shapeLabel()), shape) { shape = it }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(grain, role = Role.Switch) { grain = it; haptics.click() }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.wall_grain), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.wall_grain_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(grain, null)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).coachTarget("wall-actions"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(onClick = { shuffle() }, shape = Corners.pill) { Text(stringResource(R.string.wall_shuffle)) }
+                OutlinedButton(onClick = { fullScreen = true; haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.wall_full)) }
+                OutlinedButton(onClick = { order++; haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.wall_turn)) }
+                OutlinedButton(onClick = { scope.launch { shareFile(context, OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() }), title) } }, shape = Corners.pill) { Text(stringResource(R.string.gradient_png)) }
+                OutlinedButton(onClick = { scope.launch { saver(OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() })) } }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
+            }
+        }
+        if (LocalRoom.current.split) {
+            SidePanes(main = { picture(Modifier.align(Alignment.Center).padding(16.dp)) }, sideFraction = 0.55f) {
+                Spacer(Modifier.height(8.dp))
+                controls()
+                Spacer(Modifier.height(32.dp))
+            }
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            picture(Modifier.align(Alignment.CenterHorizontally).padding(16.dp).height(380.dp))
+            controls()
+        }
+    }
+    if (fullScreen) {
+        // The picture at the screen's full size, with the home or lock screen chosen over it.
+        val big by produceState<ImageBitmap?>(null, spec, palette, grain) { value = full().asImageBitmap() }
+        val closeLabel = stringResource(R.string.wall_full_close)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { fullScreen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, usePlatformInsets = false),
+        ) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(onClickLabel = closeLabel) { fullScreen = false }) {
+                val img = big ?: preview
+                if (img != null) {
+                    Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (view != WallView.PLAIN) Box(Modifier.fillMaxSize().phoneScale(sw, sh)) {
+                        if (view == WallView.HOME) HomeOverlay(img, palette, themedIcons, columns) else LockOverlay(img, palette, bigClock)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A slider from 0 to 1 with its name above it. */
+@Composable
+private fun LabelledSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Slider(value, onChange, Modifier.semantics { contentDescription = label })
+    }
+}

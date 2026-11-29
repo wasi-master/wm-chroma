@@ -21,6 +21,7 @@
 package com.wasimaster.wmchroma.engine
 
 import com.wasimaster.wmchroma.engine.image.Fast
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -143,7 +144,7 @@ object Okhsl {
         val lOk = Okhsv.toeInv(l)
         if (lOk >= 1.0) return Colour(Space.OKLCH, 1.0, 0.0, Double.NaN, alpha)
         if (s <= 0.0) return Colour(Space.OKLCH, lOk, 0.0, Double.NaN, alpha)
-        val h = if (hue.isNaN()) 0.0 else Math.toRadians(hue)
+        val h = if (hue.isNaN()) 0.0 else toRadians(hue)
         val a = cos(h)
         val b = sin(h)
         val lin = DoubleArray(3)
@@ -200,8 +201,8 @@ object Okhsl {
      */
     internal class Columns(l: Double, u: DoubleArray) {
         val lightness = okLightness(l)
-        val cosH = DoubleArray(u.size) { cos(Math.toRadians(u[it] * 360)) }
-        val sinH = DoubleArray(u.size) { sin(Math.toRadians(u[it] * 360)) }
+        val cosH = DoubleArray(u.size) { cos(toRadians(u[it] * 360)) }
+        val sinH = DoubleArray(u.size) { sin(toRadians(u[it] * 360)) }
         private val grey = l <= 0.0 || l >= 1.0 || lightness >= 1.0
         private val zero = DoubleArray(u.size)
         private val mid = DoubleArray(u.size)

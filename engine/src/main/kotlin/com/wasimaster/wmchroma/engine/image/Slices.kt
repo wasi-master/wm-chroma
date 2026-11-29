@@ -5,6 +5,7 @@ import com.wasimaster.wmchroma.engine.Convert
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.normHue
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -102,7 +103,7 @@ object Slices {
         if (space == Space.LCH) Fast.lchMaxChroma(l, cosH, sinH, g, LCH_LIMIT, 1e-9) else Fast.okMaxChroma(l, cosH, sinH, g, OK_LIMIT)
 
     fun maxChroma(space: Space, l: Double, hue: Double, g: Gamut): Double {
-        val r = Math.toRadians(hue)
+        val r = toRadians(hue)
         return maxChroma(space, l, cos(r), sin(r), g)
     }
 
@@ -216,7 +217,7 @@ object Slices {
         val top = DoubleArray(columns)
         val bottom = DoubleArray(columns)
         val lMax = lightnessMax(space)
-        val fixedRad = Math.toRadians(fixed)
+        val fixedRad = toRadians(fixed)
         Fast.rows(columns, columns * 64) { from, to ->
             val range = DoubleArray(2)
             for (i in from until to) {
@@ -227,12 +228,12 @@ object Slices {
                         bottom[i] = 1.0
                     }
                     Slice.LIGHTNESS -> {
-                        val r = Math.toRadians(u * 360)
+                        val r = toRadians(u * 360)
                         top[i] = 1 - maxChroma(space, fixed, cos(r), sin(r), g) / span
                         bottom[i] = 1.0
                     }
                     Slice.CHROMA -> {
-                        val r = Math.toRadians(u * 360)
+                        val r = toRadians(u * 360)
                         if (lightnessRange(space, fixed, cos(r), sin(r), g, range)) {
                             top[i] = 1 - range[1] / lMax
                             bottom[i] = 1 - range[0] / lMax
@@ -279,7 +280,7 @@ object Slices {
                         if (k == 0 && side < 0) continue
                         val at = cu + side * k / 360.0
                         if (at < 0.0 || at > 1.0) continue
-                        val r = Math.toRadians(at * 360)
+                        val r = toRadians(at * 360)
                         if (lightnessRange(sp, fixed, cos(r), sin(r), g, range)) {
                             return Colour(sp, l.coerceIn(range[0], range[1]), fixed, at * 360, alpha)
                         }
@@ -301,7 +302,7 @@ object Slices {
         require(out.size >= w * h * 4)
         val sp = spaceOf(space)
         val lMax = lightnessMax(sp)
-        val fixedRad = Math.toRadians(fixed)
+        val fixedRad = toRadians(fixed)
         // What holds down a column: its lightness on the hue cut, its hue's vector on the others.
         val colL = DoubleArray(w)
         val colCos = DoubleArray(w)
@@ -311,7 +312,7 @@ object Slices {
             if (slice == Slice.HUE) {
                 colL[x] = u * lMax; colCos[x] = cos(fixedRad); colSin[x] = sin(fixedRad)
             } else {
-                val r = Math.toRadians(u * 360)
+                val r = toRadians(u * 360)
                 colL[x] = fixed; colCos[x] = cos(r); colSin[x] = sin(r)
             }
         }
@@ -352,7 +353,7 @@ object Slices {
             for (j in from until to) {
                 val l = lMax * j / (rows - 1)
                 for (i in 0 until cols) {
-                    val r = Math.toRadians(360.0 * i / (cols - 1))
+                    val r = toRadians(360.0 * i / (cols - 1))
                     val cosH = cos(r); val sinH = sin(r)
                     val c = maxChroma(sp, l, cosH, sinH, g)
                     val shown = if (g == Gamut.SRGB) c else minOf(c, maxChroma(sp, l, cosH, sinH, Gamut.SRGB))

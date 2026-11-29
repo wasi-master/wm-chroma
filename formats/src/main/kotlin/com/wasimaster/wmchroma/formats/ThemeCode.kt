@@ -2,7 +2,7 @@ package com.wasimaster.wmchroma.formats
 
 import com.wasimaster.wmchroma.engine.m3.Role
 import com.wasimaster.wmchroma.engine.m3.Scheme
-import java.util.Locale
+import com.wasimaster.wmchroma.engine.platform.hexDigits
 
 /** A way to write a Material 3 theme for a project. */
 enum class ThemeFormat(val id: String, val label: String, val fileName: String) {
@@ -22,10 +22,10 @@ object ThemeCode {
     /** The roles Compose's ColorScheme constructor takes. */
     private val COMPOSE_ROLES = Role.entries.filter { !it.id.contains("Fixed") }
 
-    private fun hex(argb: Int) = "%08X".format(Locale.ROOT, argb)
-    private fun web(argb: Int) = "#%06X".format(Locale.ROOT, argb and 0xFFFFFF)
-    private fun cap(s: String) = s.replaceFirstChar { it.uppercase(Locale.ROOT) }
-    private fun snake(s: String) = s.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase(Locale.ROOT)
+    private fun hex(argb: Int) = hexDigits(argb, 8, upper = true)
+    private fun web(argb: Int) = "#" + hexDigits(argb and 0xFFFFFF, 6, upper = true)
+    private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
+    private fun snake(s: String) = s.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
 
     fun write(f: ThemeFormat, light: Scheme, dark: Scheme, name: String = "App"): String {
         val theme = CodeExport.pascal(name).ifEmpty { "App" }

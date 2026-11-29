@@ -17,12 +17,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # The American spellings in values-en-rUS are made from the strings; a changed string needs them made again.
       - run: python3 tools/gen_en_us.py --check
+      # The desktop and web apps' strings and copied screens are made from the phone's the same way.
+      - run: python3 shared/tools/gen_strings.py --check
+      - run: python3 shared/tools/port_ui.py --check
       # Every test: the stills, the few compared with app/src/test/goldens, and the accessibility checks.
       - run: ./gradlew unitTests
       # Lint over the app and its modules; anything not in app/lint-baseline.xml fails.
+      # This and the release build run even when a test fails, so one run shows every problem.
       - run: ./gradlew :app:lintRelease
+        if: ${{ !cancelled() }}
       # Release with R8, as the stores get it, unsigned without the key.
       - run: ./gradlew :app:assembleRelease
+        if: ${{ !cancelled() }}
       - name: Store listings within Play's limits
         run: |
           for d in fastlane/metadata/android/en-US fastlane/play/metadata/android/en-US; do
@@ -36,4 +42,63 @@ jobs:
         with:
           name: stills
           path: app/build/outputs/roborazzi
+          retention-days: 7
+
+  # The desktop app's code and the web app, as the site serves it.
+  desktop-and-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      # Opens the desktop app's screens over a real database and saves a picture of each.
+      - run: ./gradlew :shared:desktopTest :desktop:test --continue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: desktop/build/screens
+          retention-days: 7
+      - run: ./gradlew :web:wasmJsBrowserDistribution
+        if: ${{ !cancelled() }}
+      - run: sh web/assemble-site.sh
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: site
+          path: web/build/site
+          # .well-known holds the app links file.
+          include-hidden-files: true
+          retention-days: 7
+
+  # The desktop installers, unsigned. Each system's can only be made on that system, so these are
+  # made only when the workflow is started by hand.
+  desktop-installers:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :desktop:packageDistributionForCurrentOS
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            desktop/build/compose/binaries/main/dmg
+            desktop/build/compose/binaries/main/msi
+            desktop/build/compose/binaries/main/exe
+            desktop/build/compose/binaries/main/deb
+            desktop/build/compose/binaries/main/rpm
+          if-no-files-found: error
           retention-days: 7

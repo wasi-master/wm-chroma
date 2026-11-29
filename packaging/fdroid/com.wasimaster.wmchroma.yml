@@ -20,6 +20,8 @@ Builds:
     submodules: true
     gradle:
       - yes
+    gradleprops:
+      - wm.kmp.targets=jvm
 
 AutoUpdateMode: Version v%v
 UpdateCheckMode: Tags ^v.*$

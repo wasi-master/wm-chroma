@@ -4,9 +4,8 @@ import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.engine.format.sameIn8Bit
-import java.net.URLDecoder
-import java.net.URLEncoder
-import java.util.Locale
+import com.wasimaster.wmchroma.engine.platform.fixed
+import com.wasimaster.wmchroma.engine.platform.hexDigits
 
 /**
  * A palette as one short line, for a QR code or a message:
@@ -36,7 +35,7 @@ object ShareCode {
 
     private fun body(name: String, colours: List<Colour>): String {
         val list = colours.take(64).joinToString(",") { token(it) }
-        return "1/${URLEncoder.encode(name.take(60), "UTF-8").replace("+", "%20")}/$list"
+        return "1/${urlEncode(name.take(60)).replace("+", "%20")}/$list"
     }
 
     /** True when [text] holds a share code or link somewhere in it. */
@@ -47,12 +46,12 @@ object ShareCode {
         val back = Colour.fromArgb(argb)
         val exact = c.inGamut(com.wasimaster.wmchroma.engine.Gamut.SRGB, 1e-4) && sameIn8Bit(c, back)
         if (exact) {
-            val rgb = "%06x".format(Locale.ROOT, argb and 0xFFFFFF)
+            val rgb = hexDigits(argb and 0xFFFFFF, 6)
             val a = (argb ushr 24) and 0xFF
-            return if (a == 255) rgb else rgb + "%02x".format(Locale.ROOT, a)
+            return if (a == 255) rgb else rgb + hexDigits(a, 2)
         }
         val o = c.to(Space.OKLCH)
-        fun n(v: Double, d: Int) = "%.${d}f".format(Locale.ROOT, v).trimEnd('0').trimEnd('.')
+        fun n(v: Double, d: Int) = fixed(v, d).trimEnd('0').trimEnd('.')
         val parts = mutableListOf(n(o.c1, 4), n(o.c2, 4), if (o.c3.isNaN()) "n" else n(o.c3, 2))
         if (c.alpha < 1) parts += n(c.alpha, 3)
         return "o" + parts.joinToString("_")
@@ -70,7 +69,7 @@ object ShareCode {
         val code = text.substring(start).takeWhile { !it.isWhitespace() }
         val parts = code.split('/')
         if (parts.size < 3 || parts[0] != "1") return null
-        val name = runCatching { URLDecoder.decode(parts[1], "UTF-8") }.getOrDefault("Shared").take(Limits.MAX_NAME)
+        val name = runCatching { urlDecode(parts[1]) }.getOrDefault("Shared").take(Limits.MAX_NAME)
         val colours = parts[2].split(',').take(256).mapNotNull { colourOf(it) }
         if (colours.isEmpty()) return null
         return PaletteFile(name.ifBlank { "Shared" }, colours.map { Entry("", it) })

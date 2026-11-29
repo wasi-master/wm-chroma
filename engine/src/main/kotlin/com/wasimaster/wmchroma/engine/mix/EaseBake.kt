@@ -3,7 +3,7 @@ package com.wasimaster.wmchroma.engine.mix
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.Space
-import java.util.PriorityQueue
+import com.wasimaster.wmchroma.engine.platform.Heap
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -61,7 +61,7 @@ internal object EaseBake {
             return Piece(gap, u0, a, u1, b, worst, at, there)
         }
 
-        val pieces = PriorityQueue(compareByDescending<Piece> { it.worst })
+        val pieces = Heap(compareByDescending<Piece> { it.worst })
         for (k in 0 until sorted.lastIndex) {
             val a = sorted[k].colour
             val b = sorted[k + 1].colour

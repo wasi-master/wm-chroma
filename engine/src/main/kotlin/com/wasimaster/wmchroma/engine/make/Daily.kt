@@ -90,11 +90,11 @@ object Daily {
     /** The mood of [epochDay]: each run of days as long as the list of moods goes through them all in its own order. */
     fun moodOf(epochDay: Long): Mood {
         val n = Mood.entries.size
-        val round = Math.floorDiv(epochDay, n.toLong())
+        val round = epochDay.floorDiv(n.toLong())
         val order = Mood.entries.shuffled(Random(round * 104729 + 3))
         val prev = Mood.entries.shuffled(Random((round - 1) * 104729 + 3))
         // Where one round ends on the mood the next starts with, the next round's first two swap.
         val fixed = if (order.first() == prev.last()) listOf(order[1], order[0]) + order.drop(2) else order
-        return fixed[Math.floorMod(epochDay, n.toLong()).toInt()]
+        return fixed[epochDay.mod(n.toLong()).toInt()]
     }
 }

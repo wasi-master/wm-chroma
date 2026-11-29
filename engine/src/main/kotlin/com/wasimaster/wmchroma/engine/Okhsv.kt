@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.engine
 
+import com.wasimaster.wmchroma.engine.platform.toRadians
 import kotlin.math.cbrt
 import kotlin.math.cos
 import kotlin.math.max
@@ -71,7 +72,7 @@ object Okhsv {
 
     /** The colour at [hue] degrees, saturation [s] and value [v], in OKLCH. */
     fun toOklch(hue: Double, s: Double, v: Double, alpha: Double = 1.0): Colour {
-        val h = if (hue.isNaN()) 0.0 else Math.toRadians(hue)
+        val h = if (hue.isNaN()) 0.0 else toRadians(hue)
         val a = cos(h); val b = sin(h)
         val lin = DoubleArray(3)
         val (sMax, tMax) = cusp(a, b, lin)
@@ -96,7 +97,7 @@ object Okhsv {
 
     /** The most vivid sRGB colour at [hue], as Okhsv's S and T: what a shader drawing the square needs from the CPU. */
     fun cusp(hue: Double): Pair<Double, Double> {
-        val h = if (hue.isNaN()) 0.0 else Math.toRadians(hue)
+        val h = if (hue.isNaN()) 0.0 else toRadians(hue)
         return cusp(cos(h), sin(h), DoubleArray(3))
     }
 
@@ -106,7 +107,7 @@ object Okhsv {
      * ([lv], [cv]) and the scale that lifts them to sRGB's top ([scale]). [value] finishes one.
      */
     internal fun columns(hue: Double, s: DoubleArray, lv: DoubleArray, cv: DoubleArray, scale: DoubleArray) {
-        val h = if (hue.isNaN()) 0.0 else Math.toRadians(hue)
+        val h = if (hue.isNaN()) 0.0 else toRadians(hue)
         val a = cos(h); val b = sin(h)
         val lin = DoubleArray(3)
         val (sMax, tMax) = cusp(a, b, lin)
