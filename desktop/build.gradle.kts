@@ -60,6 +60,11 @@ dependencies {
     testImplementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
 }
 
+// ScreensTest's pictures, so they come back with a result reused from the build cache.
+tasks.named<Test>("test") {
+    outputs.dir(layout.buildDirectory.dir("screens")).withPropertyName("screens")
+}
+
 compose.desktop {
     application {
         mainClass = "com.wasimaster.wmchroma.desktop.MainKt"

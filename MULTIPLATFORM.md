@@ -38,6 +38,8 @@ Never edit the copies. Change the phone's file, the script or the stand-in, then
 
 `desktop/src/test` has a test that opens the desktop app's screens over a real database, in a wide window and a narrow one, and saves a picture of each in `desktop/build/screens`. It skips the photo screen, which opens a file dialog. Run it after changing a screen: some mistakes, such as an array Skia refuses, show up only when the screen is drawn.
 
+`desktop/tools/smoke.sh` opens the packaged desktop app on an empty data folder and saves a picture of the screen. Starting CI by hand builds the installers and runs this script on macOS, Windows and Linux. The script opens the app itself, not the installers.
+
 ## Building
 
 The desktop and web modules are part of the build by default. `-Pwm.kmp.targets=jvm` leaves them out, so Node.js and npm are not downloaded. The F-Droid recipe sets it.
