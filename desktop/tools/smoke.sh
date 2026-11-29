@@ -15,7 +15,7 @@ mkdir -p "$out/data"
 data="$out/data"
 case "$(uname -s)" in
     Darwin) app="$apps/WM Chroma.app/Contents/MacOS/WM Chroma" ;;
-    Linux) app="$apps/wm-chroma/bin/wm-chroma" ;;
+    Linux) for app in "$apps"/*/bin/*; do break; done ;;
     *) app="$apps/WM Chroma/WM Chroma.exe"; data="$(cygpath -m "$data")" ;;
 esac
 [ -f "$app" ] || { echo "No app at $app. Build it first." >&2; exit 1; }
