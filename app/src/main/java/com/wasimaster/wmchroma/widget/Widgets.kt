@@ -156,6 +156,7 @@ class PaletteProvider : AppWidgetProvider() {
 
 private const val ACTION_COPY_DAILY = "com.wasimaster.wmchroma.widget.COPY_DAILY"
 private const val EXTRA_INDEX = "index"
+private const val EXTRA_ARGB = "argb"
 private val TODAY_IDS = intArrayOf(R.id.today_0, R.id.today_1, R.id.today_2, R.id.today_3, R.id.today_4)
 
 private fun todaysColours(): List<Colour> = Generator.daily(LocalDate.now().toEpochDay())
@@ -166,7 +167,10 @@ class TodayProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_COPY_DAILY) return super.onReceive(context, intent)
-        val c = todaysColours().getOrNull(intent.getIntExtra(EXTRA_INDEX, -1)) ?: return
+        // The colour drawn is copied, not today's: the widget is redrawn only every hour or so, and
+        // after midnight it still shows yesterday's. A tap set up before this was kept has only the index.
+        val c = if (intent.hasExtra(EXTRA_ARGB)) Colour.fromArgb(intent.getIntExtra(EXTRA_ARGB, 0))
+            else todaysColours().getOrNull(intent.getIntExtra(EXTRA_INDEX, -1)) ?: return
         val text = copyFormat(Wiring.prefs(context)).write(c, formatOptions(Wiring.prefs(context)))
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_colour), text))
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(R.string.copied_value, text), Toast.LENGTH_SHORT).show()
@@ -181,7 +185,7 @@ class TodayProvider : AppWidgetProvider() {
                     val c = colours.getOrNull(i) ?: return@forEachIndexed
                     v.setInt(view, "setBackgroundColor", c.toArgb())
                     v.setContentDescription(view, context.getString(R.string.widget_today_copy, said(context, c)))
-                    val copy = Intent(context, TodayProvider::class.java).setAction(ACTION_COPY_DAILY).putExtra(EXTRA_INDEX, i)
+                    val copy = Intent(context, TodayProvider::class.java).setAction(ACTION_COPY_DAILY).putExtra(EXTRA_INDEX, i).putExtra(EXTRA_ARGB, c.toArgb())
                     v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 30 + i, copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 }
                 v.setOnClickPendingIntent(R.id.widget_title, openApp(context, 35, MainActivity.EXTRA_GO, "lab/daily"))

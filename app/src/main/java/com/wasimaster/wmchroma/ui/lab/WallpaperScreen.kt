@@ -211,7 +211,8 @@ fun WallpaperScreen(onBack: () -> Unit) {
         making = true
         scope.launch {
             val file = try {
-                OutFile(name, "image/png", withContext(Dispatchers.Default) { full(size).png() })
+                // The full-size picture can be tens of megabytes: let it go as soon as it is written.
+                OutFile(name, "image/png", withContext(Dispatchers.Default) { full(size).let { b -> try { b.png() } finally { b.recycle() } } })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -230,7 +231,7 @@ fun WallpaperScreen(onBack: () -> Unit) {
             Box(
                 m.aspectRatio(shown.w.toFloat() / shown.h).clip(SquircleShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(24.dp))
-                    .clickable(onClickLabel = stringResource(R.string.wall_shuffle)) { shuffle() }
+                    .clickable(onClickLabel = stringResource(R.string.wall_shuffle), role = Role.Button) { shuffle() }
                     .semantics { contentDescription = said }
                     .coachTarget("wall-preview"),
                 contentAlignment = Alignment.Center,
@@ -276,7 +277,7 @@ fun WallpaperScreen(onBack: () -> Unit) {
                 views.forEachIndexed { i, v ->
                     SegmentedButton(
                         view == v, { viewId = v.name; haptics.tick() }, androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, views.size), icon = {},
-                        label = { Text(stringResource(when (v) { WallView.PLAIN -> R.string.wall_view_plain; WallView.HOME -> R.string.wall_view_home; WallView.LOCK -> R.string.wall_view_lock }), maxLines = 1) },
+                        label = { Text(stringResource(when (v) { WallView.PLAIN -> R.string.wall_view_plain; WallView.HOME -> R.string.wall_view_home; WallView.LOCK -> R.string.wall_view_lock }), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     )
                 }
             }

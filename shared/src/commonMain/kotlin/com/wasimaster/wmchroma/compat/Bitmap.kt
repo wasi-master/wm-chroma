@@ -18,6 +18,9 @@ class Bitmap(internal val image: ImageBitmap) {
         image.readPixels(into, x, y, width, height, offset, stride)
 
     fun png(): ByteArray = image.encoded()
+
+    /** Android frees a bitmap's pixels early; here the garbage collector does it. */
+    fun recycle() {}
     fun jpeg(quality: Int): ByteArray = image.encoded(quality)
 
     enum class Config { ARGB_8888 }

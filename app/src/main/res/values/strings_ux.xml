@@ -338,4 +338,6 @@
     <string name="bubble_cancel">Cancel the pick</string>
     <string name="bubble_hint">Open what you want to pick from, then tap the floating button. Drag it to the × to put it away.</string>
     <string name="bubble_no_overlay">Not allowed to display over other apps, so this pick uses the notification.</string>
+    <string name="export_not_made">That file could not be made</string>
+    <string name="export_png_first_n">Only the first %1$d fit in the picture. The PDF holds them all.</string>
 </resources>

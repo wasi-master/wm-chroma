@@ -85,6 +85,8 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java) else intent?.getParcelableExtra(EXTRA_DATA)
         goForeground()
         if (code != Activity.RESULT_OK || data == null || !Settings.canDrawOverlays(this)) { finish(); return START_NOT_STICKY }
+        // A second start while the loupe runs replaces it: the old overlay and screen share go first.
+        release()
         runCatching { begin(code, data) }.onFailure {
             Toast.makeText(this, R.string.loupe_failed, Toast.LENGTH_LONG).show()
             finish()
@@ -116,7 +118,8 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data) ?: error("no projection")
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { main.post { finish() } }
+            // Only the share in use ends the loupe; one it replaced may report stopping late.
+            override fun onStop() { main.post { if (p === projection) finish() } }
         }, h)
         val (w, hgt, dpi) = screenSize()
         screenW = w; screenH = hgt
@@ -130,7 +133,7 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3)
         r.setOnImageAvailableListener({ ir ->
             val img = runCatching { ir.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
-            val px = img.use { read(it) }
+            val px = runCatching { img.use { read(it) } }.getOrNull() ?: return@setOnImageAvailableListener
             main.post { shown(px) }
         }, handler)
         reader = r
@@ -248,7 +251,8 @@ class LiveLoupeService : Service(), LoupeView.Listener {
         val r = newReader(w, hgt, h)
         display?.resize(w, hgt, dpi)
         display?.surface = r.surface
-        old?.close()
+        // Closed on the frame thread, after any frame it is reading, not from under it.
+        h.post { runCatching { old?.close() } }
         screenW = w; screenH = hgt
         targetX = targetX.coerceIn(0f, w - 1f); targetY = targetY.coerceIn(0f, hgt - 1f)
         place()
@@ -269,14 +273,29 @@ class LiveLoupeService : Service(), LoupeView.Listener {
     private fun finish() {
         if (stopped) return
         stopped = true
-        view?.let { v -> runCatching { getSystemService(WindowManager::class.java).removeView(v) } }
-        view = null
-        runCatching { display?.release() }
-        runCatching { reader?.close() }
-        runCatching { projection?.stop() }
-        thread?.quitSafely()
+        release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Lets go of the overlay and the screen share, if any; the service itself carries on. */
+    private fun release() {
+        view?.let { v -> runCatching { getSystemService(WindowManager::class.java).removeView(v) } }
+        view = null
+        params = null
+        runCatching { display?.release() }
+        display = null
+        // The reader closes on the frame thread, after any frame it is reading, not from under it.
+        val r = reader
+        reader = null
+        if (frames?.post { runCatching { r?.close() } } != true) runCatching { r?.close() }
+        frames = null
+        // Forgotten before it stops, so its own stop callback knows it is no longer the one in use.
+        val p = projection
+        projection = null
+        runCatching { p?.stop() }
+        thread?.quitSafely()
+        thread = null
     }
 
     override fun onDestroy() {

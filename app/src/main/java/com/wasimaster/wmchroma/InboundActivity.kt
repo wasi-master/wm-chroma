@@ -26,20 +26,24 @@ class InboundActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) { finish(); return }
         val i = intent
+        // Extras come from another app; ones that cannot be read (a bad Parcelable throws up to
+        // Android 12) count as none.
         when {
-            i.action == Intent.ACTION_PROCESS_TEXT -> text(i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty())
+            i.action == Intent.ACTION_PROCESS_TEXT -> text(runCatching { i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) }.getOrNull()?.toString().orEmpty())
             i.action == Intent.ACTION_SEND && i.type?.startsWith("image/") == true -> image(stream(i))
             i.action == Intent.ACTION_SEND && stream(i) != null -> file(stream(i)!!)
             i.action == Intent.ACTION_VIEW && i.data?.scheme == "wmchroma" -> code(i.dataString.orEmpty())
             i.action == Intent.ACTION_VIEW && i.data?.host == "wmchroma.pages.dev" -> code(i.dataString.orEmpty())
             i.action == Intent.ACTION_VIEW && i.data != null -> file(i.data!!)
-            i.action == Intent.ACTION_SEND -> text(i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty())
+            i.action == Intent.ACTION_SEND -> text(runCatching { i.getCharSequenceExtra(Intent.EXTRA_TEXT) }.getOrNull()?.toString().orEmpty())
             else -> finish()
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun stream(i: Intent): Uri? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else i.getParcelableExtra(Intent.EXTRA_STREAM)
+    private fun stream(i: Intent): Uri? = runCatching {
+        if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else i.getParcelableExtra(Intent.EXTRA_STREAM)
+    }.getOrNull()
 
     private fun image(uri: Uri?) {
         if (uri == null) { finish(); return }

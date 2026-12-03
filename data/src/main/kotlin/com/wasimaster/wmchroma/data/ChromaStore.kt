@@ -488,6 +488,22 @@ class ChromaStore(private val sql: Sql, private val now: () -> Long = ::nowMilli
         bump()
     }
 
+    /**
+     * Puts picks back from a backup, each at its own time, in the order given (oldest first, so
+     * picks at the same moment keep their order). One transaction and one change for them all:
+     * a backup can hold many thousands. Their ids are not used. Old rows past [limit] are dropped.
+     */
+    fun restoreHistory(items: List<HistoryItem>, limit: Int = 1000) {
+        if (items.isEmpty()) return
+        sql.transaction {
+            for (h in items) {
+                sql.insert("INSERT INTO history(ts, space, c1, c2, c3, alpha, argb, source, ref) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)", h.ts, *cols(h.colour).take(6).toTypedArray<Any?>(), h.source.name, h.ref.take(400))
+            }
+            sql.exec("DELETE FROM history WHERE id IN (SELECT id FROM history WHERE deleted = 0 ORDER BY ts DESC, id DESC LIMIT -1 OFFSET ?)", limit.coerceAtLeast(1))
+        }
+        bump()
+    }
+
     fun history(limit: Int = 500, source: Source? = null): List<HistoryItem> = sql.query(
         "SELECT id, ts, space, c1, c2, c3, alpha, source, ref FROM history WHERE deleted = 0" + (if (source != null) " AND source = ?" else "") + " ORDER BY ts DESC, id DESC LIMIT ?",
         *listOfNotNull<Any>(source?.name, limit).toTypedArray(),

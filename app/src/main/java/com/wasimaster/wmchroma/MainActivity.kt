@@ -28,10 +28,12 @@ class MainActivity : ComponentActivity() {
     /** A door into the app: a colour to edit, or a place to open. */
     private fun take(intent: Intent?) {
         intent ?: return
-        intent.getStringExtra(EXTRA_EDIT)?.let { Wiring.pending.value = Pending.Edit(it) }
-        intent.getStringExtra(EXTRA_GO)?.let { Wiring.pending.value = Pending.Go(it) }
-        intent.removeExtra(EXTRA_EDIT)
-        intent.removeExtra(EXTRA_GO)
+        // Any app can open this one with extras of its own making; ones that cannot be read
+        // (a bad Parcelable throws up to Android 12) count as none.
+        runCatching { intent.getStringExtra(EXTRA_EDIT) }.getOrNull()?.let { Wiring.pending.value = Pending.Edit(it) }
+        runCatching { intent.getStringExtra(EXTRA_GO) }.getOrNull()?.let { Wiring.pending.value = Pending.Go(it) }
+        runCatching { intent.removeExtra(EXTRA_EDIT) }
+        runCatching { intent.removeExtra(EXTRA_GO) }
     }
 
     companion object {

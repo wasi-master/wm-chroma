@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.wasimaster.wmchroma.bridge.ChromaWire
 import com.wasimaster.wmchroma.bridge.KeyboardPicks
+import com.wasimaster.wmchroma.bridge.SuiteTrust
 import com.wasimaster.wmchroma.capture.ScreenSnapService
 import com.wasimaster.wmchroma.capture.Snap
 import com.wasimaster.wmchroma.capture.Snapshots
@@ -103,7 +104,8 @@ class ScreenPickActivity : ComponentActivity() {
      */
     private fun explain(key: String, title: Int, body: Int, onGo: () -> Unit, onNo: () -> Unit) {
         var went = false
-        android.app.AlertDialog.Builder(this, dialogStyle())
+        step = "route"
+        dialog = android.app.AlertDialog.Builder(this, dialogStyle())
             .setTitle(title)
             .setMessage(body)
             .setPositiveButton(R.string.disclose_continue) { _, _ -> went = true; told.edit().putBoolean(key, true).apply(); onGo() }
@@ -119,6 +121,16 @@ class ScreenPickActivity : ComponentActivity() {
      * to the notification), holds for this pick only.
      */
     private var trigger = "notification"
+
+    /**
+     * Where the pick is, kept across recreation (the phone turned, say): "route" while a question
+     * is showing, "wait" while another screen answers, "snapshot" or "shell" while a picture is
+     * taken. Null when there is nothing to come back to.
+     */
+    private var step: String? = null
+
+    /** The explanation showing, if any, put away when this screen goes so its window does not leak. */
+    private var dialog: android.app.AlertDialog? = null
 
     /** Back from the page that lets apps draw over others, for the floating button. */
     private val overlayForButton = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -137,9 +149,26 @@ class ScreenPickActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState != null) return
-        // WM Keyboard opens the pick with a token; any other start is the person's own pick.
-        val token = intent.getStringExtra(ChromaWire.EXTRA_TOKEN)?.takeIf { it.isNotBlank() }
+        // Any app can start this screen, with extras of its own making. Ones that cannot be read
+        // (a bad Parcelable throws on every read up to Android 12) are dropped, so later reads are safe.
+        if (runCatching { intent.extras?.size() }.isFailure) intent.replaceExtras(null as Bundle?)
+        if (savedInstanceState != null) {
+            // Recreated: go on from where the pick was, or close, rather than sit unseen over the
+            // screen catching touches. A screen asked for an answer gives it to this new instance.
+            trigger = savedInstanceState.getString("trigger") ?: trigger
+            when (savedInstanceState.getString("step")) {
+                "route" -> route()
+                "wait" -> step = "wait"
+                "snapshot" -> awaitSnapshot()
+                "shell" -> shellSnap(SHADE_SETTLE_MS)
+                else -> finish()
+            }
+            return
+        }
+        // WM Keyboard opens the pick with a token; any other start is the person's own pick. A
+        // token from anything else is ignored, or any app could send the person's pick to a wait
+        // the keyboard never started.
+        val token = intent.getStringExtra(ChromaWire.EXTRA_TOKEN)?.takeIf { it.isNotBlank() && fromKeyboard() }
         when {
             token != null -> KeyboardPicks.begin(this, token)
             intent.action != ACTION_TAKE && intent.action != ACTION_SHELL_TAKE -> KeyboardPicks.cancel(this)
@@ -148,12 +177,38 @@ class ScreenPickActivity : ComponentActivity() {
         route()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("trigger", trigger)
+        outState.putString("step", step)
+    }
+
+    override fun onDestroy() {
+        // Put away without its dismiss action: that answers "Not now", which this screen going is not.
+        dialog?.setOnDismissListener(null)
+        dialog?.dismiss()
+        dialog = null
+        super.onDestroy()
+    }
+
+    /**
+     * Whether the signed WM Keyboard opened this pick. The referrer extras are the caller's own
+     * word, so they go first; the referrer left is the package Android saw start this screen.
+     */
+    private fun fromKeyboard(): Boolean {
+        intent.removeExtra(Intent.EXTRA_REFERRER)
+        intent.removeExtra(Intent.EXTRA_REFERRER_NAME)
+        val from = referrer?.takeIf { it.scheme == "android-app" }?.host ?: return false
+        return from == ChromaWire.KEYBOARD_PACKAGE && SuiteTrust.trusted(this, from) == true
+    }
+
     /** Each start, and each answer to a question on the way, comes back here for the next step. */
     private fun route() {
         val delayed = intent.getBooleanExtra(EXTRA_DELAY, false)
         when {
             intent.getBooleanExtra(EXTRA_LIVE, false) && !android.provider.Settings.canDrawOverlays(this) ->
                 explain("overlay", R.string.disclose_overlay_title, R.string.disclose_overlay_body, onGo = {
+                    step = "wait"
                     runCatching { overlay.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }.onFailure { finish() }
                 }, onNo = { finish() })
             intent.getBooleanExtra(EXTRA_LIVE, false) -> askConsent()
@@ -168,11 +223,12 @@ class ScreenPickActivity : ComponentActivity() {
                 shellSnap(NOTIFICATION_SETTLE_MS)
             }
             !delayed && Build.VERSION.SDK_INT >= 37 && canEyedrop() ->
-                runCatching { eyedropper.launch(Intent(ACTION_EYE_DROPPER)) }.onFailure { askConsent() }
+                runCatching { step = "wait"; eyedropper.launch(Intent(ACTION_EYE_DROPPER)) }.onFailure { askConsent() }
             // Unless Settings has a way for every time, each pick that waits asks how to take it.
             delayed && trigger == "ask" -> askTrigger()
             delayed && trigger == "button" && !ScreenBubble.allowed(this) ->
                 explain("bubble", R.string.disclose_overlay_title, R.string.disclose_bubble_body, onGo = {
+                    step = "wait"
                     runCatching { overlayForButton.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }
                         .onFailure { trigger = "notification"; route() }
                 }, onNo = { trigger = "notification"; route() })
@@ -180,6 +236,7 @@ class ScreenPickActivity : ComponentActivity() {
             delayed && trigger != "button" && Build.VERSION.SDK_INT >= 33 && !told.getBoolean("notify_asked", false) &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
                 explain("notify_asked", R.string.disclose_notify_title, R.string.disclose_notify_body, onGo = {
+                    step = "wait"
                     notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }, onNo = { told.edit().putBoolean("notify_asked", true).apply(); askConsent() })
             else -> askConsent()
@@ -196,6 +253,7 @@ class ScreenPickActivity : ComponentActivity() {
     private fun askTrigger() {
         val p = Wiring.prefs(this)
         val seed = Wiring.session(this).colour.toArgb()
+        step = "route"
         setContent {
             com.wasimaster.wmchroma.ui.kit.ChromaTheme(com.wasimaster.wmchroma.settings.Looks.look(p, seed), applyToWindow = false) {
                 com.wasimaster.wmchroma.ui.capture.TriggerChooser(
@@ -217,6 +275,8 @@ class ScreenPickActivity : ComponentActivity() {
      */
     private fun addTile() {
         val sbm = if (Build.VERSION.SDK_INT >= 33) getSystemService(android.app.StatusBarManager::class.java) else null
+        // Android's own question answers this instance only; recreated meanwhile, the pick closes.
+        step = null
         fun aside(how: Int) {
             Toast.makeText(this, how, Toast.LENGTH_LONG).show()
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -229,6 +289,7 @@ class ScreenPickActivity : ComponentActivity() {
             android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_tile_pick),
             mainExecutor,
         ) { result ->
+            if (isDestroyed) return@requestAddTileService
             if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
                 com.wasimaster.wmchroma.tiles.PickTileState.set(this, true)
                 aside(R.string.trigger_tile_how)
@@ -264,11 +325,13 @@ class ScreenPickActivity : ComponentActivity() {
         val ask = if (intent.getBooleanExtra(EXTRA_LIVE, false) && Build.VERSION.SDK_INT >= 34) {
             mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
         } else mpm.createScreenCaptureIntent()
+        step = "wait"
         runCatching { consent.launch(ask) }.onFailure { finish() }
     }
 
     /** Takes the screen as it is after [wait] ms (for the shade or this window to get out of the way). */
     private fun shellSnap(wait: Long) {
+        step = "shell"
         lifecycleScope.launch {
             delay(wait)
             val b = ScreenCap.take(applicationContext)
@@ -331,6 +394,7 @@ class ScreenPickActivity : ComponentActivity() {
     }
 
     private fun awaitSnapshot() {
+        step = "snapshot"
         lifecycleScope.launch {
             val s = Snapshots.result.filterNotNull().first()
             Snapshots.result.value = null
@@ -349,7 +413,7 @@ class ScreenPickActivity : ComponentActivity() {
 
     /** The eyedropper's answer, which may come as an ARGB int, a packed colour long or a Color. */
     private fun colourFrom(data: Intent?): Colour? {
-        val v: Any? = data?.extras?.let { @Suppress("DEPRECATION") it.get(EXTRA_COLOUR) }
+        val v: Any? = runCatching { data?.extras?.let { @Suppress("DEPRECATION") it.get(EXTRA_COLOUR) } }.getOrNull()
         return when (v) {
             is Int -> Colour.fromArgb(v)
             is Long -> runCatching {
@@ -370,7 +434,8 @@ class ScreenPickActivity : ComponentActivity() {
         const val ACTION_TAKE = "com.wasimaster.wmchroma.TAKE"
         const val ACTION_SHELL_TAKE = "com.wasimaster.wmchroma.SHELL_TAKE"
         private const val SHELL_CHANNEL = "shell_snap"
-        private const val SHELL_NOTE_ID = 8
+        /** Apart from the snapshot's (7), the loupe's (8) and the filter's (21). */
+        private const val SHELL_NOTE_ID = 9
         /** Quick Settings closing after a tile tap. */
         private const val SHADE_SETTLE_MS = 450L
         /** The notification shade closing after the notification is tapped. */

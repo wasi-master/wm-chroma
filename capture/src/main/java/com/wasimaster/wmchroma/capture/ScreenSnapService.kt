@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
@@ -47,12 +48,18 @@ object Snapshots {
  */
 class ScreenSnapService : Service() {
     private var thread: HandlerThread? = null
-    private var projection: MediaProjection? = null
+    @Volatile private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var started = 0L
     private var done = false
-    private var handler: Handler? = null
+    /** The frame thread's handler for the share in progress; null once it ends. */
+    @Volatile private var handler: Handler? = null
+    /**
+     * Held while the frame thread reads the reader or the held frame, and while they are let go,
+     * so neither is closed in the middle of a read.
+     */
+    private val lock = Any()
     /** The newest frame, held so a still screen can still be read. */
     private var held: android.media.Image? = null
     private var waiting = false
@@ -76,6 +83,8 @@ class ScreenSnapService : Service() {
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java) else intent?.getParcelableExtra(EXTRA_DATA)
         goForeground()
         if (code != Activity.RESULT_OK || data == null) { finish(Snap.Failed); return START_NOT_STICKY }
+        // A second start while a snapshot is in flight replaces it: the old screen share goes first.
+        release()
         runCatching { begin(code, data) }.onFailure { finish(Snap.Failed) }
         return START_NOT_STICKY
     }
@@ -124,27 +133,31 @@ class ScreenSnapService : Service() {
         val p = mpm.getMediaProjection(code, data) ?: return finish(Snap.Failed)
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { if (!done) finish(Snap.Failed) }
+            // Only the share in use ends the snapshot; one it replaced may report stopping late.
+            override fun onStop() { if (!done && p === projection) finish(Snap.Failed) }
         }, handler)
         val (w, h, dpi) = screenSize()
         val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         reader = r
         started = SystemClock.uptimeMillis()
         r.setOnImageAvailableListener({
-            val img = runCatching { it.acquireLatestImage() }.getOrNull()
-            if (img != null) { held?.close(); held = img }
+            synchronized(lock) {
+                // A frame for a share that has since been replaced or ended is left to its reader.
+                if (!current()) return@setOnImageAvailableListener
+                runCatching { it.acquireLatestImage() }.getOrNull()?.let { img -> held?.close(); held = img }
+            }
             if (!waiting && SystemClock.uptimeMillis() - started >= SETTLE_MS) grab()
         }, handler)
         display = p.createVirtualDisplay("chroma-snap", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler)
         if (waiting) {
             // Without a way to tap the notification, take the picture after a countdown.
             val canNotify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!canNotify) handler.postDelayed({ waiting = false; grab() }, COUNTDOWN_MS)
-            handler.postDelayed({ if (!done) finish(Snap.Failed) }, WAIT_LIMIT_MS)
+            if (!canNotify) handler.postDelayed({ if (current()) { waiting = false; grab() } }, COUNTDOWN_MS)
+            handler.postDelayed({ if (!done && current()) finish(Snap.Failed) }, WAIT_LIMIT_MS)
         } else {
             // A still screen sends no new frames, so look at the newest one once the wait is over.
             handler.postDelayed({ grab() }, SETTLE_MS)
-            handler.postDelayed({ if (!done) finish(Snap.Failed) }, TIMEOUT_MS)
+            handler.postDelayed({ if (!done && current()) finish(Snap.Failed) }, TIMEOUT_MS)
         }
     }
 
@@ -160,21 +173,28 @@ class ScreenSnapService : Service() {
         return Triple(m.widthPixels, m.heightPixels, dpi)
     }
 
+    /** Whether this runs on the frame thread of the share in progress, not one replaced or ended. */
+    private fun current(): Boolean = handler.let { it != null && Looper.myLooper() === it.looper }
+
     private fun grab() {
-        if (done || waiting) return
-        runCatching { reader?.acquireLatestImage() }.getOrNull()?.let { held?.close(); held = it }
-        val img = held ?: return
-        held = null
-        val bmp = img.use {
-            val plane = it.planes[0]
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val padded = rowStride / pixelStride
-            val raw = Bitmap.createBitmap(padded, it.height, Bitmap.Config.ARGB_8888)
-            raw.copyPixelsFromBuffer(plane.buffer)
-            if (padded == it.width) raw else Bitmap.createBitmap(raw, 0, 0, it.width, it.height).also { raw.recycle() }
+        synchronized(lock) {
+            if (done || waiting || !current()) return
+            runCatching { reader?.acquireLatestImage() }.getOrNull()?.let { held?.close(); held = it }
+            val img = held ?: return
+            held = null
+            val bmp = runCatching {
+                img.use {
+                    val plane = it.planes[0]
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val padded = rowStride / pixelStride
+                    val raw = Bitmap.createBitmap(padded, it.height, Bitmap.Config.ARGB_8888)
+                    raw.copyPixelsFromBuffer(plane.buffer)
+                    if (padded == it.width) raw else Bitmap.createBitmap(raw, 0, 0, it.width, it.height).also { raw.recycle() }
+                }
+            }.getOrNull() ?: return finish(Snap.Failed)
+            finish(if (allBlack(bmp)) Snap.Secure else Snap.Ready(bmp))
         }
-        finish(if (allBlack(bmp)) Snap.Secure else Snap.Ready(bmp))
     }
 
     private fun allBlack(b: Bitmap): Boolean {
@@ -196,13 +216,29 @@ class ScreenSnapService : Service() {
         done = true
         if (s is Snap.Ready) Snapshots.last = s.bitmap
         Snapshots.result.value = s
-        runCatching { held?.close() }
-        runCatching { display?.release() }
-        runCatching { reader?.close() }
-        runCatching { projection?.stop() }
-        thread?.quitSafely()
+        release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Ends the screen share and lets go of the reader, if any; the service itself carries on. */
+    private fun release() {
+        synchronized(lock) {
+            // From here the old frame thread's callbacks see they are no longer current.
+            handler = null
+            runCatching { held?.close() }
+            held = null
+            runCatching { display?.release() }
+            display = null
+            runCatching { reader?.close() }
+            reader = null
+        }
+        // Forgotten before it stops, so its own stop callback knows it is no longer the one in use.
+        val p = projection
+        projection = null
+        runCatching { p?.stop() }
+        thread?.quitSafely()
+        thread = null
     }
 
     companion object {

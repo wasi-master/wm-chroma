@@ -82,6 +82,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Image
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Brush
@@ -111,6 +112,12 @@ private sealed interface Target {
 }
 
 private val FILE_TARGETS = listOf(FileFormat.ASE, FileFormat.ACO, FileFormat.GPL, FileFormat.PROCREATE)
+
+/**
+ * The most colours the PNG sheet draws: twelve rows of six, about 40 MB while drawn. Each row
+ * is 400 pixels tall, so a long palette would need a picture too large to hold; the PDF has them all.
+ */
+private const val PNG_MOST = 72
 
 /** The kinds of export, each a short list: one row of choices at a time instead of eighteen. */
 private enum class Group(val label: Int) { WEB(R.string.export_group_web), APPS(R.string.export_group_apps), DATA(R.string.export_group_data), FILES(R.string.export_group_files), SHEETS(R.string.export_group_sheets) }
@@ -170,9 +177,13 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
     val failed = stringResource(R.string.save_failed)
     val copied = stringResource(R.string.copied)
     val saver = rememberSaver { ok -> host.say(if (ok) saved else failed) }
+    val notMade = stringResource(R.string.export_not_made)
+    val pngCut = stringResource(R.string.export_png_first_n, PNG_MOST)
     ToolScaffold(stringResource(R.string.export_title), onBack) {
         if (p == null) return@ToolScaffold
         val code = (target as? Target.Code)?.let { remember(p, it.f) { CodeExport.write(it.f, p) } }
+        val cut = target == Target.Png && p.entries.size > PNG_MOST
+        val sheet = if (cut) p.copy(entries = p.entries.take(PNG_MOST)) else p
         fun file(): OutFile {
             val base = CodeExport.kebab(p.name).ifEmpty { "palette" }
             return when (val t = target) {
@@ -186,8 +197,17 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                         else -> PaletteFiles.writeProcreate(p)
                     },
                 )
-                Target.Png -> OutFile("$base.png", "image/png", pngSheet(p))
+                Target.Png -> OutFile("$base.png", "image/png", pngSheet(sheet))
                 Target.Pdf -> OutFile("$base.pdf", "application/pdf", pdfSheet(p))
+            }
+        }
+        // The file is made off the main thread: a long PDF takes a while, and a picture too large
+        // to allocate fails here, said so, instead of taking the app down.
+        fun handOver(to: (OutFile) -> Unit) {
+            if (cut) host.say(pngCut)
+            host.scope.launch {
+                val f = withContext(Dispatchers.Default) { runCatching { file() }.getOrNull() }
+                if (f == null) host.say(notMade) else to(f)
             }
         }
         Column(Modifier.fillMaxSize()) {
@@ -232,7 +252,7 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
                     }
-                    target == Target.Png || target == Target.Pdf -> SheetPreview(p, pdf = target == Target.Pdf)
+                    target == Target.Png || target == Target.Pdf -> SheetPreview(sheet, pdf = target == Target.Pdf)
                     else -> Text(
                         stringResource(R.string.export_file_sum),
                         Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -241,8 +261,8 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (code != null) Button(onClick = { haptics.confirm(); host.copy(code, p.name); host.say(copied) }, shape = Corners.pill) { Text(stringResource(R.string.copy)) }
-                FilledTonalButton(onClick = { shareFile(context, file(), p.name) }, shape = Corners.pill) { Text(stringResource(R.string.share)) }
-                OutlinedButton(onClick = { saver(file()) }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
+                FilledTonalButton(onClick = { handOver { shareFile(context, it, p.name) } }, shape = Corners.pill) { Text(stringResource(R.string.share)) }
+                OutlinedButton(onClick = { handOver(saver) }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
             }
         }
     }

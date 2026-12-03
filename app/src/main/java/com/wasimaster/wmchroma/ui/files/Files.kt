@@ -9,18 +9,24 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
+import com.wasimaster.wmchroma.Wiring
 import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.formats.Limits
 import com.wasimaster.wmchroma.formats.PaletteFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -63,16 +69,39 @@ fun shareFile(context: Context, file: OutFile, title: String) {
  */
 @Composable
 fun rememberSaver(onDone: (Boolean) -> Unit): (OutFile) -> Unit {
-    var pending by remember { mutableStateOf<OutFile?>(null) }
+    // The bytes wait in the cache, and only their path in the saved state: the app can be
+    // recreated, or its process ended, while the system's picker is open, and a backup is too
+    // large for saved state.
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        val f = pending
+        val f = pending?.let(::File)
         pending = null
-        if (uri == null || f == null) return@rememberLauncherForActivityResult
-        val ok = runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(f.bytes) } != null }.getOrDefault(false)
-        onDone(ok)
+        if (uri == null) { f?.delete(); return@rememberLauncherForActivityResult }
+        val resolver = context.contentResolver
+        // On the app's own scope, so leaving the screen does not cut the write short.
+        Wiring.io.launch {
+            val ok = f != null && runCatching { resolver.openOutputStream(uri, "wt")?.use { out -> f.inputStream().use { it.copyTo(out) } } != null }.getOrDefault(false)
+            f?.delete()
+            // The picker made an empty document; with nothing in it, it should not stay behind.
+            if (!ok) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+            withContext(Dispatchers.Main) { onDone(ok) }
+        }
     }
-    return { f -> pending = f; launcher.launch(f.name) }
+    return { f ->
+        scope.launch {
+            val dir = File(context.cacheDir, "save")
+            val path = withContext(Dispatchers.IO) {
+                runCatching {
+                    dir.mkdirs()
+                    dir.listFiles()?.forEach { it.delete() }
+                    File.createTempFile("save", null, dir).apply { writeBytes(f.bytes) }.path
+                }.getOrNull()
+            }
+            if (path == null) onDone(false) else { pending = path; launcher.launch(f.name) }
+        }
+    }
 }
 
 /**

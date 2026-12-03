@@ -1,6 +1,7 @@
 package com.wasimaster.wmchroma.ui.files
 
 import com.wasimaster.wmchroma.data.ChromaStore
+import com.wasimaster.wmchroma.data.HistoryItem
 import com.wasimaster.wmchroma.data.Kind
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.formats.Backup
@@ -41,10 +42,11 @@ object BackupIo {
             for ((s, b) in made.zip(p.swatches)) if (b.locked) store.setLocked(s.id, true)
         }
         if (d.tray.isNotEmpty()) store.addSwatches(store.trayId, d.tray.map { it.colour }, d.tray.map { it.name })
-        for (h in d.history.asReversed()) {
-            val src = runCatching { Source.valueOf(h.source) }.getOrDefault(Source.IMPORT)
-            store.addHistory(h.colour, src, h.ref, 0L, 100_000)
-        }
+        // Each pick keeps its own time, and all go in at once rather than one change per pick.
+        store.restoreHistory(
+            d.history.asReversed().map { h -> HistoryItem(0, h.ts, h.colour, runCatching { Source.valueOf(h.source) }.getOrDefault(Source.IMPORT), h.ref) },
+            100_000,
+        )
         for (g in d.gradients) store.saveGradient(null, g.name, g.json)
         if (withSettings && d.settings != null) runCatching { prefs.importJson(Json.write(d.settings, 0)) }
         return d.palettes.size
