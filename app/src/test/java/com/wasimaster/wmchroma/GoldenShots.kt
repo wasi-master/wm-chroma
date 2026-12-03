@@ -28,7 +28,8 @@ import org.robolectric.annotation.GraphicsMode
  *
  *     ./gradlew :app:testDebugUnitTest --tests '*GoldenShots' -Pgoldens=record
  *
- * and look at each new picture before committing it. A failed comparison writes the two
+ * and look at each new picture before committing it. A screen with no picture yet records one
+ * instead of failing; CI keeps those as the goldens artifact, to be looked at and committed. A failed comparison writes the two
  * pictures side by side, with what differs marked, to app/build/outputs/roborazzi.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -40,8 +41,9 @@ class GoldenShots {
 
     private val app get() = RuntimeEnvironment.getApplication()
 
-    private val options = RoborazziOptions(
-        taskType = if (System.getProperty("chroma.goldens") == "record") RoborazziTaskType.Record else RoborazziTaskType.Verify,
+    /** Records when asked, and when a screen has no picture yet, so a new golden is made the first time it runs. */
+    private fun options(file: java.io.File) = RoborazziOptions(
+        taskType = if (System.getProperty("chroma.goldens") == "record" || !file.exists()) RoborazziTaskType.Record else RoborazziTaskType.Verify,
         // Text edges are smoothed a little differently from one machine to the next: a hundredth
         // of the pixels may differ before the comparison fails.
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
@@ -63,7 +65,8 @@ class GoldenShots {
         if (route != null) Wiring.pending.value = Pending.Go(route)
         rule.setContent { AppRoot() }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("src/test/goldens/$name.png", options)
+        val file = java.io.File("src/test/goldens/$name.png")
+        rule.onRoot().captureRoboImage(file.path, options(file))
     }
 
     private fun picker(id: String) { Wiring.prefs(app)[S.model] = id }

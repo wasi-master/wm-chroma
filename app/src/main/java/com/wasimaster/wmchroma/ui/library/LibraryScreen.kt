@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.library
 
+import androidx.compose.ui.semantics.contentDescription
 import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.ui.kit.flightPress
 import com.wasimaster.wmchroma.ui.kit.flightLabel
@@ -224,8 +225,12 @@ fun LibraryScreen(open: (String) -> Unit) {
                     enter = androidx.compose.animation.scaleIn(motion.lively()) + androidx.compose.animation.fadeIn(motion.fadeIn()),
                     exit = androidx.compose.animation.scaleOut(motion.glide()) + androidx.compose.animation.fadeOut(motion.fadeOut()),
                 ) {
+                    // Named outright: the button's words sit inside its own animation, and a
+                    // reader can find it nameless while it grows in.
+                    val newPalette = stringResource(R.string.new_palette)
                     ExtendedFloatingActionButton(
                         onClick = { creating = true },
+                        modifier = Modifier.semantics { contentDescription = newPalette },
                         icon = { Icon(Icons.Outlined.Add, null) },
                         text = { Text(stringResource(R.string.new_palette)) },
                     )

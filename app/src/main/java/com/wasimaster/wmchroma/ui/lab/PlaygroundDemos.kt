@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.withStyle
@@ -130,6 +133,7 @@ class Kit(
     val raw: Map<Part, Colour>,
     val bg: Color, val surface: Color, val text: Color, val primary: Color, val onPrimary: Color, val accent: Color,
     private val ring: Color, private val selected: Part, private val select: (Part) -> Unit,
+    private val names: Map<Part, String>,
 ) {
     /** Secondary text: the text colour most of the way to the ground, as apps write dates and hints. */
     val muted: Color get() = lerp(text, bg, 0.4f)
@@ -140,9 +144,10 @@ class Kit(
     val onAccent: Color get() = contentOn(accent)
     operator fun get(p: Part): Colour = raw.getValue(p)
 
-    /** Marks [p] when chosen and makes a tap choose it. */
+    /** Marks [p] when chosen, makes a tap choose it, and says which part a screen reader is on. */
     fun tap(p: Part, shape: androidx.compose.ui.graphics.Shape = SquircleShape(10.dp, scaled = false)): Modifier =
         (if (p == selected) Modifier.border(2.dp, ring, shape) else Modifier).clickable { select(p) }
+            .semantics { contentDescription = names.getValue(p); this.selected = p == this@Kit.selected }
 }
 
 @Composable
@@ -157,6 +162,7 @@ fun rememberKit(p: Map<Part, Colour>, selected: Part, select: (Part) -> Unit): K
     animated(p.getValue(Part.BACKGROUND)), animated(p.getValue(Part.SURFACE)), animated(p.getValue(Part.TEXT)),
     animated(p.getValue(Part.PRIMARY)), animated(p.getValue(Part.ON_PRIMARY)), animated(p.getValue(Part.ACCENT)),
     androidx.compose.material3.MaterialTheme.colorScheme.primary, selected, select,
+    Part.entries.associateWith { stringResource(it.label) },
 )
 
 // ---- shared pieces ----

@@ -89,9 +89,13 @@ class AccessTest(private val screen: String, private val route: String?) {
         for (n in rule.onAllNodes(tappable).fetchSemanticsNodes()) {
             val name = label(n)
             val b = n.touchBoundsInRoot
-            val w = b.width / density; val h = b.height / density
+            // Scrolled out of sight or clipped away: it has no size until it is shown, and is checked on the screens that show it.
+            if (b.width <= 0f || b.height <= 0f) continue
+            // A row that scrolls clips the item at its edge; what a finger gets once it is scrolled in is its own size.
+            val w = maxOf(b.width, n.size.width.toFloat()) / density; val h = maxOf(b.height, n.size.height.toFloat()) / density
             if (name.isEmpty()) unnamed += "at (%.0f, %.0f) %.0f×%.0f dp".format(b.left / density, b.top / density, w, h)
-            if ((w < 47.5f || h < 47.5f) && SMALL_ON_PURPOSE.none { it.containsMatchIn(name) }) small += "\"$name\" %.0f×%.0f dp".format(w, h)
+            // The name goes in after formatting: a label can hold a % of its own.
+            if ((w < 47.5f || h < 47.5f) && SMALL_ON_PURPOSE.none { it.containsMatchIn(name) }) small += "\"" + name + "\" " + "%.0f×%.0f dp".format(w, h)
         }
         assertTrue("$screen: tappable with no label: $unnamed", unnamed.isEmpty())
         assertTrue("$screen: smaller than 48dp to touch: $small", small.isEmpty())

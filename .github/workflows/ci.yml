@@ -36,6 +36,7 @@ jobs:
           path: app/build/reports/lint-results-release.*
           retention-days: 7
       - name: Store listings within Play's limits
+        if: ${{ !cancelled() }}
         run: |
           for d in fastlane/metadata/android/en-US fastlane/play/metadata/android/en-US; do
             test "$(tr -d '\n' < $d/title.txt | wc -m)" -le 30
@@ -56,6 +57,14 @@ jobs:
         with:
           name: stills
           path: app/build/outputs/roborazzi
+          retention-days: 7
+      # Goldens a run recorded because none was committed yet, to look at and commit.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: goldens
+          path: app/src/test/goldens
+          if-no-files-found: ignore
           retention-days: 7
 
   # The desktop app's code and the web app, as the site serves it.
