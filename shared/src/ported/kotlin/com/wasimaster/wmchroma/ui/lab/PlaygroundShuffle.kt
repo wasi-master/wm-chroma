@@ -186,7 +186,7 @@ internal object BoardText {
         val locked = f[3].split(',').filter { it.isNotEmpty() }.map { part(it) ?: return null }
         // Anything else here is from before a shuffle was kept, and counts as none.
         val roll = f[4].split(':').takeIf { it.size == 2 }?.let { (seed, name) ->
-            Roll(seed.toLongOrNull() ?: return@let null, Vigour.entries.firstOrNull { it.name == name } ?: return@let null)
+            Roll(seed.toLongOrNull() ?: return null, Vigour.entries.firstOrNull { it.name == name } ?: return null)
         }
         return Board(f[0] == "1", chosen.toMap(), made.toMap(), locked.toSet(), roll)
     }

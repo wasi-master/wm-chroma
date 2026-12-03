@@ -20,8 +20,19 @@ jobs:
       # The desktop and web apps' strings and copied screens are made from the phone's the same way.
       - run: python3 shared/tools/gen_strings.py --check
       - run: python3 shared/tools/port_ui.py --check
+      # Robolectric fetches each Android version's jar from Maven Central the first time it is
+      # used; a failed fetch fails every test that needs it, so the jars are kept between runs.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       # Every test: the stills, the few compared with app/src/test/goldens, and the accessibility checks.
       - run: ./gradlew unitTests --continue
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       # Lint over the app and its modules; anything not in app/lint-baseline.xml fails.
       # This and the release build run even when a test fails, so one run shows every problem.
       - run: ./gradlew :app:lintRelease
