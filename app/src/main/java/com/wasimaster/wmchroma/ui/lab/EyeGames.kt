@@ -4,12 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.data.ColourText
@@ -69,7 +73,11 @@ import com.wasimaster.wmchroma.engine.names.SurveyNames
 import com.wasimaster.wmchroma.engine.play.EyeScore
 import com.wasimaster.wmchroma.engine.play.SeamRound
 import com.wasimaster.wmchroma.engine.play.makeSeam
+import com.wasimaster.wmchroma.ui.common.Centred
 import com.wasimaster.wmchroma.ui.common.ChipRow
+import com.wasimaster.wmchroma.ui.common.FoldPanes
+import com.wasimaster.wmchroma.ui.common.LocalRoom
+import com.wasimaster.wmchroma.ui.common.SidePanes
 import com.wasimaster.wmchroma.ui.common.channelName
 import com.wasimaster.wmchroma.ui.kit.Corners
 import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
@@ -134,6 +142,45 @@ private fun HsvSliders(colour: Colour, open: Boolean, onChange: (Colour) -> Unit
     }
 }
 
+/**
+ * A game's [picture] with what is done to it. Upright, [top], [intro], [picture] and [play] come
+ * one under another, no wider than reads well, and the picture is [height] tall, or half as tall
+ * again on a big screen. With room the picture fills one side, or the part above a fold, and the
+ * rest scrolls in the other. [top] reaches the edges of its pane.
+ */
+@Composable
+internal fun GamePanes(
+    height: Dp,
+    picture: @Composable (Modifier) -> Unit,
+    intro: @Composable ColumnScope.() -> Unit,
+    top: @Composable () -> Unit = {},
+    play: @Composable ColumnScope.() -> Unit,
+) {
+    val room = LocalRoom.current
+    val fold = room.tabletop
+    val scroll = rememberScrollState()
+    val rest: @Composable ColumnScope.() -> Unit = {
+        top()
+        Centred {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                intro()
+                if (!room.apart) picture(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(if (room.wide && room.height >= 800.dp) height * 1.5f else height))
+                play()
+            }
+        }
+    }
+    val alone: @Composable BoxScope.() -> Unit = { picture(Modifier.fillMaxSize().padding(16.dp)) }
+    when {
+        fold != null -> FoldPanes(fold, above = alone) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 16.dp), content = rest)
+        }
+        room.split -> SidePanes(Modifier.navigationBarsPadding(), sideWidth = room.side, sideScroll = false, main = alone) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 16.dp), content = rest)
+        }
+        else -> Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(scroll).padding(vertical = 16.dp), content = rest)
+    }
+}
+
 // ---- Make this name ----
 
 /** An everyday name to make the colour of, scored against the value typical of the xkcd survey's answers. */
@@ -161,12 +208,13 @@ fun MakeNameGame() {
     val score = EyeScore.made(typical, mine)
     // The survey's list says "grey".
     val name = if (Describe.american) asked.name.replace("grey", "gray") else asked.name
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    GamePanes(178.dp, intro = {
         Text(stringResource(R.string.g2_name_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(name, Modifier.padding(top = 12.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineMedium)
+    }, picture = { m ->
         val mineSaid = stringResource(R.string.game_yours_said, Describe.plain(mine))
         val typicalSaid = stringResource(R.string.g2_name_typical_said, Describe.plain(typical))
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).clip(SquircleShape(22.dp)).background(cc.surround).padding(14.dp).height(150.dp)) {
+        Row(m.clip(SquircleShape(22.dp)).background(cc.surround).padding(14.dp)) {
             Box(Modifier.weight(1f).fillMaxHeight().background(mine.shown()).clearAndSetSemantics { contentDescription = mineSaid }, contentAlignment = Alignment.BottomStart) {
                 Text(stringResource(R.string.game_yours), Modifier.padding(10.dp), color = contentOn(mine.shown()), style = MaterialTheme.typography.labelLarge)
             }
@@ -174,6 +222,7 @@ fun MakeNameGame() {
                 Text(stringResource(R.string.g2_name_typical), Modifier.padding(10.dp), color = contentOn(typical.shown()), style = MaterialTheme.typography.labelLarge)
             }
         }
+    }) {
         HsvSliders(mine, open = !done) { mine = it }
         ResultRow(done, score, best, R.string.game_reveal, onNext = { seed = System.nanoTime(); haptics.click() }) {
             done = true; keep(score)
@@ -217,20 +266,22 @@ fun SeamGame() {
     val score = EyeScore.seam(round.target, mine)
     val above = round.target.shown()
     val below = mine.shown()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    GamePanes(260.dp, intro = {
         ChoiceChips(LEVEL_NAMES, level) { level = it; seed = System.nanoTime(); haptics.tick() }
         Text(stringResource(R.string.g2_seam_help), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         VisualOnlyNote()
+    }, picture = { m ->
         val said = stringResource(R.string.g2_seam_said)
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).clip(SquircleShape(22.dp)).background(cc.surround).padding(20.dp)) {
+        Box(m.clip(SquircleShape(22.dp)).background(cc.surround).padding(20.dp)) {
             // One over the other, so it's the same in either reading direction. The edge is on a whole
             // pixel: anywhere else, blending would draw a line of its own.
-            Canvas(Modifier.fillMaxWidth().height(220.dp).semantics { contentDescription = said }) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = said }) {
                 val edge = floor(size.height / 2)
                 drawRect(above, size = Size(size.width, edge))
                 drawRect(below, Offset(0f, edge), Size(size.width, size.height - edge))
             }
         }
+    }) {
         round.parts.forEachIndexed { i, part ->
             StepSlider(channelName(Space.OKLCH, part.channel), places.getOrElse(i) { 0 }, !done) { v ->
                 places = places.mapIndexed { k, old -> if (k == i) v else old }
@@ -306,7 +357,7 @@ private fun MemoryRun() {
     val round = made.size
     val finished = round >= RUN_ROUNDS
     val total = if (finished) targets.zip(made) { t, m -> EyeScore.made(t, m) }.sum() else 0
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) { Centred { Column(Modifier.fillMaxWidth()) {
         // The same line from start to finish, so each change is spoken.
         Text(
             if (finished) stringResource(R.string.g2_run_total, total, RUN_ROUNDS * 100) else stringResource(R.string.g2_run_round, round + 1, RUN_ROUNDS),
@@ -323,7 +374,7 @@ private fun MemoryRun() {
                 if (all.size == RUN_ROUNDS) { keep(targets.zip(all) { t, m -> EyeScore.made(t, m) }.sum()); haptics.confirm() } else haptics.click()
             }
         }
-    }
+    } } }
 }
 
 /** One colour of a run: look at it, then make it. */

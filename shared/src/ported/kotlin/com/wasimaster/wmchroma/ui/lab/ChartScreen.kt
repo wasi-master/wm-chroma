@@ -1,42 +1,44 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/ChartScreen.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
-import com.wasimaster.wmchroma.engine.platform.fixed
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SecondaryScrollableTabRow
-import androidx.compose.material3.Slider
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -45,12 +47,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.wasimaster.wmchroma.res.pluralStringResource
 import com.wasimaster.wmchroma.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -58,10 +62,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.data.Kind as PaletteKind
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
 import com.wasimaster.wmchroma.engine.format.Formats
@@ -76,14 +81,12 @@ import com.wasimaster.wmchroma.engine.make.Harmony
 import com.wasimaster.wmchroma.engine.make.Rule
 import com.wasimaster.wmchroma.engine.make.Spread
 import com.wasimaster.wmchroma.engine.mix.HuePath
-import com.wasimaster.wmchroma.engine.vision.Vision
 import com.wasimaster.wmchroma.ui.LocalHost
-import com.wasimaster.wmchroma.ui.common.Centred
 import com.wasimaster.wmchroma.ui.common.ChipRow
 import com.wasimaster.wmchroma.ui.common.CoachStep
 import com.wasimaster.wmchroma.ui.common.ColourStrip
 import com.wasimaster.wmchroma.ui.common.LocalRoom
-import com.wasimaster.wmchroma.ui.common.SidePanes
+import com.wasimaster.wmchroma.ui.common.MenuEntry
 import com.wasimaster.wmchroma.ui.common.TrayButton
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.ui.common.nameOf
@@ -94,40 +97,50 @@ import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
 import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.contentOn
-import com.wasimaster.wmchroma.ui.kit.flightLabel
-import com.wasimaster.wmchroma.ui.kit.flightPress
-import com.wasimaster.wmchroma.ui.kit.flightSwatch
-import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
-import com.wasimaster.wmchroma.ui.kit.toCompose
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Adjust
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Edit
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Compress
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.HourglassEmpty
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Lock
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.LockOpen
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Numbers
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SwapHoriz
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Warning
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.roundToInt
-import com.wasimaster.wmchroma.data.Kind as PaletteKind
 
 val CHART_GUIDE = Guide(
     "chart", R.string.chart_title, R.string.chart_guide_what,
-    listOf(R.string.chart_guide_1, R.string.chart_guide_2, R.string.chart_guide_3, R.string.chart_guide_4, R.string.chart_guide_5, R.string.chart_guide_6),
+    listOf(
+        R.string.chart_guide_modes, R.string.chart_guide_chart, R.string.chart_guide_colours, R.string.chart_guide_ordered,
+        R.string.chart_guide_two_sided, R.string.chart_guide_categories, R.string.chart_guide_library, R.string.chart_guide_save,
+    ),
+    legend = { ChartLegend() },
 )
 
 val CHART_TOUR = listOf(
+    CoachStep("chart-samples", R.string.chart_tour_chart_title, R.string.chart_tour_chart_body),
+    CoachStep("chart-colours", R.string.chart_tour_colours_title, R.string.chart_tour_colours_body),
     CoachStep("chart-modes", R.string.chart_tour_modes_title, R.string.chart_tour_modes_body),
     CoachStep("chart-controls", R.string.chart_tour_controls_title, R.string.chart_tour_controls_body),
-    CoachStep("chart-samples", R.string.chart_tour_samples_title, R.string.chart_tour_samples_body),
-    CoachStep("chart-colours", R.string.chart_tour_colours_title, R.string.chart_tour_colours_body),
     CoachStep("chart-save", R.string.chart_tour_save_title, R.string.chart_tour_save_body),
 )
+
+/** What each mark on the colours means, drawn as it appears there. */
+@Composable
+private fun ChartLegend() {
+    for ((icon, words) in listOf(
+        Icons.Outlined.Adjust to R.string.chart_guide_marks_base,
+        Icons.Outlined.Lock to R.string.chart_guide_marks_locked,
+        Icons.Outlined.Warning to R.string.chart_guide_marks_clash,
+        Icons.Outlined.Compress to R.string.chart_guide_marks_moved,
+    )) LegendRow({ Icon(icon, null, Modifier.size(20.dp)) }, stringResource(words))
+}
 
 private enum class ChartMode(val id: String, val label: Int) {
     ORDERED("ordered", R.string.chart_ordered),
@@ -137,16 +150,15 @@ private enum class ChartMode(val id: String, val label: Int) {
     LIBRARY("library", R.string.chart_library),
 }
 
-/** ColorBrewer's ratings, in the order its site shows them. */
-private enum class Rated(val label: Int, val of: (BrewerScheme, Int) -> BrewerRating) {
-    BLIND(R.string.chart_blind, BrewerScheme::blindSafe),
-    PHOTOCOPY(R.string.chart_photocopy, BrewerScheme::photocopySafe),
-    SCREEN(R.string.chart_screen, BrewerScheme::screenSafe),
-    PRINT(R.string.chart_print, BrewerScheme::printSafe),
-}
+/** The sheets an option can open. */
+private enum class ChartSheet { DIRECTION, ENDS, PATH, SHOWN, APART, VALUES, CREDIT }
 
-/** What a mode made: its colours, the charts they suit, the name they are saved under, and a note on some of their places. */
-private class Made(val look: ChartLook, val colours: List<Colour>, val title: String, val notes: Map<Int, String> = emptyMap())
+/**
+ * What a mode made: its colours, the charts they suit and the name they are saved under. [base]
+ * is the place of the base colour when it is one of them, and [moved] the places that had to be
+ * moved into sRGB.
+ */
+private class Made(val look: ChartLook, val colours: List<Colour>, val title: String, val base: Int = -1, val moved: Set<Int> = emptySet())
 
 /** The category colours found for [slots] and [seed]. */
 private class Found(val slots: List<Colour?>, val seed: Long, val categories: Categories)
@@ -154,8 +166,20 @@ private class Found(val slots: List<Colour?>, val seed: Long, val categories: Ca
 /** The most of the Lab's colours an ordered ramp goes through: more only make its hue wander. */
 private const val RAMP_COLOURS = 5
 
+/** The stage's share of the window: its buttons, a chart, two rows of colours and the tabs. */
+private const val STAGE = 0.46f
+
 private val LIGHT_MIDDLE = Colour(Space.OKLCH, 0.96, 0.0, Double.NaN)
 private val DARK_MIDDLE = Colour(Space.OKLCH, 0.25, 0.0, Double.NaN)
+
+private val PATHS = listOf(
+    HuePath.SHORTER to R.string.hue_shorter, HuePath.LONGER to R.string.hue_longer,
+    HuePath.INCREASING to R.string.hue_increasing, HuePath.DECREASING to R.string.hue_decreasing,
+)
+
+private val TYPES = listOf(
+    BrewerType.SEQUENTIAL to R.string.chart_ordered, BrewerType.DIVERGING to R.string.chart_two_sided, BrewerType.QUALITATIVE to R.string.chart_categories,
+)
 
 // A colour, or the colours of some places, as text for saved state. Every digit is kept: a rounded
 // one could land just outside sRGB and be marked as moved.
@@ -190,15 +214,11 @@ private fun facing(base: Colour, set: List<Colour>): Colour {
     }
 }
 
-/** Cut rather than rounded, so a difference never shows as more than it is. */
-private fun deText(v: Double): String = fixed(floor(v * 10) / 10, 1)
-
-private fun lightness(c: Colour): Int = (c.oklch.c1 * 100).roundToInt()
-
 /**
  * Colours for charts: ramps with even lightness for amounts, categories kept as far apart as a
  * search can get them to typical vision and to colour-vision deficiency, the steps between two
- * colours, and ColorBrewer's schemes. Each is shown on sample charts on a light and a dark ground.
+ * colours, and ColorBrewer's schemes. They stay in view on a sample chart, and under it as a
+ * strip, while the controls change them.
  */
 @Composable
 fun ChartScreen(onBack: () -> Unit) {
@@ -208,7 +228,11 @@ fun ChartScreen(onBack: () -> Unit) {
     val set = host.lab.set.map { it.copy(alpha = 1.0) }
     var modeId by rememberSaveable { mutableStateOf(ChartMode.ORDERED.id) }
     val mode = ChartMode.entries.firstOrNull { it.id == modeId } ?: ChartMode.ORDERED
+    // How the sample chart looks. Each mode, and each type in the Library, keeps the chart chosen for it.
     var numbers by rememberSaveable { mutableStateOf(true) }
+    var dark by rememberSaveable { mutableStateOf(false) }
+    var chartsText by rememberSaveable { mutableStateOf("") }
+    var sheetName by rememberSaveable { mutableStateOf<String?>(null) }
     // The place whose colour is being chosen.
     var editing by remember { mutableStateOf<String?>(null) }
 
@@ -245,7 +269,7 @@ fun ChartScreen(onBack: () -> Unit) {
     val foundNow by produceState<Found?>(null, inCategories, slots, seed) {
         val now = value
         if (!inCategories || (now != null && now.slots == slots && now.seed == seed)) return@produceState
-        // A slider on the move asks for several counts; only the one it stops on is searched.
+        // Tapping through several counts asks for each; only the one it stops on is searched.
         delay(120)
         val roll = seed
         value = Found(slots, roll, withContext(Dispatchers.Default) { ChartColours.categories(slots, roll) })
@@ -268,19 +292,17 @@ fun ChartScreen(onBack: () -> Unit) {
     val ofType = remember(type) { Brewer.schemes.filter { it.type == type } }
     val most = ofType.maxOf { it.classes.last }
     val n = classes.coerceIn(BrewerScheme.FEWEST, most)
-    val only = Rated.entries.filter { it.name in onlyText.split(',') }
+    val only = ChartRating.entries.filter { it.name in onlyText.split(',') }
     val schemes = ofType.filter { s -> n in s.classes && only.all { it.of(s, n) == BrewerRating.YES } }
     val scheme = schemes.firstOrNull { it.name == schemeName } ?: schemes.firstOrNull()
 
-    val baseWord = stringResource(R.string.base)
-    val moved = stringResource(R.string.chart_moved)
     val made: Made = when (mode) {
         ChartMode.ORDERED -> {
             val through = if (several) set.take(RAMP_COLOURS) else listOf(base)
             val ramp = remember(through, steps) { ChartColours.sequential(through, steps) }
             val shown = if (darkFirst) ramp.reversed() else ramp
             val at = if (through.size == 1) shown.indexOfFirst { Formats.Hex.write(it) == Formats.Hex.write(base) } else -1
-            Made(ChartLook.ORDERED, shown, stringResource(R.string.chart_name_ordered, Formats.Hex.write(through.first())), if (at < 0) emptyMap() else mapOf(at to baseWord))
+            Made(ChartLook.ORDERED, shown, stringResource(R.string.chart_name_ordered, Formats.Hex.write(through.first())), base = at)
         }
         ChartMode.TWO_SIDED -> {
             val ramp = remember(low, middle, high, steps, matched) { ChartColours.diverging(low, middle, high, steps, matched) }
@@ -290,8 +312,10 @@ fun ChartScreen(onBack: () -> Unit) {
             Made(ChartLook.CATEGORIES, found?.categories?.colours.orEmpty(), stringResource(R.string.chart_name_categories, found?.slots?.size ?: count))
         ChartMode.BETWEEN -> {
             val ramp = remember(first, last, steps, path) { ChartColours.between(first, last, steps, path) }
-            val notes = ramp.indices.filter { ramp[it].mapped }.associateWith { moved }
-            Made(ChartLook.ORDERED, ramp.map { it.colour }, stringResource(R.string.chart_name_between, Formats.Hex.write(first), Formats.Hex.write(last)), notes)
+            Made(
+                ChartLook.ORDERED, ramp.map { it.colour }, stringResource(R.string.chart_name_between, Formats.Hex.write(first), Formats.Hex.write(last)),
+                moved = ramp.indices.filter { ramp[it].mapped }.toSet(),
+            )
         }
         ChartMode.LIBRARY -> {
             val look = when (type) {
@@ -310,6 +334,24 @@ fun ChartScreen(onBack: () -> Unit) {
         mode == ChartMode.LIBRARY && type == BrewerType.QUALITATIVE -> remember(colours) { ChartColours.spread(colours) }
         else -> null
     }
+    // For each colour that clashes, the numbers of the ones it clashes with.
+    val alike = remember(spread) {
+        spread?.clashes().orEmpty().flatMap { listOf(it.first to it.second, it.second to it.first) }.distinct().sortedBy { it.second }.groupBy({ it.first }, { it.second + 1 })
+    }
+    val baseMark = ChartMark(Icons.Outlined.Adjust, stringResource(R.string.base))
+    val lockedMark = ChartMark(Icons.Outlined.Lock, stringResource(R.string.gen_locked))
+    val movedMark = ChartMark(Icons.Outlined.Compress, stringResource(R.string.chart_moved))
+    val marks = colours.indices.associateWith { i ->
+        listOfNotNull(
+            if (i == made.base) baseMark else null,
+            if (inCategories && i in locked) lockedMark else null,
+            if (i in made.moved) movedMark else null,
+            alike[i]?.let { ChartMark(Icons.Outlined.Warning, stringResource(R.string.chart_mixed_up, it.joinToString(", "))) },
+        )
+    }
+    val chartKey = if (mode == ChartMode.LIBRARY) "${mode.id}-${type.name}" else mode.id
+    val charts = remember(chartsText) { chartsText.split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') } }
+    val chart = ChartType.entries.firstOrNull { it.name == charts[chartKey] } ?: made.look.opensOn
     val saved = stringResource(R.string.chart_saved)
 
     fun put(place: String, c: Colour) {
@@ -322,161 +364,231 @@ fun ChartScreen(onBack: () -> Unit) {
             else -> place.removePrefix("category-").toIntOrNull()?.let { lock(locked + (it to c.copy(alpha = 1.0)), search = true) }
         }
     }
+    fun edit(place: String) { editing = place; haptics.click() }
+    fun open(sheet: ChartSheet) { sheetName = sheet.name; haptics.click() }
 
-    LabScaffold(stringResource(R.string.chart_title), onBack, guide = CHART_GUIDE, tour = CHART_TOUR, base = true, set = true) {
-        val controls: @Composable () -> Unit = {
-            Column(Modifier.coachTarget("chart-controls")) {
-                when (mode) {
-                    ChartMode.ORDERED -> {
-                        ToolNote(stringResource(R.string.chart_note_ordered))
-                        Chips {
-                            FilterChip(!several, { fromSet = false; haptics.tick() }, label = { Text(stringResource(R.string.chart_from_base)) })
-                            FilterChip(several, { fromSet = true; haptics.tick() }, label = { Text(stringResource(R.string.chart_from_set)) }, enabled = set.size > 1)
-                            FilterChip(darkFirst, { darkFirst = !darkFirst; haptics.tick() }, label = { Text(stringResource(R.string.chart_dark_first)) })
-                        }
-                        if (several) ToolNote(stringResource(R.string.chart_from_set_note, RAMP_COLOURS))
-                        StepsSlider(steps) { steps = it }
-                        ToolNote(stringResource(R.string.chart_lightness, lightness(colours.first()), lightness(colours.last())))
-                    }
-                    ChartMode.TWO_SIDED -> {
-                        ToolNote(stringResource(R.string.chart_note_two_sided))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EndButton(stringResource(R.string.chart_low), low, Modifier.weight(1f)) { editing = "low"; haptics.click() }
-                            EndButton(stringResource(R.string.chart_middle), middle, Modifier.weight(1f)) { editing = "middle"; haptics.click() }
-                            EndButton(stringResource(R.string.chart_high), high, Modifier.weight(1f)) { editing = "high"; haptics.click() }
-                        }
-                        Chips {
-                            FilterChip(middle == LIGHT_MIDDLE, { middleText = ""; haptics.tick() }, label = { Text(stringResource(R.string.chart_middle_light)) })
-                            FilterChip(middle == DARK_MIDDLE, { middleText = writeColour(DARK_MIDDLE); haptics.tick() }, label = { Text(stringResource(R.string.chart_middle_dark)) })
-                            FilterChip(matched, { matched = !matched; haptics.tick() }, label = { Text(stringResource(R.string.chart_matched)) })
-                        }
-                        ToolNote(stringResource(R.string.chart_middle_note))
-                        StepsSlider(steps) { steps = it }
-                        ToolNote(stringResource(R.string.chart_lightness_arms, lightness(colours.first()), lightness(middle), lightness(colours.last())))
-                    }
-                    ChartMode.CATEGORIES -> {
-                        ToolNote(stringResource(R.string.chart_note_categories))
-                        CountSlider(count, ChartColours.MIN_CATEGORIES..ChartColours.MAX_CATEGORIES, stringResource(R.string.chart_count_n, count)) { count = it; keepLocked() }
-                        Chips {
-                            FilledTonalButton(onClick = { haptics.click(); seed++; keepLocked() }, enabled = !searching && (0 until count).any { it !in locked }, shape = Corners.pill) {
-                                Text(stringResource(R.string.chart_new))
-                            }
-                            OutlinedButton(onClick = {
-                                haptics.click()
-                                val kept = set.take(ChartColours.MAX_CATEGORIES)
-                                count = maxOf(count, kept.size)
-                                lock(kept.withIndex().associate { it.index to it.value }, search = true)
-                            }, enabled = !searching && set.isNotEmpty(), shape = Corners.pill) { Text(stringResource(R.string.chart_lock_set)) }
-                            OutlinedButton(onClick = { haptics.click(); lock(emptyMap(), search = false) }, enabled = !searching && (0 until count).any { it in locked }, shape = Corners.pill) {
-                                Text(stringResource(R.string.chart_unlock_all))
-                            }
-                        }
-                        SmallestLine(spread, searching)
-                    }
-                    ChartMode.BETWEEN -> {
-                        ToolNote(stringResource(R.string.chart_note_between))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            EndButton(stringResource(R.string.chart_start), first, Modifier.weight(1f)) { editing = "from"; haptics.click() }
-                            IconButton(onClick = {
-                                haptics.click()
-                                fromText = writeColour(last); toText = writeColour(first)
-                            }) { Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.swap)) }
-                            EndButton(stringResource(R.string.chart_end), last, Modifier.weight(1f)) { editing = "to"; haptics.click() }
-                        }
-                        Chips {
-                            for ((p, label) in listOf(HuePath.SHORTER to R.string.hue_shorter, HuePath.LONGER to R.string.hue_longer, HuePath.INCREASING to R.string.hue_increasing, HuePath.DECREASING to R.string.hue_decreasing)) {
-                                FilterChip(path == p, { pathName = p.name; haptics.tick() }, label = { Text(stringResource(label)) })
-                            }
-                        }
-                        StepsSlider(steps) { steps = it }
-                        ToolNote(if (made.notes.isEmpty()) stringResource(R.string.chart_moved_none) else stringResource(R.string.chart_moved_n, made.notes.size, colours.size))
-                    }
-                    ChartMode.LIBRARY -> {
-                        ToolNote(stringResource(R.string.chart_note_library))
-                        Chips {
-                            for ((t, label) in listOf(BrewerType.SEQUENTIAL to R.string.chart_ordered, BrewerType.DIVERGING to R.string.chart_two_sided, BrewerType.QUALITATIVE to R.string.chart_categories)) {
-                                FilterChip(type == t, { typeName = t.name; haptics.tick() }, label = { Text(stringResource(label)) })
-                            }
-                        }
-                        CountSlider(n, BrewerScheme.FEWEST..most, stringResource(R.string.chart_classes_n, n)) { classes = it }
-                        ToolHeading(R.string.chart_only)
-                        Chips {
-                            for (r in Rated.entries) FilterChip(r in only, {
-                                onlyText = (if (r in only) only - r else only + r).joinToString(",") { it.name }
-                                haptics.tick()
-                            }, label = { Text(stringResource(r.label)) })
-                        }
-                        ToolHeading(R.string.chart_scheme)
-                        if (scheme == null) ToolNote(stringResource(R.string.chart_none_match))
-                        else {
-                            SchemeRow(schemes, scheme, n) { schemeName = it.name; haptics.tick() }
-                            ToolHeading(R.string.chart_ratings)
-                            for (r in Rated.entries) RatingRow(stringResource(r.label), r.of(scheme, n))
-                        }
-                        if (spread != null) SmallestLine(spread, searching = false)
-                        ToolNote(stringResource(R.string.chart_credit))
+    // Details and the colour chooser open in place of a sheet: details would be behind it.
+    val places = if (!inCategories) null else ChartPlaces(
+        locked.keys, ready = !searching,
+        onEdit = { sheetName = null; edit("category-$it") },
+        onLock = { i ->
+            if (i in locked) lock(locked - i, search = false) else colours.getOrNull(i)?.let { lock(locked + (i to it), search = false) }
+            haptics.click()
+        },
+    )
+
+    val menu: List<MenuEntry> = listOfNotNull(
+        MenuEntry.Item(stringResource(if (numbers) R.string.chart_numbers_hide else R.string.chart_numbers_show), Icons.Outlined.Numbers) { numbers = !numbers; haptics.tick() },
+        if (inCategories) MenuEntry.Divider else null,
+        if (inCategories) MenuEntry.Item(stringResource(R.string.chart_lock_set), Icons.Outlined.Lock, enabled = !searching && set.isNotEmpty()) {
+            haptics.click()
+            val kept = set.take(ChartColours.MAX_CATEGORIES)
+            count = maxOf(count, kept.size)
+            lock(kept.withIndex().associate { it.index to it.value }, search = true)
+        } else null,
+        if (inCategories) MenuEntry.Item(stringResource(R.string.chart_unlock_all), Icons.Outlined.LockOpen, enabled = !searching && (0 until count).any { it in locked }) {
+            haptics.click(); lock(emptyMap(), search = false)
+        } else null,
+    )
+
+    // With a pane to itself, the stage leaves the tabs to the controls.
+    val apart = LocalRoom.current.apart
+    val scope = rememberCoroutineScope()
+    val top = remember { BringIntoViewRequester() }
+    val tabs: @Composable () -> Unit = {
+        SecondaryScrollableTabRow(mode.ordinal, Modifier.fillMaxWidth().coachTarget("chart-modes"), edgePadding = 12.dp) {
+            for (m in ChartMode.entries) Tab(mode == m, {
+                haptics.tick()
+                modeId = m.id
+                // Each mode opens at its first control, not where the last one was scrolled to.
+                scope.launch { top.bringIntoView() }
+            }, text = { Text(stringResource(m.label)) })
+        }
+    }
+    val valuesTitle = stringResource(
+        when (mode) {
+            ChartMode.CATEGORIES -> R.string.chart_values_locks
+            ChartMode.LIBRARY -> R.string.chart_ratings_values
+            ChartMode.ORDERED, ChartMode.TWO_SIDED, ChartMode.BETWEEN -> R.string.chart_values
+        },
+    )
+
+    LabScaffold(stringResource(R.string.chart_title), onBack, guide = CHART_GUIDE, tour = CHART_TOUR, base = true, set = true, menu = menu) {
+        ToolStage(
+            stage = { m ->
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val room = maxWidth
+                    // With no limit on its height, the stage is scrolling with the controls, so it
+                    // can be as tall as the colours need.
+                    val pinned = constraints.hasBoundedHeight
+                    Column(if (pinned) m else Modifier.fillMaxWidth()) {
+                        ChartPicture(
+                            colours, made.look, chart, dark, both = room >= 480.dp, numbers = numbers,
+                            empty = stringResource(if (mode == ChartMode.LIBRARY) R.string.chart_no_scheme else R.string.working),
+                            onType = { chartsText = (charts + (chartKey to it.name)).entries.joinToString(";") { (k, v) -> "$k=$v" }; haptics.tick() },
+                            onDark = { dark = it; haptics.tick() },
+                            onCredit = if (mode == ChartMode.LIBRARY) ({ open(ChartSheet.CREDIT) }) else null,
+                            modifier = (if (pinned) Modifier.weight(1f) else Modifier.height(240.dp)).coachTarget("chart-samples"),
+                        )
+                        ChartStrip(colours, marks, places, room, Modifier.coachTarget("chart-colours"))
+                        if (!apart) tabs()
                     }
                 }
-            }
-        }
-        val samples: @Composable () -> Unit = {
-            if (colours.isNotEmpty()) ChartSamples(colours, made.look, numbers, Modifier.coachTarget("chart-samples")) { numbers = it; haptics.tick() }
-        }
-        val list: @Composable () -> Unit = {
-            if (spread != null) {
-                Apart(colours, spread)
-                Clashes(colours, spread)
-            }
-            if (colours.isNotEmpty()) {
-                ToolHeading(R.string.chart_colours)
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).coachTarget("chart-colours").clip(SquircleShape(18.dp)).animateContentSize(LocalMotion.current.glide())) {
-                    colours.forEachIndexed { i, c ->
-                        if (inCategories) {
-                            val on = i in locked
-                            ColourRow(i, c, if (on) stringResource(R.string.gen_locked) else null) { ink ->
-                                IconButton(onClick = { editing = "category-$i"; haptics.click() }, enabled = !searching) {
-                                    Icon(Icons.Outlined.Edit, stringResource(R.string.chart_change_place, i + 1), tint = ink)
-                                }
-                                IconButton(onClick = { lock(if (on) locked - i else locked + (i to c), search = false); haptics.click() }, enabled = !searching) {
-                                    Icon(if (on) Icons.Outlined.Lock else Icons.Outlined.LockOpen, stringResource(if (on) R.string.chart_unlock_place else R.string.chart_lock_place, i + 1), tint = ink)
-                                }
-                            }
-                        } else ColourRow(i, c, made.notes[i], warn = made.notes[i] == moved)
-                    }
-                }
+            },
+            share = STAGE,
+            actions = {
                 val names = List(colours.size) { "${it + 1}" }
-                FlowRow(Modifier.fillMaxWidth().coachTarget("chart-save").padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilledTonalButton(onClick = {
+                val ready = !searching && colours.isNotEmpty()
+                // Equal shares and less padding leave both their words in a large font.
+                val inside = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                Button(
+                    onClick = {
                         haptics.confirm()
                         host.write { host.store.createPalette(made.title, colours, names = names, kind = if (made.look == ChartLook.CATEGORIES) PaletteKind.PALETTE else PaletteKind.SCALE) }
                         host.say(saved)
-                    }, enabled = !searching, shape = Corners.pill) { Text(stringResource(R.string.save_as_palette)) }
-                    TrayButton({ colours }, names = { names }) { click ->
-                        OutlinedButton(onClick = click, enabled = !searching, shape = Corners.pill) { Text(stringResource(R.string.add_all_to_tray)) }
+                    },
+                    Modifier.weight(1f).coachTarget("chart-save"), enabled = ready, shape = Corners.pill, contentPadding = inside,
+                ) { Text(stringResource(R.string.save_as_palette), textAlign = TextAlign.Center) }
+                TrayButton({ colours }, Modifier.weight(1f), names = { names }) { click ->
+                    FilledTonalButton(onClick = click, Modifier.fillMaxWidth(), enabled = ready, shape = Corners.pill, contentPadding = inside) {
+                        Text(stringResource(R.string.add_all_to_tray), textAlign = TextAlign.Center)
+                    }
+                }
+            },
+        ) {
+            Spacer(Modifier.height(1.dp).bringIntoViewRequester(top))
+            if (apart) tabs()
+            Column(Modifier.fillMaxWidth().coachTarget("chart-controls").padding(top = 8.dp)) {
+                when (mode) {
+                    ChartMode.ORDERED -> {
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            SegmentedButton(!several, { fromSet = false; haptics.tick() }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.chart_from_base)) }
+                            SegmentedButton(several, { fromSet = true; haptics.tick() }, SegmentedButtonDefaults.itemShape(1, 2), enabled = set.size > 1) { Text(stringResource(R.string.chart_from_set)) }
+                        }
+                        if (several && set.size > RAMP_COLOURS) ToolNote(stringResource(R.string.chart_from_set_first, RAMP_COLOURS))
+                        StepCount(steps) { steps = it; haptics.tick() }
+                        OptionRow(stringResource(R.string.chart_direction), stringResource(if (darkFirst) R.string.chart_dark_first else R.string.chart_light_first)) { open(ChartSheet.DIRECTION) }
+                        OptionRow(valuesTitle, stringResource(R.string.chart_lightness, chartLightness(colours.first()), chartLightness(colours.last()))) { open(ChartSheet.VALUES) }
+                    }
+                    ChartMode.TWO_SIDED -> {
+                        EndRow(Modifier.padding(horizontal = 16.dp)) {
+                            EndSwatch(stringResource(R.string.chart_low), low, Modifier.weight(1f)) { edit("low") }
+                            EndSwatch(stringResource(R.string.chart_middle), middle, Modifier.weight(1f)) { edit("middle") }
+                            EndSwatch(stringResource(R.string.chart_high), high, Modifier.weight(1f)) { edit("high") }
+                        }
+                        StepCount(steps) { steps = it; haptics.tick() }
+                        val centre = when (middle) {
+                            LIGHT_MIDDLE -> stringResource(R.string.chart_middle_light)
+                            DARK_MIDDLE -> stringResource(R.string.chart_middle_dark)
+                            else -> stringResource(R.string.chart_middle_own, Formats.Hex.write(middle))
+                        }
+                        OptionRow(stringResource(R.string.chart_ends), stringResource(if (matched) R.string.chart_ends_matched else R.string.chart_ends_own, centre)) { open(ChartSheet.ENDS) }
+                        OptionRow(valuesTitle, stringResource(R.string.chart_lightness_arms, chartLightness(colours.first()), chartLightness(middle), chartLightness(colours.last()))) { open(ChartSheet.VALUES) }
+                    }
+                    ChartMode.CATEGORIES -> {
+                        CountRow(stringResource(R.string.chart_colours), count, ChartColours.MIN_CATEGORIES..ChartColours.MAX_CATEGORIES) { count = it; keepLocked(); haptics.tick() }
+                        FilledTonalButton(
+                            onClick = { haptics.click(); seed++; keepLocked() },
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            enabled = !searching && (0 until count).any { it !in locked }, shape = Corners.pill,
+                        ) { Text(stringResource(R.string.chart_new)) }
+                        VerdictRow(spread, searching) { open(ChartSheet.APART) }
+                        OptionRow(valuesTitle, stringResource(R.string.chart_locked_n, (0 until count).count { it in locked }, count)) { open(ChartSheet.VALUES) }
+                    }
+                    ChartMode.BETWEEN -> {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                            // Their words keep to the outer sides, clear of the swap button.
+                            EndRow {
+                                EndSwatch(stringResource(R.string.chart_start), first, Modifier.weight(1f), PaddingValues(start = 12.dp, top = 12.dp, end = 28.dp, bottom = 12.dp)) { edit("from") }
+                                EndSwatch(stringResource(R.string.chart_end), last, Modifier.weight(1f), PaddingValues(start = 28.dp, top = 12.dp, end = 12.dp, bottom = 12.dp), Alignment.End) { edit("to") }
+                            }
+                            FilledTonalIconButton(onClick = {
+                                haptics.click()
+                                fromText = writeColour(last); toText = writeColour(first)
+                            }) { Icon(Icons.Outlined.SwapHoriz, stringResource(R.string.swap)) }
+                        }
+                        StepCount(steps) { steps = it; haptics.tick() }
+                        OptionRow(stringResource(R.string.chart_path), stringResource(PATHS.first { it.first == path }.second)) { open(ChartSheet.PATH) }
+                        OptionRow(
+                            valuesTitle,
+                            if (made.moved.isEmpty()) stringResource(R.string.chart_moved_none) else stringResource(R.string.chart_moved_n, made.moved.size, colours.size),
+                            lead = if (made.moved.isEmpty()) null else ({ Icon(Icons.Outlined.Compress, null) }),
+                        ) { open(ChartSheet.VALUES) }
+                    }
+                    ChartMode.LIBRARY -> {
+                        if (scheme == null) {
+                            NoScheme { onlyText = ""; haptics.click() }
+                        } else SchemeRow(schemes, scheme, n) { schemeName = it.name; haptics.tick() }
+                        CountRow(stringResource(R.string.chart_classes), n, BrewerScheme.FEWEST..most) { classes = it; haptics.tick() }
+                        val shownAs = listOf(stringResource(TYPES.first { it.first == type }.second)) + only.map { stringResource(it.label) }
+                        OptionRow(stringResource(R.string.chart_shown), shownAs.joinToString(", ")) { open(ChartSheet.SHOWN) }
+                        if (spread != null) VerdictRow(spread, searching = false) { open(ChartSheet.APART) }
+                        if (scheme != null) {
+                            val good = ChartRating.entries.filter { it.of(scheme, n) == BrewerRating.YES }.map { stringResource(it.label) }
+                            OptionRow(valuesTitle, if (good.isEmpty()) stringResource(R.string.chart_rated_none) else good.joinToString(", ")) { open(ChartSheet.VALUES) }
+                        }
                     }
                 }
             }
         }
-        Column(Modifier.fillMaxSize()) {
-            SecondaryScrollableTabRow(mode.ordinal, Modifier.coachTarget("chart-modes"), edgePadding = 12.dp) {
-                for (m in ChartMode.entries) Tab(mode == m, { haptics.tick(); modeId = m.id }, text = { Text(stringResource(m.label)) })
+    }
+
+    val close = { sheetName = null }
+    when (ChartSheet.entries.firstOrNull { it.name == sheetName }) {
+        null -> Unit
+        ChartSheet.DIRECTION -> OptionSheet(stringResource(R.string.chart_direction), close) {
+            val lightFirst = if (darkFirst) colours.reversed() else colours
+            Column(Modifier.selectableGroup()) {
+                ChartChoice(stringResource(R.string.chart_light_first), !darkFirst, lightFirst) { darkFirst = false; haptics.tick(); close() }
+                ChartChoice(stringResource(R.string.chart_dark_first), darkFirst, lightFirst.reversed()) { darkFirst = true; haptics.tick(); close() }
             }
-            // Each mode opens at its top, not where the last one was scrolled to.
-            key(mode) {
-                // With room beside them, the sample charts stay in view while the controls and the list scroll.
-                if (LocalRoom.current.split) {
-                    SidePanes(Modifier.weight(1f), main = {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { samples() }
-                    }) {
-                        Spacer(Modifier.height(8.dp))
-                        controls()
-                        list()
-                        Spacer(Modifier.height(24.dp))
-                    }
-                } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp)) {
-                    Centred(max = 720.dp) { Column { controls(); samples(); list() } }
+        }
+        // This one stays open, since its two options work together.
+        ChartSheet.ENDS -> OptionSheet(stringResource(R.string.chart_ends), close, preview = { ChartPreview(colours) }) {
+            Column(Modifier.selectableGroup()) {
+                ChartChoice(stringResource(R.string.chart_middle_light), middle == LIGHT_MIDDLE, remember(low, high, steps, matched) { ChartColours.diverging(low, LIGHT_MIDDLE, high, steps, matched) }) { middleText = ""; haptics.tick() }
+                ChartChoice(stringResource(R.string.chart_middle_dark), middle == DARK_MIDDLE, remember(low, high, steps, matched) { ChartColours.diverging(low, DARK_MIDDLE, high, steps, matched) }) { middleText = writeColour(DARK_MIDDLE); haptics.tick() }
+            }
+            // One switch, label and all: the row is what a screen reader and a tap both toggle.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(matched, role = Role.Switch) { matched = it; haptics.tick() }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.chart_matched), Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.titleSmall)
+                Switch(matched, null)
+            }
+        }
+        ChartSheet.PATH -> OptionSheet(stringResource(R.string.chart_path), close) {
+            Column(Modifier.selectableGroup()) {
+                for ((p, label) in PATHS) {
+                    val ramp = remember(first, last, steps, p) { ChartColours.between(first, last, steps, p).map { it.colour } }
+                    ChartChoice(stringResource(label), path == p, ramp) { pathName = p.name; haptics.tick(); close() }
                 }
             }
+        }
+        ChartSheet.SHOWN -> OptionSheet(stringResource(R.string.chart_shown), close, preview = if (colours.isEmpty()) null else ({ ChartPreview(colours) })) {
+            if (scheme == null) NoScheme { onlyText = ""; haptics.click() }
+            ToolHeading(R.string.chart_type)
+            ChartChips { for ((t, label) in TYPES) ChartChip(label, type == t) { typeName = t.name; haptics.tick() } }
+            ToolHeading(R.string.chart_only)
+            ChartChips {
+                for (r in ChartRating.entries) ChartChip(r.label, r in only) {
+                    onlyText = (if (r in only) only - r else only + r).joinToString(",") { it.name }
+                    haptics.tick()
+                }
+            }
+        }
+        ChartSheet.APART -> OptionSheet(stringResource(R.string.chart_apart), close) { ChartApart(colours, spread.takeIf { !searching }) }
+        ChartSheet.VALUES -> OptionSheet(valuesTitle, close) {
+            if (mode == ChartMode.LIBRARY && scheme != null) {
+                ToolHeading(R.string.chart_ratings)
+                for (r in ChartRating.entries) ChartRatingRow(stringResource(r.label), r.of(scheme, n))
+                ToolHeading(R.string.chart_values)
+            }
+            ChartValueList(colours, marks, places) { close(); haptics.click(); host.openDetail(it) }
+        }
+        ChartSheet.CREDIT -> OptionSheet(stringResource(R.string.chart_brewer), close) {
+            for (words in listOf(R.string.chart_brewer_what, R.string.chart_credit)) Text(stringResource(words), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 
@@ -503,160 +615,74 @@ fun ChartScreen(onBack: () -> Unit) {
     CollectedEffect("chart-") { key, c -> put(key.removePrefix("chart-"), c) }
 }
 
-/** Chips and buttons that go on to another line when they run out of room, as they do in a large font. */
 @Composable
-private fun Chips(content: @Composable () -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
-}
+private fun StepCount(steps: Int, onChange: (Int) -> Unit) =
+    CountRow(stringResource(R.string.chart_colours), steps, ChartColours.MIN_STEPS..ChartColours.MAX_STEPS, onChange = onChange)
 
+/** The colours a ramp is made from, touching. */
 @Composable
-private fun StepsSlider(steps: Int, onChange: (Int) -> Unit) =
-    CountSlider(steps, ChartColours.MIN_STEPS..ChartColours.MAX_STEPS, stringResource(R.string.steps_n, steps), onChange)
-
-/** A slider for a whole number. It says [said] itself; left alone it would read a percentage. */
-@Composable
-private fun CountSlider(value: Int, range: IntRange, said: String, onChange: (Int) -> Unit) {
-    val haptics = rememberHaptics()
-    val name = stringResource(R.string.chart_count_name)
-    Text(said, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
-    Slider(
-        value.toFloat(),
-        { v -> val next = v.roundToInt(); if (next != value) { haptics.detent(); onChange(next) } },
-        Modifier.padding(horizontal = 16.dp).semantics { contentDescription = name; stateDescription = said },
-        valueRange = range.first.toFloat()..range.last.toFloat(),
-        steps = range.last - range.first - 1,
-    )
+private fun EndRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val shape = SquircleShape(16.dp)
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Max).clip(shape).border(1.dp, Color.Black.copy(alpha = 0.12f), shape), content = content)
 }
 
 /** One end of a ramp, or its middle, on its own colour: tap to choose another. */
 @Composable
-private fun EndButton(label: String, colour: Colour, modifier: Modifier, onTap: () -> Unit) {
+private fun EndSwatch(
+    label: String,
+    colour: Colour,
+    modifier: Modifier,
+    padding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+    side: Alignment.Horizontal = Alignment.Start,
+    onTap: () -> Unit,
+) {
     val fill by animateColorAsState(colour.shown(), LocalMotion.current.glide(), label = "end")
     val ink = contentOn(fill)
     // Which end, then the colour: the value alone would not say which it is.
     val said = stringResource(R.string.chart_end_said, label, spoken(LocalHost.current.prefs, colour, nameOf(colour)))
     Column(
-        modifier.fillMaxHeight().heightIn(min = 72.dp).clip(SquircleShape(16.dp)).background(fill)
-            .border(1.dp, Color.Black.copy(alpha = 0.12f), SquircleShape(16.dp))
+        modifier.fillMaxHeight().heightIn(min = 64.dp).background(fill)
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.lab_set_change), onClick = onTap)
             .semantics { contentDescription = said }
-            .padding(12.dp),
+            .padding(padding),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = side,
     ) {
         Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = ink)
-        Text(Formats.Hex.write(colour), Modifier.padding(top = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = ink)
+        Text(Formats.Hex.write(colour), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = ink)
     }
 }
 
-/**
- * One colour of the list: its place, its hex, and a [note] on it, such as that it was moved into
- * sRGB, which also gets a sign when [warn]. A tap opens its details. [trailing] adds buttons, in the ink it is given.
- */
+/** Whether every two categories can be told apart, read out when it changes. The rest is a tap away. */
 @Composable
-private fun ColourRow(place: Int, colour: Colour, note: String? = null, warn: Boolean = false, trailing: @Composable (Color) -> Unit = {}) {
-    val host = LocalHost.current
-    val fill by animateColorAsState(colour.shown(), LocalMotion.current.glide(), label = "chart-colour")
-    val ink = contentOn(fill)
-    val hex = Formats.Hex.write(colour)
-    val said = stringResource(R.string.chart_place_said, place + 1, spoken(host.prefs, colour, nameOf(colour)))
-    val spot = rememberFlightSpot()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).flightSwatch(spot, 0.dp).flightPress(spot, colour).background(fill)
-            .clickable(onClickLabel = stringResource(R.string.open_details)) { host.openDetail(colour) }
-            .padding(start = 16.dp)
-            .semantics { contentDescription = said; if (note != null) stateDescription = note },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("${place + 1}", Modifier.padding(end = 16.dp).widthIn(min = 20.dp), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = ink)
-        Column(Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 4.dp)) {
-            Text(hex, Modifier.flightLabel(spot, hex, ink), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = ink)
-            if (note != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (warn) Icon(Icons.Outlined.Warning, null, Modifier.padding(end = 4.dp).size(16.dp), tint = ink)
-                Text(note, style = MaterialTheme.typography.labelSmall, color = ink)
+private fun VerdictRow(spread: Spread?, searching: Boolean, onClick: () -> Unit) {
+    val cc = LocalChromaColors.current
+    val pairs = remember(spread) { spread?.clashes()?.distinctBy { it.first to it.second }?.size }
+    val working = searching || pairs == null
+    val text = when {
+        searching || pairs == null -> stringResource(R.string.working)
+        pairs == 0 -> stringResource(R.string.chart_apart_all)
+        else -> pluralStringResource(R.plurals.chart_apart_alike, pairs, pairs)
+    }
+    OptionRow(
+        stringResource(R.string.chart_apart), text,
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        lead = {
+            when {
+                working -> Icon(Icons.Outlined.HourglassEmpty, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                pairs == 0 -> Icon(Icons.Outlined.Check, null, tint = cc.pass)
+                else -> Icon(Icons.Outlined.Warning, null, tint = cc.warn)
             }
-        }
-        trailing(ink)
-    }
-}
-
-/** The smallest difference in the set, read out when a search is done. */
-@Composable
-private fun SmallestLine(spread: Spread?, searching: Boolean) {
-    val gap = spread?.smallest
-    val working = stringResource(R.string.working)
-    val text = if (searching || gap == null) working else stringResource(R.string.chart_smallest, deText(gap.de2000), gap.first + 1, gap.second + 1, visionName(gap.vision))
-    // "ΔE" is read out as a symbol, so it is said in words.
-    val said = if (searching || gap == null) working else stringResource(R.string.chart_smallest_said, deText(gap.de2000), gap.first + 1, gap.second + 1, visionName(gap.vision))
-    Text(
-        text,
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = said },
-        style = MaterialTheme.typography.bodyMedium,
+        },
+        onClick = onClick,
     )
 }
 
-/** For each kind of vision, the colours as it sees them and the closest two. */
+/** Says no scheme passes the ratings chosen, and clears them. There is always one without them. */
 @Composable
-private fun Apart(colours: List<Colour>, spread: Spread) {
-    val host = LocalHost.current
-    ToolHeading(R.string.chart_apart)
-    ToolNote(stringResource(R.string.chart_apart_note))
-    for (v in ChartColours.VISIONS) {
-        val gap = spread.smallest(v) ?: continue
-        val seen = remember(colours, v) { colours.map { Vision.simulate(it, v) } }
-        val names = seen.map { spoken(host.prefs, it, nameOf(it)) }.joinToString(", ")
-        val said = stringResource(R.string.chart_closest_said, visionName(v), gap.first + 1, gap.second + 1, deText(gap.de2000), names)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = said }) {
-            Text(visionName(v), style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.padding(vertical = 4.dp).fillMaxWidth().heightIn(min = 36.dp).clip(SquircleShape(12.dp)).height(IntrinsicSize.Max)) {
-                seen.forEachIndexed { i, c ->
-                    // Already as that vision sees it, so the preview over the whole app is left off here.
-                    val fill = c.toCompose()
-                    Box(Modifier.weight(1f).fillMaxHeight().background(fill).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        Text("${i + 1}", style = MaterialTheme.typography.labelSmall, color = contentOn(fill), maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-            Text(stringResource(R.string.chart_closest, gap.first + 1, gap.second + 1, deText(gap.de2000)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** The pairs that clash, each with the kinds of vision they clash for, or a line saying there are none. */
-@Composable
-private fun Clashes(colours: List<Colour>, spread: Spread) {
-    val cc = LocalChromaColors.current
-    val clashes = remember(spread) { spread.clashes().groupBy { it.first to it.second } }
-    val below = ChartColours.CLASH.roundToInt()
-    ToolHeading(R.string.chart_clash)
-    if (clashes.isEmpty()) {
-        SaidNote(stringResource(R.string.chart_clash_none, below), stringResource(R.string.chart_clash_none_said, below))
-        return
-    }
-    for ((pair, gaps) in clashes) {
-        val (i, j) = pair
-        val name = stringResource(R.string.chart_clash_pair, i + 1, j + 1)
-        val lines = gaps.map { stringResource(R.string.chart_clash_seen, visionName(it.vision), deText(it.de2000)) }
-        val said = gaps.map { stringResource(R.string.chart_clash_seen_said, visionName(it.vision), deText(it.de2000)) }
-        val all = (listOf(name) + said).joinToString(". ")
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = all },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Warning, null, Modifier.size(20.dp), tint = cc.warn)
-            Box(Modifier.padding(start = 12.dp).size(28.dp).clip(SquircleShape(8.dp)).background(colours[i].shown()))
-            Box(Modifier.padding(start = 4.dp).size(28.dp).clip(SquircleShape(8.dp)).background(colours[j].shown()))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(name, style = MaterialTheme.typography.titleSmall)
-                for (line in lines) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-    SaidNote(stringResource(R.string.chart_clash_note, below), stringResource(R.string.chart_clash_note_said, below))
-}
-
-/** A [ToolNote] with a sign in it that a screen reader would read badly, so it says [said] instead. */
-@Composable
-private fun SaidNote(text: String, said: String) {
-    Text(text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics { contentDescription = said }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun NoScheme(onClear: () -> Unit) {
+    ToolNote(stringResource(R.string.chart_none_match))
+    TextButton(onClick = onClear, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.chart_clear)) }
 }
 
 /** The schemes to choose from, side by side. The chosen one has a thicker edge and a bold name. */
@@ -672,26 +698,10 @@ private fun SchemeRow(schemes: List<BrewerScheme>, chosen: BrewerScheme, n: Int,
                     .selectable(on, role = Role.RadioButton) { onPick(s) }
                     .padding(8.dp),
             ) {
-                // Read from the start edge, as the list below it is.
+                // Read from the start edge, as the colours under the chart are.
                 ColourStrip(s.colours(n).orEmpty(), Modifier.size(96.dp, 28.dp).clip(SquircleShape(8.dp)))
                 Text(s.name, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium))
             }
         }
-    }
-}
-
-/** One of ColorBrewer's ratings, as a sign and a word. */
-@Composable
-private fun RatingRow(label: String, rating: BrewerRating) {
-    val cc = LocalChromaColors.current
-    val (icon, word, tint) = when (rating) {
-        BrewerRating.YES -> Triple(Icons.Outlined.Check, R.string.chart_yes, cc.pass)
-        BrewerRating.MAYBE -> Triple(Icons.Outlined.Warning, R.string.chart_maybe, cc.warn)
-        BrewerRating.NO -> Triple(Icons.Outlined.Close, R.string.chart_no, cc.fail)
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(20.dp), tint = tint)
-        Text(label, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(word), style = MaterialTheme.typography.labelLarge)
     }
 }

@@ -42,9 +42,9 @@
 
     <!-- Vision -->
     <string name="guide_vision_what">Shows your colours as people with each common kind of colour blindness see them, and warns about pairs that become hard to tell apart.</string>
-    <string name="guide_vision_1">The top row is your colours as they are; the row under it is how they look with the kind chosen above.</string>
-    <string name="guide_vision_2">Severity covers milder forms. Most people with colour blindness are partly, not fully, affected.</string>
-    <string name="guide_vision_3">Turn on the preview everywhere to see the whole app that way. A bar at the bottom of the screen says while it is on, with a button to turn it off.</string>
+    <string name="guide_vision_1">The top row is your colours as most people see them. Each row below is one type of colour blindness.</string>
+    <string name="guide_vision_2">Strength covers milder forms, except No colour. Most people with colour blindness are partly affected.</string>
+    <string name="guide_vision_3">See it outside this screen shows one type across this app or the phone, at full strength. A bar or notification turns it off.</string>
 
     <!-- Compare -->
     <string name="guide_gamut_what">Shows which colours a screen can make. Lightness, chroma and hue make a space of three directions; each graph is one flat cut through it, taken at the colour in Pick.</string>
@@ -58,12 +58,12 @@
 
     <!-- Gradient -->
     <string name="guide_gradient_what">Builds CSS gradients with any number of colours, and gives you the code.</string>
-    <string name="guide_gradient_1">Tap the bar or Add stop to add a colour; drag a stop to move it; tap a stop, then its swatch, to change its colour.</string>
-    <string name="guide_gradient_midpoints">The diamonds under the bar are midpoints: where two neighbouring colours are mixed half and half. Drag one towards a stop to make that colour give way sooner.</string>
+    <string name="guide_gradient_1">Tap the bar or + to add a colour, and drag a stop to move it. Tap its swatch below to recolour it, or its name for its exact position, Duplicate, Space evenly and Reverse.</string>
+    <string name="guide_gradient_midpoints">The diamonds under the bar are midpoints: where two neighbouring colours are mixed half and half. Drag one towards a stop to make that colour give way sooner. Double-tap one to centre it.</string>
     <string name="guide_gradient_hard">For a hard edge, put two stops in the same place: duplicate a stop and change the copy\'s colour. Start from shows hard edges, stripes, a glow and more, made from your colours.</string>
-    <string name="guide_gradient_2">Pick the shape: linear, radial or conic, with repeating versions. The settings under it match CSS\'s own.</string>
+    <string name="guide_gradient_2">Choose linear, radial or conic, then drag the picture to point it or move its centre. Shape has CSS\'s settings. Repeating turns the stops into a repeating stripe.</string>
     <string name="guide_gradient_3">Blending sets how the colours mix between stops. sRGB is what browsers use for plain colours; OKLab keeps the middle bright and even.</string>
-    <string name="guide_gradient_4">The samples show the gradient on a button, a card and text before you copy the code.</string>
+    <string name="guide_gradient_4">Try it on shows a card, a button and text. Code has CSS, Tailwind, Compose, SVG and a PNG.</string>
 
     <!-- Mesh -->
     <string name="guide_mesh_what">A mesh gradient: a grid of points, each with its own colour, blending smoothly into each other.</string>
@@ -144,19 +144,19 @@
     <string name="coach_play_ground_title">Neutrals</string>
     <string name="coach_play_ground_body">How light or dark the page sits and which way its greys lean. Pure white and black are here too, for a stark look or an OLED theme.</string>
     <string name="coach_grad_stop_title">This stop</string>
-    <string name="coach_grad_stop_body">The stop you chose. Tap its swatch to change the colour; the arrows step to the stops either side. Duplicate it to make a hard edge, or set its exact position and midpoint with the sliders.</string>
+    <string name="coach_grad_stop_body">Tap the swatch to recolour this stop, or its name for more. + adds a stop; the bin removes this one.</string>
     <string name="coach_grad_presets_title">Start from</string>
-    <string name="coach_grad_presets_body">Ready-made gradients in your own colours: a hard edge, stripes, a glow, a colour wheel and a fade. Tap one, then change anything.</string>
+    <string name="coach_grad_presets_body">Try gradients made from your colours, or saved ones. Your gradient goes back.</string>
     <string name="coach_grad_kind_title">Shape</string>
     <string name="coach_grad_kind_body">Linear runs in a straight line, radial spreads out from a centre and conic sweeps round it like a clock hand.</string>
     <string name="coach_grad_shape_title">Shape settings</string>
-    <string name="coach_grad_shape_body">The angle for linear and conic, or the circle and size words for radial. Turn on Repeating to make the stops into stripes.</string>
-    <string name="coach_grad_space_title">Mix in</string>
-    <string name="coach_grad_space_body">How the colours blend between stops. sRGB is what browsers do by default; OKLab keeps the middle from going grey.</string>
-    <string name="coach_grad_samples_title">In use</string>
-    <string name="coach_grad_samples_body">The gradient on a button, a card and a heading, so you can judge it where it would go.</string>
+    <string name="coach_grad_shape_body">Angle, centre, size and repeating.</string>
+    <string name="coach_grad_space_title">Blending</string>
+    <string name="coach_grad_space_body">See your stops mixed in every space, and choose one.</string>
+    <string name="coach_grad_samples_title">Try it on</string>
+    <string name="coach_grad_samples_body">See it on a card, a button and text. Tap again to go back.</string>
     <string name="coach_grad_code_title">Code</string>
-    <string name="coach_grad_code_body">Choose CSS, Tailwind, Compose or SVG, then tap the copy button. The menu at the top saves the gradient or shares it as a picture.</string>
+    <string name="coach_grad_code_body">Copy CSS, Tailwind, Compose or SVG, or share a PNG. Save is at the end.</string>
     <string name="coach_mesh_grid_title">Grid size</string>
     <string name="coach_mesh_grid_body">Three by three or four by four points. More points give you more places to bend the colour; changing starts a fresh mesh.</string>
     <string name="coach_mesh_colours_title">Point colours</string>
@@ -164,19 +164,17 @@
     <string name="coach_mesh_actions_title">Share and tidy</string>
     <string name="coach_mesh_actions_body">Share the mesh as a picture, shuffle its colours, straighten the points back into a grid, or start again from your colours.</string>
     <string name="coach_vision_kinds_title">Kind</string>
-    <string name="coach_vision_kinds_body">Tap one to see your colours as people with that kind of colour blindness do. Deutan, weak green, is the most common.</string>
-    <string name="coach_vision_severity_title">Severity</string>
+    <string name="coach_vision_kinds_body">See every type or choose one. Green-weak is the most common.</string>
+    <string name="coach_vision_severity_title">Strength</string>
     <string name="coach_vision_severity_body">Drag left for milder forms. Many people are only partly affected.</string>
     <string name="coach_vision_typical_title">As they are</string>
-    <string name="coach_vision_typical_body">Your colours as most people see them, to compare with the row under it.</string>
+    <string name="coach_vision_typical_body">Your colours as most people see them, to compare with the rows below.</string>
     <string name="coach_vision_seen_title">As seen</string>
-    <string name="coach_vision_seen_body">The same colours with the kind and severity you chose. Look for neighbours that now look alike.</string>
-    <string name="coach_vision_clash_title">Hard to tell apart</string>
-    <string name="coach_vision_clash_body">Pairs that become too close to tell apart are listed here. Make them differ in lightness, or add a label or icon as well as colour.</string>
-    <string name="coach_vision_everywhere_title">Whole app</string>
-    <string name="coach_vision_everywhere_body">Turn on to see every screen of this app this way. A bar at the bottom lets you turn it off.</string>
-    <string name="coach_vision_phone_title">Whole phone</string>
-    <string name="coach_vision_phone_body">Shows every app this way using Android\'s own setting. It needs Shizuku or root, set up in Settings, System.</string>
+    <string name="coach_vision_seen_body">Your colours as each type sees them. Matching marks show which look alike.</string>
+    <string name="coach_vision_clash_title">Result</string>
+    <string name="coach_vision_clash_body">Tap to see pairs that look alike. Change their lightness, or add a label or icon.</string>
+    <string name="coach_vision_everywhere_title">Outside this screen</string>
+    <string name="coach_vision_everywhere_body">Show one type across this app or the whole phone. The phone needs setup.</string>
     <string name="coach_gamut_shown_title">Space and gamuts</string>
     <string name="coach_gamut_shown_body">Switch between OKLCH and CIE LCH, and choose which gamuts get an outline.</string>
     <string name="coach_gamut_graph_title">A cut through the space</string>
@@ -214,7 +212,7 @@
     <string name="coach_scale_kinds_title">Kind of scale</string>
     <string name="coach_scale_kinds_body">50 to 950 like Tailwind, tints towards white, shades towards black, tones towards grey, or steps that each reach a contrast ratio.</string>
     <string name="coach_scale_steps_title">The steps</string>
-    <string name="coach_scale_steps_body">Lightest at the top, darkest at the bottom, with your colour marked. Tap a step for its details.</string>
+    <string name="coach_scale_steps_body">Lightest at the top, darkest at the bottom, with your colour marked. Tap a step for its details, or hold it for its transparent version.</string>
     <string name="coach_scale_save_title">Keep it</string>
     <string name="coach_scale_save_body">Save the whole scale as a palette in the library, or add every step to the tray.</string>
     <string name="coach_game_grid_title">The games</string>

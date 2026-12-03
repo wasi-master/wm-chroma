@@ -128,6 +128,17 @@ object Wiring {
         }
     }
 
+    /**
+     * Makes sure the settings and the session exist. Call before setContent. Both hold Compose
+     * state and may be made on another thread as the app starts; state made after the first
+     * composition has taken its snapshot cannot be read in it, and the app ended there. This
+     * waits for the thread already making them rather than making them twice.
+     */
+    fun ready(context: Context) {
+        prefs(context)
+        session(context)
+    }
+
     fun loadNames(context: Context) {
         if (names.value.size > 0) return
         val bytes = runCatching { context.assets.open("colornames.bin").use { it.readBytes() } }.getOrNull() ?: return

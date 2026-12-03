@@ -93,7 +93,14 @@ FILES = {
     PICK + "Bubble.kt": [],
     PICK + "GridPicker.kt": [],
     PICK + "WheelView.kt": [],
-    PICK + "ChannelSlider.kt": [],
+    PICK + "ChannelSlider.kt": [
+        # Escape already closes the field, and there is no on-screen keyboard to watch.
+        swap("    BackHandler { end(keep = false) }\n", ""),
+        swap("    val keyboard = WindowInsets.ime\n    val density = LocalDensity.current\n    LaunchedEffect(Unit) {\n        focus.requestFocus()\n"
+             "        // The first Back only hides the keyboard and never reaches the app, so its going is the sign.\n"
+             "        var up = false\n        snapshotFlow { keyboard.getBottom(density) > 0 }.collect { if (it) up = true else if (up) end(keep = false) }\n    }\n",
+             "    LaunchedEffect(Unit) { focus.requestFocus() }\n"),
+    ],
     PICK + "PlaneView.kt": [
         swap("if (android.os.Build.VERSION.SDK_INT >= 33) PlaneShader.make() else null", "PlaneShader.make()"),
         swap("g: PlaneShader): android.graphics.Paint {", "g: PlaneShader): Paint {"),
@@ -135,10 +142,11 @@ FILES = {
     APP + "ui/files/BrandIcons.kt": [],
     APP + "ui/lab/LabColours.kt": [],
     **{APP + f"ui/lab/{n}.kt": [] for n in (
-        "BlendTools", "ChartSamples", "ChartScreen", "CodeThemeScreen", "ContrastPartners", "ContrastScreen",
-        "DailyScreen", "FixClashes", "GameScreen", "GamutScreen", "Guides", "HarmonyScreen",
-        "LabReplace", "LabScreen", "LabTours", "MixScreen", "MoreGames", "PlaygroundDemos", "PlaygroundScreen", "PlaygroundShuffle",
-        "TrySheet", "VisionAll",
+        "BlendTools", "ChartSamples", "ChartScreen", "ChartSheets", "ChartStage", "CodeThemeScreen", "ContrastPartners", "ContrastScreen",
+        "DailyScreen", "FixClashes", "GameScreen", "GamutScreen", "GradientSheets", "GradientStage", "Guides", "HarmonyScreen",
+        "LabReplace", "LabScreen", "LabTours", "MixScreen", "MoreGames", "PinnedResult", "PlaygroundDemos", "PlaygroundScreen", "PlaygroundShuffle",
+        "ScaleScreen", "ToolParts", "TrySheet", "VisionAll", "VisionClashes", "VisionScreen",
+        "WallpaperSize",
     )},
     APP + "ui/lab/ColourChooser.kt": [
         # A photo and the screen; there is no live camera here.
@@ -182,8 +190,7 @@ FILES = {
         drop("    val context = LocalContext.current\n    val manager = remember(context)", "}\n\n/** A switch kept in the store"),
         swap("private fun rememberTouchExploration(): Boolean {\n", "private fun rememberTouchExploration(): Boolean {\n    return false\n"),
         swap("Math.floorMod(latest + step, 360)", "(latest + step).mod(360)"),
-        swap("Math.floorMod(round.hue.toInt() + 90 + Math.floorMod(seed, 180L).toInt(), 360)", "(round.hue.toInt() + 90 + seed.mod(180L).toInt()).mod(360)"),
-        swap("Math.floorMod(-Math.toDegrees(atan2(dy, dx).toDouble()).roundToInt(), 360)", "(-Math.toDegrees(atan2(dy, dx).toDouble()).roundToInt()).mod(360)"),
+        swap("Math.floorMod((hueAt(p) + beside).roundToInt(), 360)", "(hueAt(p) + beside).roundToInt().mod(360)"),
     ],
     APP + "ui/lab/GeneratorModes.kt": [],
     APP + "ui/lab/GeneratorScreen.kt": [
@@ -272,8 +279,8 @@ FILES = {
         swap("                OutlinedButton(onClick = { asking = true }, enabled = !busy, shape = Corners.pill) { Text(stringResource(R.string.wall_set)) }\n", ""),
         drop("    if (asking) WallpaperTargetDialog(", "\n}\n"),
     ],
-    APP + "ui/lab/ScaleScreen.kt": [
-        swap('if (turn == 0) "0" else "%+d".format(Locale.ROOT, turn)', 'if (turn == 0) "0" else (if (turn < 0) "" else "+") + turn'),
+    APP + "ui/lab/ScaleSheets.kt": [
+        swap('"‎%+d".format(Locale.ROOT, turn)', '"‎" + (if (turn < 0) "" else "+") + turn'),
     ],
     APP + "ui/lab/ThemeScreen.kt": [
         # The phone's own colours are set on a phone.
@@ -282,10 +289,14 @@ FILES = {
         swap("            if (SystemColours.supported) PhoneColours(if (fromSet) trio[0].toArgb() else seed, variant, fromSet)\n", ""),
         drop("/**\n * Hands the seed and style to the phone itself", "/** Common components drawn in [cs]"),
     ],
-    APP + "ui/lab/VisionScreen.kt": [
-        # The filter over every app is the phone's.
-        swap("            PhoneRow(kind)\n", ""),
-        end_at("/**\n * The same simulation over every app, through Android's own display daltonizer."),
+    APP + "ui/lab/VisionOutside.kt": [
+        # Only the app's own preview; the system's filter is the phone's.
+        swap("    var busy by mutableStateOf(false)\n    var refused by mutableStateOf(false)\n", ""),
+        drop("    val showing by PhoneFilter.showing.collectAsState()", "    val app = Kind.of(host.prefs[S.vision])"),
+        drop("    val phone = showing?.let {", "    val on = listOfNotNull("),
+        swap("        phone?.let { stringResource(R.string.vis_out_phone, visionShort(it)) },\n", ""),
+        swap("(phone ?: app)?.let(onKind)\n        state.refused = false\n", "app?.let(onKind)\n"),
+        drop("        val ready = rememberShellReady() || SecureSettings.direct(context)", "        ToolNote(stringResource(R.string.vis_out_full))"),
     ],
     APP + "ui/lab/WallpaperScreen.kt": [
         swap("import com.wasimaster.wmchroma.ui.common.png\n", ""),
@@ -356,6 +367,15 @@ FILES = {
     **{APP + f"ui/common/{n}.kt": [] for n in (
         "ChipRow", "Coach", "CodeBlock", "CopyRow", "Grids", "Menus", "Query", "Room", "SearchBar", "TabScaffold", "TrayPut", "Values",
     )},
+    APP + "ui/common/Folds.kt": [
+        # A computer's window has no hinge, so nothing parts it.
+        swap("fun rememberHinge(): Hinge? {\n", "fun rememberHinge(): Hinge? = null\n\n"),
+        drop("    val activity = LocalActivity.current ?: return null\n", "/** The [Room] for the Lab's tools"),
+        *(swap(f"import {n}\n", "") for n in (
+            "androidx.compose.runtime.collectAsState", "androidx.compose.runtime.getValue", "androidx.compose.runtime.remember",
+            "kotlinx.coroutines.flow.distinctUntilChanged", "kotlinx.coroutines.flow.map",
+        )),
+    ],
     # Shell.kt, for what the phone's shell access can do, is commonMain's.
     APP + "ui/common/Dialogs.kt": [
         # With no share sheet, the text goes to the clipboard, which says so.
@@ -534,13 +554,13 @@ MOVED = {
 }
 # Imports with nothing to import here, whatever file they are in.
 GONE = re.compile(
-    r"^import (android\.|androidx\.activity\.|androidx\.camera\.|androidx\.core\.|androidx\.annotation\.|com\.google\.zxing\."
+    r"^import (android\.|androidx\.activity\.|androidx\.camera\.|androidx\.core\.|androidx\.annotation\.|androidx\.window\.|com\.google\.zxing\."
     r"|androidx\.compose\.ui\.graphics\.(asAndroid\w+|nativeCanvas)$"
     r"|androidx\.compose\.ui\.window\.DialogWindowProvider$|androidx\.compose\.ui\.viewinterop\.AndroidView$"
     r"|androidx\.compose\.ui\.platform\.(LocalView|LocalConfiguration)$)"
 )
 # What no copy may still hold.
-LEFT = re.compile(r"\bandroidx\.annotation\.|\bjavaClass\b|::class\.java\b|\bandroid\.|\bjava\.|\bMath\.|(?<!date)(?<!now\(\))\.format\((?!com\.wasimaster)|nativeCanvas|asAndroid|\bBuild\.|LocalView\b|LocalConfiguration|\bR\.font|@RequiresApi|\bSystem\.|synchronized\(")
+LEFT = re.compile(r"\bandroidx\.annotation\.|\bandroidx\.window\.|\bWindowInfoTracker\b|\bFoldingFeature\b|\bjavaClass\b|::class\.java\b|\bandroid\.|\bjava\.|\bMath\.|(?<!date)(?<!now\(\))\.format\((?!com\.wasimaster)|nativeCanvas|asAndroid|\bBuild\.|LocalView\b|LocalConfiguration|\bR\.font|@RequiresApi|\bSystem\.|synchronized\(")
 
 
 # A call's argument up to its closing bracket, and what follows.

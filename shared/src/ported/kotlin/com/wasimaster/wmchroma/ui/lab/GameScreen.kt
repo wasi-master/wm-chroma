@@ -2,6 +2,20 @@
 package com.wasimaster.wmchroma.ui.lab
 
 import com.wasimaster.wmchroma.engine.platform.nowMillis
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.unit.IntOffset
+import com.wasimaster.wmchroma.ui.common.navMillis
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -176,37 +190,68 @@ enum class Game(val id: String, val title: Int, val summary: Int, val icon: andr
 fun GameScreen(onBack: () -> Unit) {
     var id by rememberSaveable { mutableStateOf<String?>(null) }
     val game = Game.entries.firstOrNull { it.id == id }
+    // Kept here, as the list itself goes while a game is open, so Back finds it where it was.
+    val list = rememberLazyGridState()
+    val motion = LocalMotion.current
+    val ms = navMillis(motion)
     com.wasimaster.wmchroma.compat.BackHandler(game != null) { id = null }
     LabScaffold(stringResource(game?.title ?: R.string.tool_game), onBack = { if (game != null) id = null else onBack() }, guide = GAME_GUIDE, tour = GAME_TOUR) {
-        when (game) {
-            null -> Hub { id = it.id }
-            Game.ORDER -> Column(Modifier.fillMaxSize()) { HueOrderGame() }
-            Game.HEX -> Column(Modifier.fillMaxSize()) { var level by rememberSaveable { mutableIntStateOf(0) }; Levels(level) { level = it }; GuessGame(level) }
-            Game.ODD -> OddOneOutGame()
-            Game.RGB -> RgbGuessGame()
-            Game.MEMORY -> MemoryModes()
-            Game.NAME -> NameItGame()
-            Game.LIGHTER -> LighterGame()
-            Game.COMPLEMENT -> ComplementGame()
-            Game.MIXGUESS -> MixGuessGame()
-            Game.MOSAIC -> MosaicGame()
-            Game.PAIRS -> PairsGame()
-            Game.RUSH -> RushGame()
-            Game.READABLE -> ReadableGame()
-            Game.DAILY_HEX -> DailyHexGame()
-            Game.MAKE_NAME -> MakeNameGame()
-            Game.SEAM -> SeamGame()
-            Game.WHEEL -> WheelGame()
+        AnimatedContent(
+            game, Modifier.fillMaxSize(), label = "game",
+            transitionSpec = {
+                // As the app's deeper screens open and close: a game in from the right over the
+                // list and back out to it, the list easing the other way. With motion reduced, a fade.
+                val opening = targetState != null
+                val move = tween<IntOffset>(ms, easing = FastOutSlowInEasing)
+                val change = if (opening) {
+                    val fade = fadeIn(tween(ms * 2 / 3, easing = LinearOutSlowInEasing))
+                    val under = fadeOut(tween(ms, easing = FastOutLinearInEasing), targetAlpha = 0.6f)
+                    if (motion.reduced) fade togetherWith under
+                    else (slideInHorizontally(move) { it / 4 } + fade) togetherWith (slideOutHorizontally(move) { -it / 12 } + under)
+                } else {
+                    val under = fadeIn(tween(ms, easing = LinearOutSlowInEasing), initialAlpha = 0.6f)
+                    val fade = fadeOut(tween(ms * 2 / 3, delayMillis = ms / 3, easing = FastOutLinearInEasing))
+                    if (motion.reduced) under togetherWith fade
+                    else (slideInHorizontally(move) { -it / 12 } + under) togetherWith (slideOutHorizontally(move) { it / 4 } + fade)
+                }
+                // The game stays above the list both ways.
+                change.apply { targetContentZIndex = if (opening) 1f else 0f }
+            },
+        ) { shown ->
+            // Its own backdrop, so the list does not show through a game on its way in or out.
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                when (shown) {
+                    // A second card tapped while the first one opens does nothing.
+                    null -> Hub(list) { if (id == null) id = it.id }
+                    Game.ORDER -> Column(Modifier.fillMaxSize()) { HueOrderGame() }
+                    Game.HEX -> Column(Modifier.fillMaxSize()) { var level by rememberSaveable { mutableIntStateOf(0) }; Levels(level) { level = it }; GuessGame(level) }
+                    Game.ODD -> OddOneOutGame()
+                    Game.RGB -> RgbGuessGame()
+                    Game.MEMORY -> MemoryModes()
+                    Game.NAME -> NameItGame()
+                    Game.LIGHTER -> LighterGame()
+                    Game.COMPLEMENT -> ComplementGame()
+                    Game.MIXGUESS -> MixGuessGame()
+                    Game.MOSAIC -> MosaicGame()
+                    Game.PAIRS -> PairsGame()
+                    Game.RUSH -> RushGame()
+                    Game.READABLE -> ReadableGame()
+                    Game.DAILY_HEX -> DailyHexGame()
+                    Game.MAKE_NAME -> MakeNameGame()
+                    Game.SEAM -> SeamGame()
+                    Game.WHEEL -> WheelGame()
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Hub(open: (Game) -> Unit) {
+private fun Hub(state: LazyGridState, open: (Game) -> Unit) {
     val lab = LocalHost.current.lab
     val exploring = touchExploring()
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        com.wasimaster.wmchroma.ui.common.TwoOrMore, Modifier.fillMaxSize().coachTarget("game-grid"),
+        com.wasimaster.wmchroma.ui.common.TwoOrMore, Modifier.fillMaxSize().coachTarget("game-grid"), state,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

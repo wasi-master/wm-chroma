@@ -17,12 +17,9 @@
     <string name="fewer">Fewer colors</string>
     <string name="more_colours">More colors</string>
     <string name="remove_colour">Remove color</string>
-    <string name="scale_note_tailwind">Lightness steps like Tailwind\'s, with the hue held fixed in OKLCH. The step nearest your color is your color.</string>
     <string name="contrast_need_two">Add at least two colors to the tray or choose a palette</string>
     <string name="vision_using_editor">The tray is empty, so these are the editor\'s color and its tetradic harmony.</string>
-    <string name="vision_ok">No two colors here become hard to tell apart.</string>
     <string name="vision_clash_help">Make these differ in lightness, or never use color as the only signal between them.</string>
-    <string name="vision_everywhere_sum">Draws every color in the app this way. A bar at the bottom says so while it is on, with a button to turn it off</string>
     <string name="compare_note">Tap a side to choose its color: pick one, take a saved one, or capture one.</string>
     <string name="diff_different">Two different colors</string>
 </resources>

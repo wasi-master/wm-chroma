@@ -104,6 +104,7 @@ import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.Swatch
 import com.wasimaster.wmchroma.ui.kit.dragSource
 import com.wasimaster.wmchroma.ui.kit.dropTarget
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.lab.CollectedEffect
 import com.wasimaster.wmchroma.ui.lab.ColourChooser
@@ -423,7 +424,7 @@ private fun SwatchCell(
     val said = spoken(host.prefs, s.colour, nameOf(s.colour))
     val openLabel = stringResource(R.string.open_details)
     val optionsLabel = stringResource(R.string.colour_options)
-    // The swatch and its hex both fly into the detail sheet's header.
+    // The swatch and its hex fly into the detail sheet's header, and its name when the header says the same.
     val spot = rememberFlightSpot()
     val ink = LocalContentColor.current
     // One stop for a screen reader: the colour as the settings ask, then its own name, with the
@@ -479,7 +480,7 @@ private fun SwatchCell(
             ))
         }
         Text(hex, Modifier.padding(top = 4.dp).flightLabel(spot, hex, ink).clearAndSetSemantics { text = AnnotatedString(said) }, style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace), maxLines = 1)
-        if (s.name.isNotEmpty()) Text(s.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (s.name.isNotEmpty()) Text(s.name, Modifier.flightName(spot, s.name, MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (naming) NameDialog(stringResource(R.string.swatch_rename), s.name, { naming = false }) { naming = false; host.write { host.store.renameSwatch(s.id, it.trim()) } }
 }

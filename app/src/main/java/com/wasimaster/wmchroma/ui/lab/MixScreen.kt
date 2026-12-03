@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.ui.kit.flightPress
 import com.wasimaster.wmchroma.ui.kit.flightLabel
@@ -53,7 +54,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -182,17 +182,28 @@ fun MixScreen(onBack: () -> Unit) {
                     paintRows()
                     Spacer(Modifier.height(32.dp))
                 }
-            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
-                    Column {
-                        if (page == 0) {
-                            BigResult(result, Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 150.dp).coachTarget("mix-result"))
+            } else if (page == 0) {
+                // Small, the mix has room for its hex and its name on a line each, and the space round them.
+                val text = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val least = 64.dp + 56.dp * text
+                PinnedResult(
+                    result = {
+                        com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
+                            BigResult(result, Modifier.padding(16.dp).fillMaxSize().coachTarget("mix-result"))
+                        }
+                    },
+                    heights = ResultHeights(full = maxOf(182.dp, least + 20.dp * text), least = least),
+                ) {
+                    com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) {
+                        Column {
                             modeRow()
                             ToolNote(stringResource(if (asLight) R.string.mix_light_note else R.string.mix_paint_note))
                             paintRows()
-                        } else match()
+                        }
                     }
                 }
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { match() } }
             }
             }
         }
@@ -233,7 +244,7 @@ private fun BigResult(c: Colour?, modifier: Modifier) {
         if (c == null) Text(stringResource(R.string.mix_nothing), Modifier.clearAndSetSemantics {}, color = ink, style = MaterialTheme.typography.bodyLarge)
         else {
             Text(Formats.Hex.write(c), Modifier.flightLabel(spot, Formats.Hex.write(c), ink).clearAndSetSemantics {}, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
-            Text(name ?: Describe.plain(c), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
+            Text(name ?: Describe.plain(c), Modifier.flightName(spot, name ?: Describe.plain(c), ink.copy(alpha = 0.85f)).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
         }
     }
 }

@@ -13,6 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) take(intent)
+        Wiring.ready(this)
         setContent {
             AppRoot()
             KeyboardPickLink(this)

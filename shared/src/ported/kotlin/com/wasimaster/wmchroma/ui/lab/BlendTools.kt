@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,19 +29,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +65,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import com.wasimaster.wmchroma.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.error
@@ -91,6 +86,7 @@ import com.wasimaster.wmchroma.engine.mix.CssGradient
 import com.wasimaster.wmchroma.engine.mix.Ease
 import com.wasimaster.wmchroma.engine.mix.EaseKind
 import com.wasimaster.wmchroma.engine.mix.GradientStop
+import com.wasimaster.wmchroma.engine.mix.HuePath
 import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.ChipRow
 import com.wasimaster.wmchroma.ui.common.nameOf
@@ -111,7 +107,7 @@ import kotlinx.coroutines.withContext
 // What the gradient editor and the Generator's path share, and the parts of the gradient editor
 // that stand on their own: easing, the scene behind a scrim, and the spaces side by side.
 
-private fun labelOf(kind: EaseKind): Int = when (kind) {
+internal fun easeName(kind: EaseKind): Int = when (kind) {
     EaseKind.IN -> R.string.bl_ease_in
     EaseKind.OUT -> R.string.bl_ease_out
     EaseKind.IN_OUT -> R.string.bl_ease_in_out
@@ -147,7 +143,7 @@ internal fun EaseChips(chosen: EaseKind?, kinds: List<EaseKind?>, none: Int, pad
         for (kind in kinds) {
             val on = kind == chosen
             FilterChip(
-                on, { if (!on) { haptics.tick(); onPick(kind) } }, label = { Text(stringResource(if (kind == null) none else labelOf(kind))) },
+                on, { if (!on) { haptics.tick(); onPick(kind) } }, label = { Text(stringResource(if (kind == null) none else easeName(kind))) },
                 leadingIcon = {
                     if (on) Icon(Icons.Outlined.Check, null, Modifier.size(FilterChipDefaults.IconSize))
                     else CurveGlyph(kind?.curve, Modifier.size(FilterChipDefaults.IconSize))
@@ -160,27 +156,19 @@ internal fun EaseChips(chosen: EaseKind?, kinds: List<EaseKind?>, none: Int, pad
 /** How one gap blends, with its curve to see, and to bend when it is a custom one. Null is linear, which leaves the gap to its midpoint. */
 @Composable
 internal fun GapEase(ease: Ease?, onChange: (Ease?) -> Unit) {
-    Text(stringResource(R.string.bl_ease_title), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
-    EaseChips(ease?.kind, listOf<EaseKind?>(null) + EaseKind.entries, R.string.bl_ease_linear, padding = 0.dp) { kind ->
+    EaseChips(ease?.kind, listOf<EaseKind?>(null) + EaseKind.entries, R.string.bl_ease_linear, padding = 16.dp) { kind ->
         // Custom starts on the curve already there, so nothing changes until it is bent.
         onChange(if (kind == null) null else if (kind == EaseKind.CUSTOM && ease != null) Ease(kind, ease.curve) else Ease(kind))
     }
     if (ease != null) {
         val custom = ease.kind == EaseKind.CUSTOM
         val bend: (Bezier) -> Unit = { onChange(Ease(EaseKind.CUSTOM, it)) }
-        CurveBox(ease.curve, Modifier.padding(top = 8.dp).widthIn(max = if (custom) 264.dp else 112.dp).fillMaxWidth(), if (custom) bend else null)
-        if (custom) {
-            CurveNumbers(ease.curve, bend)
-            Note(R.string.bl_curve_reading)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            CurveBox(ease.curve, Modifier.widthIn(max = if (custom) 264.dp else 144.dp).fillMaxWidth(), if (custom) bend else null)
+            if (custom) CurveNumbers(ease.curve, bend)
         }
+        if (custom) ToolNote(stringResource(R.string.bl_curve_reading))
     }
-    Note(if (ease == null) R.string.bl_ease_note_linear else R.string.bl_ease_note_eased)
-}
-
-/** A line of help inside a panel, which has its own margins. */
-@Composable
-private fun Note(text: Int) {
-    Text(stringResource(text), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**
@@ -330,15 +318,23 @@ internal fun Scenery(modifier: Modifier) {
     }
 }
 
-/** Light text over the [Scenery], at whichever of the top and bottom [g] covers more. */
+/** Light text over the [Scenery], at whichever of the top and bottom [g] covers more, and no more of it than fits. */
 @Composable
 internal fun SceneWords(g: CssGradient) {
-    val bottom = remember(g) { g.colourAt(g.positionAt(0.35, 0.85, 1.4, 1.0)).alpha >= g.colourAt(g.positionAt(0.35, 0.15, 1.4, 1.0)).alpha }
     val ink = Color(0xFFFAFBFC)
-    Box(Modifier.fillMaxSize(), contentAlignment = if (bottom) Alignment.BottomStart else Alignment.TopStart) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.bl_scene_title), color = ink, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.bl_scene_body), color = ink, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth < 1.dp || maxHeight < 1.dp) return@BoxWithConstraints
+        val wide = (maxWidth / maxHeight).toDouble()
+        val bottom = remember(g, wide) {
+            g.colourAt(g.positionAt(wide / 4, 0.85, wide, 1.0)).alpha >= g.colourAt(g.positionAt(wide / 4, 0.15, wide, 1.0)).alpha
+        }
+        // One line of each is 48sp high, and their margins 32dp.
+        val line = 48.dp * LocalDensity.current.fontScale
+        val lines = if (maxHeight >= line * 2 + 32.dp) 2 else 1
+        val both = maxHeight >= line + 32.dp
+        Column(Modifier.align(if (bottom) Alignment.BottomStart else Alignment.TopStart).padding(16.dp)) {
+            Text(stringResource(R.string.bl_scene_title), color = ink, style = MaterialTheme.typography.titleLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            if (both) Text(stringResource(R.string.bl_scene_body), color = ink, style = MaterialTheme.typography.bodyMedium, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -346,7 +342,7 @@ internal fun SceneWords(g: CssGradient) {
 // ---- spaces side by side ----
 
 /** The step count that stands for a smooth blend: the notch before the first real one. */
-private const val SMOOTH = 2
+internal const val SMOOTH_STRIP = 2
 private const val MOST_STEPS = 12
 
 /** How many colours a smooth strip is drawn from. */
@@ -357,23 +353,42 @@ private val EXAMPLE = listOf(GradientStop(Colour.srgb(0.0, 0.0, 1.0), 0.0), Grad
 /** A gradient's colours in one space, left to right, and the colour at its middle. */
 private class SpaceStrip(val colours: List<Color>, val middle: Colour)
 
+@Composable
+internal fun spaceName(space: Space): String = if (space == Space.SRGB) stringResource(R.string.gradient_srgb_default) else space.label
+
+/** Which way round the hues a blend goes, in a space that has them. */
+internal fun huePathName(path: HuePath): Int = when (path) {
+    HuePath.SHORTER -> R.string.hue_shorter
+    HuePath.LONGER -> R.string.hue_longer
+    HuePath.INCREASING -> R.string.hue_increasing
+    HuePath.DECREASING -> R.string.hue_decreasing
+}
+
 /**
- * The stops of [g] mixed in each of [spaces], one strip under another, smooth or in as many
- * steps as asked. The space [g] mixes in is ticked, and choosing a strip changes it. Blue to
- * white, the pair that tells the spaces apart best, can stand in for the stops here alone.
+ * The spaces to mix [g] in, each a strip of its stops mixed that way, smooth or in [count]
+ * steps. The one in force is ticked, with its hue paths under it when it has them; choosing a
+ * strip changes it. Blue to white, the pair that tells the spaces apart best, can stand in for
+ * the stops as an [example], here alone.
  */
 @Composable
-internal fun SpaceCompare(g: CssGradient, spaces: List<Space>, modifier: Modifier = Modifier, onPick: (Space) -> Unit) {
+internal fun SpaceCompare(
+    g: CssGradient,
+    spaces: List<Space>,
+    count: Int,
+    example: Boolean,
+    onCount: (Int) -> Unit,
+    onExample: (Boolean) -> Unit,
+    onPath: (HuePath) -> Unit,
+    onPick: (Space) -> Unit,
+) {
     val haptics = rememberHaptics()
     val prefs = LocalHost.current.prefs
     val gamut = LocalGamut.current
     val vision = LocalVision.current
-    var count by rememberSaveable { mutableIntStateOf(SMOOTH) }
-    var example by rememberSaveable { mutableStateOf(false) }
     // Only what the strips are drawn from, so choosing another space does not draw them all again.
     val stops = if (example) EXAMPLE else g.stops
     val path = g.path
-    val samples = if (count == SMOOTH) SMOOTH_SAMPLES else count
+    val samples = if (count == SMOOTH_STRIP) SMOOTH_SAMPLES else count
     val strips by produceState<Map<Space, SpaceStrip>>(emptyMap(), stops, path, samples, gamut to vision) {
         // A burst of changes, as while a stop is dragged, draws once.
         delay(16)
@@ -384,62 +399,65 @@ internal fun SpaceCompare(g: CssGradient, spaces: List<Space>, modifier: Modifie
             }
         }
     }
-    Column(modifier) {
-        ToolNote(stringResource(if (example) R.string.bl_compare_note_example else R.string.bl_compare_note))
+    Column(Modifier.fillMaxWidth()) {
         ChipRow(Modifier.selectableGroup()) {
             for ((isExample, label) in listOf(false to R.string.bl_compare_yours, true to R.string.bl_compare_example)) {
                 val on = example == isExample
                 FilterChip(
-                    on, { if (!on) { haptics.tick(); example = isExample } }, label = { Text(stringResource(label)) },
+                    on, { if (!on) { haptics.tick(); onExample(isExample) } }, label = { Text(stringResource(label)) },
                     leadingIcon = if (on) ({ Icon(Icons.Outlined.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                 )
             }
         }
-        // The slider says its name and count itself.
-        val name = stringResource(R.string.bl_compare_steps)
-        val countSaid = if (count == SMOOTH) stringResource(R.string.bl_compare_smooth) else stringResource(R.string.steps_n, count)
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp).clearAndSetSemantics {}) {
-            Text(name, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.weight(1f))
-            Text(countSaid, style = MaterialTheme.typography.labelLarge)
-        }
-        Slider(
-            count.toFloat(), { v -> val n = v.roundToInt(); if (n != count) { haptics.detent(); count = n } },
-            Modifier.padding(horizontal = 16.dp).semantics { contentDescription = name; stateDescription = countSaid },
-            valueRange = SMOOTH.toFloat()..MOST_STEPS.toFloat(), steps = MOST_STEPS - SMOOTH - 1,
-        )
+        // The strips stop being the person's own colours, so that is said where it happens.
+        if (example) ToolNote(stringResource(R.string.bl_compare_note_example))
+        SliderRow(
+            stringResource(R.string.bl_compare_steps), if (count == SMOOTH_STRIP) stringResource(R.string.bl_compare_smooth) else stringResource(R.string.steps_n, count),
+            count.toFloat(), SMOOTH_STRIP.toFloat()..MOST_STEPS.toFloat(), Modifier.padding(top = 8.dp), steps = MOST_STEPS - SMOOTH_STRIP - 1,
+        ) { v -> val n = v.roundToInt(); if (n != count) { haptics.detent(); onCount(n) } }
         val cc = LocalChromaColors.current
         Column(Modifier.padding(horizontal = 4.dp).selectableGroup()) {
             for (s in spaces) {
                 val on = s == g.space
                 val strip = strips[s]
-                val label = if (s == Space.SRGB) stringResource(R.string.gradient_srgb_default) else s.label
+                val label = spaceName(s)
                 // What a strip shows best, its middle, is said with its name.
                 val said = strip?.middle?.let { stringResource(R.string.bl_compare_said, label, spoken(prefs, it, nameOf(it))) } ?: label
-                Column(
-                    Modifier.fillMaxWidth().clip(SquircleShape(14.dp)).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                        .selectable(on, role = Role.RadioButton) { if (!on) { haptics.tick(); onPick(s) } }
-                        .semantics { contentDescription = said }.padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                        if (on) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp))
+                Column(Modifier.fillMaxWidth().clip(SquircleShape(14.dp)).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)) {
+                    Column(
+                        Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) { if (!on) { haptics.tick(); onPick(s) } }
+                            .semantics { contentDescription = said }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            if (on) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp))
+                        }
+                        Box(
+                            Modifier.padding(top = 4.dp).fillMaxWidth().height(32.dp).clip(SquircleShape(10.dp)).background(cc.surround)
+                                .drawBehind {
+                                    val colours = strip?.colours.orEmpty()
+                                    if (colours.any { it.alpha < 1f }) checker(cc.checkerA, cc.checkerB, 8.dp.toPx())
+                                    // Left to right, as the stops are on their bar.
+                                    if (colours.size == SMOOTH_SAMPLES) drawRect(Brush.horizontalGradient(colours))
+                                    else colours.forEachIndexed { i, c ->
+                                        // Edges on whole pixels, so no line shows between two steps.
+                                        val from = (size.width * i / colours.size).roundToInt().toFloat()
+                                        val to = (size.width * (i + 1) / colours.size).roundToInt().toFloat()
+                                        drawRect(c, Offset(from, 0f), Size(to - from, size.height))
+                                    }
+                                },
+                        )
                     }
-                    Box(
-                        Modifier.padding(top = 4.dp).fillMaxWidth().height(32.dp).clip(SquircleShape(10.dp)).background(cc.surround)
-                            .drawBehind {
-                                val colours = strip?.colours.orEmpty()
-                                if (colours.any { it.alpha < 1f }) checker(cc.checkerA, cc.checkerB, 8.dp.toPx())
-                                // Left to right, as the stops are on their bar.
-                                if (colours.size == SMOOTH_SAMPLES) drawRect(Brush.horizontalGradient(colours))
-                                else colours.forEachIndexed { i, c ->
-                                    // Edges on whole pixels, so no line shows between two steps.
-                                    val from = (size.width * i / colours.size).roundToInt().toFloat()
-                                    val to = (size.width * (i + 1) / colours.size).roundToInt().toFloat()
-                                    drawRect(c, Offset(from, 0f), Size(to - from, size.height))
-                                }
-                            },
-                    )
+                    // Only a space with hues has a way round them, so the ways sit under its strip.
+                    if (on && s.hueIndex >= 0) ChipRow(Modifier.padding(bottom = 4.dp).selectableGroup(), padding = 12.dp) {
+                        for (p in HuePath.entries) {
+                            val chosen = p == path
+                            FilterChip(
+                                chosen, { if (!chosen) { haptics.tick(); onPath(p) } }, label = { Text(stringResource(huePathName(p))) },
+                                leadingIcon = if (chosen) ({ Icon(Icons.Outlined.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                            )
+                        }
+                    }
                 }
             }
         }

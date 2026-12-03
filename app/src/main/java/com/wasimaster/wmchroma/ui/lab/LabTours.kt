@@ -23,11 +23,10 @@ val GRADIENT_TOUR = listOf(
     CoachStep("grad-preview", R.string.coach_grad_preview_title, R.string.coach_grad_preview_body),
     CoachStep("grad-stops", R.string.coach_grad_stops_title, R.string.coach_grad_stops_body),
     CoachStep("grad-stop", R.string.coach_grad_stop_title, R.string.coach_grad_stop_body),
-    CoachStep("grad-presets", R.string.coach_grad_presets_title, R.string.coach_grad_presets_body),
     CoachStep("grad-kind", R.string.coach_grad_kind_title, R.string.coach_grad_kind_body),
     CoachStep("grad-shape", R.string.coach_grad_shape_title, R.string.coach_grad_shape_body),
     CoachStep("grad-space", R.string.coach_grad_space_title, R.string.coach_grad_space_body),
-    CoachStep("grad-compare", R.string.bl_coach_compare_title, R.string.bl_coach_compare_body),
+    CoachStep("grad-presets", R.string.coach_grad_presets_title, R.string.coach_grad_presets_body),
     CoachStep("grad-samples", R.string.coach_grad_samples_title, R.string.coach_grad_samples_body),
     CoachStep("grad-code", R.string.coach_grad_code_title, R.string.coach_grad_code_body),
 )
@@ -52,13 +51,12 @@ val PLAYGROUND_TOUR = listOf(
 )
 
 val VISION_TOUR = listOf(
-    CoachStep("vision-kinds", R.string.coach_vision_kinds_title, R.string.coach_vision_kinds_body),
-    CoachStep("vision-severity", R.string.coach_vision_severity_title, R.string.coach_vision_severity_body),
     CoachStep("vision-typical", R.string.coach_vision_typical_title, R.string.coach_vision_typical_body),
     CoachStep("vision-seen", R.string.coach_vision_seen_title, R.string.coach_vision_seen_body),
+    CoachStep("vision-kinds", R.string.coach_vision_kinds_title, R.string.coach_vision_kinds_body),
     CoachStep("vision-clash", R.string.coach_vision_clash_title, R.string.coach_vision_clash_body),
+    CoachStep("vision-severity", R.string.coach_vision_severity_title, R.string.coach_vision_severity_body),
     CoachStep("vision-everywhere", R.string.coach_vision_everywhere_title, R.string.coach_vision_everywhere_body),
-    CoachStep("vision-phone", R.string.coach_vision_phone_title, R.string.coach_vision_phone_body),
 )
 
 val GAMUT_TOUR = listOf(

@@ -63,7 +63,6 @@
 
     <!-- Vision tool -->
     <string name="vision_phone">Whole phone</string>
-    <string name="vision_phone_sum">Every app shows colours this way, through Android\'s own simulation, always at full strength. A notification turns it off</string>
     <string name="vision_phone_need">Needs Shizuku or root, set up in Settings, System</string>
     <string name="vision_banner_phone">Whole phone shows: %1$s</string>
 

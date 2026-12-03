@@ -12,17 +12,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -189,9 +185,11 @@ fun DailyHexGame() {
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        HexDays(today, day, games) { past = it.takeIf { d -> d < today }; haptics.tick() }
-        Column(Modifier.padding(horizontal = 16.dp)) {
+    GamePanes(
+        156.dp,
+        top = { HexDays(today, day, games) { past = it.takeIf { d -> d < today }; haptics.tick() } },
+        picture = { m -> HexSwatches(targetRgb, guesses.lastOrNull(), m) },
+        intro = {
             Text(stringResource(R.string.g2_hex_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChoiceChips(HexLevel.entries.map { it.title() }, level.ordinal, enabled = games != null && game == null) { chosen = HexLevel.entries[it].id; haptics.tick() }
             val levelSum = when (level) {
@@ -203,8 +201,8 @@ fun DailyHexGame() {
                 stringResource(levelSum) + if (game == null) " " + stringResource(R.string.g2_hex_locked) else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            HexSwatches(targetRgb, guesses.lastOrNull())
-
+        },
+        play = {
             // Codes read left to right, whichever way the language runs.
             val rows = guesses.mapIndexed { i, g ->
                 val hints = remember(targetRgb, g, level) { HexPuzzle.hints(targetRgb, g, level) }
@@ -258,8 +256,8 @@ fun DailyHexGame() {
                     onGuess = { submit() },
                 )
             }
-        }
-    }
+        },
+    )
 }
 
 /** Today and every day back to the first puzzle, newest first, each marked with how it went. */
@@ -313,7 +311,7 @@ private fun dayMark(game: HexGame?): Pair<ImageVector?, Int> = when {
 
 /** The target and the last guess, touching so they can be compared, on the neutral grey. */
 @Composable
-private fun HexSwatches(target: Int, last: Int?) {
+private fun HexSwatches(target: Int, last: Int?, modifier: Modifier) {
     val cc = LocalChromaColors.current
     val motion = LocalMotion.current
     val targetColour = Colour.fromArgb(0xFF000000.toInt() or target)
@@ -324,7 +322,7 @@ private fun HexSwatches(target: Int, last: Int?) {
     val lastSaid = if (lastColour == null) stringResource(R.string.g2_hex_no_guess) else stringResource(R.string.g2_hex_last_said, Describe.plain(lastColour))
     // The target stays on the left, as the help says, whichever way the language runs.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).clip(SquircleShape(22.dp)).background(cc.surround).padding(14.dp).height(128.dp)) {
+        Row(modifier.clip(SquircleShape(22.dp)).background(cc.surround).padding(14.dp)) {
             Box(Modifier.weight(1f).fillMaxHeight().background(targetFill).clearAndSetSemantics { contentDescription = targetSaid }, contentAlignment = Alignment.BottomStart) {
                 Text(stringResource(R.string.g2_hex_target), Modifier.padding(10.dp), color = contentOn(targetFill), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

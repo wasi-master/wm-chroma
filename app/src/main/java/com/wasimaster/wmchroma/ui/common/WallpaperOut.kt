@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import com.wasimaster.wmchroma.R
+import com.wasimaster.wmchroma.engine.art.PixelSize
 import com.wasimaster.wmchroma.engine.art.Scene
 import com.wasimaster.wmchroma.engine.art.Shape
 import com.wasimaster.wmchroma.engine.mix.Mix
@@ -34,6 +35,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Home
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Lock
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Smartphone
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** The screen's size in pixels, held upright: what a wallpaper is drawn at. */
@@ -50,6 +52,9 @@ fun screenPixels(context: Context): Pair<Int, Int> {
     return short to long
 }
 
+/** This device's screen in pixels, which a wallpaper is made for unless another size is chosen. */
+fun deviceSize(context: Context): PixelSize = screenPixels(context).let { (w, h) -> PixelSize(w, h) }
+
 /** A fine grey grain, a tile to repeat over a picture: breaks up banding in smooth blends. */
 private val grainTile: Bitmap by lazy {
     val n = 128
@@ -61,12 +66,18 @@ private val grainTile: Bitmap by lazy {
     Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
 }
 
-/** Draws [scene] [w] pixels wide (its height follows its aspect), with [grain] over it if asked. */
-fun drawScene(scene: Scene, w: Int, grain: Boolean = false): Bitmap {
-    val h = (w * scene.aspect).toInt().coerceAtLeast(1)
+/**
+ * Draws [scene] [w] pixels wide, with [grain] over it if asked. Its height follows its aspect
+ * unless [h] says otherwise; then the scene fills the picture and what does not fit is cut
+ * evenly from both sides.
+ */
+fun drawScene(scene: Scene, w: Int, grain: Boolean = false, h: Int = (w * scene.aspect).roundToInt().coerceAtLeast(1)): Bitmap {
     val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(b)
-    val k = w.toFloat()
+    val k = maxOf(w.toDouble(), h / scene.aspect).toFloat()
+    val tall = (k * scene.aspect).toFloat()
+    c.save()
+    c.translate((w - k) / 2, (h - tall) / 2)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     for (s in scene.shapes) {
         paint.shader = null
@@ -113,7 +124,8 @@ fun drawScene(scene: Scene, w: Int, grain: Boolean = false): Bitmap {
                     if (stops.size == 1) stops[0].toArgb() else Mix.lerp(stops[j], stops[j + 1], t - j, Space.OKLAB).toArgb()
                 }
                 paint.shader = LinearGradient((s.x0 * k).toFloat(), (s.y0 * k).toFloat(), (s.x1 * k).toFloat(), (s.y1 * k).toFloat(), colours, null, Shader.TileMode.CLAMP)
-                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                // A pixel over on each side, so rounding leaves no faint line along an edge.
+                c.drawRect(-1f, -1f, k + 1, tall + 1, paint)
             }
             is Shape.Vertices -> {
                 val verts = FloatArray(s.xs.size * 2) { if (it % 2 == 0) s.xs[it / 2] * k else s.ys[it / 2] * k }
@@ -121,6 +133,7 @@ fun drawScene(scene: Scene, w: Int, grain: Boolean = false): Bitmap {
             }
         }
     }
+    c.restore()
     if (grain) {
         val g = Paint().apply { shader = BitmapShader(grainTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), g)
@@ -145,14 +158,15 @@ fun applyWallpaper(context: Context, bitmap: Bitmap, target: WallpaperTarget): B
     true
 }.getOrDefault(false)
 
-/** Asks which screens a wallpaper should go on. */
+/** Asks which screens a wallpaper should go on. [note] says what to know first, if anything. */
 @Composable
-fun WallpaperTargetDialog(onDismiss: () -> Unit, onPick: (WallpaperTarget) -> Unit) {
+fun WallpaperTargetDialog(onDismiss: () -> Unit, note: String? = null, onPick: (WallpaperTarget) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.wall_set_title)) },
         text = {
             Column {
+                if (note != null) Text(note)
                 for (t in WallpaperTarget.entries) ListItem(
                     headlineContent = { Text(stringResource(t.label)) },
                     leadingContent = {

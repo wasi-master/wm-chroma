@@ -96,6 +96,8 @@ import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.Swatch
 import com.wasimaster.wmchroma.ui.kit.dropTarget
+import com.wasimaster.wmchroma.ui.kit.flightLabel
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.flightSwatch
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
 import com.wasimaster.wmchroma.ui.kit.shown
@@ -474,6 +476,8 @@ private fun Header(colour: Colour, onEdit: () -> Unit, pin: HeaderPin? = null) {
     fun Modifier.marks(set: HeaderPin.(LayoutCoordinates) -> Unit): Modifier =
         if (pin == null) this else onGloballyPositioned { pin.set(it); pin.place() }
     val away = { pin?.morphing == true }
+    // Holding the swatch opens its details, and its hex and name fly up with it.
+    val spot = com.wasimaster.wmchroma.ui.kit.rememberFlightSpot()
     Row(Modifier.marks { root = it }.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val outside = fits(colour) != Gamut.SRGB
         // The colour came from: a sliver beside the new one, tap to go back. The pair always
@@ -523,6 +527,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit, pin: HeaderPin? = null) {
                         .dropTarget("editor") { o, _ -> host.session.commit(o.colour) }
                         .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.copy_value, format.label), onLongClickLabel = stringResource(R.string.detail_title), onLongClick = { host.openDetail(colour) }) { copy(text); copies++; host.remember(colour, com.wasimaster.wmchroma.data.Source.EDITOR) },
                     spokenText,
+                    spot,
                     square = old != null,
                 )
             }
@@ -538,7 +543,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit, pin: HeaderPin? = null) {
                 .marks { heldAt = it }.pointerInput(Unit) {}
             Column(held) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StandIn(away, Modifier.weight(1f, fill = false).marks { hexAt = it }) { HexText(colour, hex, onEdit) }
+                    StandIn(away, Modifier.weight(1f, fill = false).marks { hexAt = it }) { HexText(colour, hex, onEdit, Modifier.flightLabel(spot, hex, MaterialTheme.colorScheme.onSurface)) }
                     // The bar has no buttons: they fade as it takes the hex from beside them.
                     Row(Modifier.graphicsLayer { alpha = 1f - (pin?.morph?.value ?: 0f).coerceIn(0f, 1f) }, verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Edit, stringResource(R.string.entry_title), Modifier.size(20.dp)) }
@@ -550,7 +555,7 @@ private fun Header(colour: Colour, onEdit: () -> Unit, pin: HeaderPin? = null) {
                         )
                     }
                 }
-                StandIn(away, Modifier.marks { nameAt = it }) { NameText(colour) }
+                StandIn(away, Modifier.marks { nameAt = it }) { NameText(colour, Modifier.flightName(spot, name ?: Describe.plain(colour), MaterialTheme.colorScheme.onSurfaceVariant)) }
             }
             Spacer(Modifier.height(gap))
             // The tags slide in under the hex and the name as those are held: cut off where they meet.
@@ -589,13 +594,12 @@ private fun contrastBackgrounds(): List<Colour> {
  * the nearest colour inside sRGB. Side by side, the loss can be judged before copying.
  */
 @Composable
-private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, label: String, square: Boolean = false) {
+private fun SplitSwatch(colour: Colour, outside: Boolean, modifier: Modifier, label: String, spot: com.wasimaster.wmchroma.ui.kit.FlightSpot, square: Boolean = false) {
     // Square-edged when it sits beside the old colour: the pair is rounded as one. A flight to
     // the detail sheet sets off in the shape that shows, rounded only on the pair's outer side,
     // and the whole of it, the sRGB half too, goes up with it.
     val shape = if (square) androidx.compose.ui.graphics.RectangleShape else SquircleShape(22.dp)
     val flightShape = if (square) com.wasimaster.wmchroma.ui.kit.CornerSquircle(0.dp, 22.dp, 22.dp, 0.dp) else shape
-    val spot = com.wasimaster.wmchroma.ui.kit.rememberFlightSpot()
     Box(modifier.flightSwatch(spot, flightShape)) {
         Swatch(colour, Modifier.matchParentSize(), shape, label = label, spot = spot, flightShape = flightShape)
         if (outside) {

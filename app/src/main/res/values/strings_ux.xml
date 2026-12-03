@@ -136,18 +136,13 @@
     <string name="gradient_conic">Conic</string>
     <string name="gradient_from">Starts at %1$d°</string>
     <string name="gradient_srgb_default">sRGB (browser default)</string>
-    <string name="gradient_space_note_srgb">Browsers mix hex colours in sRGB, so this matches what a plain CSS gradient shows. Blue to yellow passes through grey here; OKLab keeps the middle bright.</string>
     <string name="gradient_space_note_other">The CSS names this space with "in", which current browsers support. A plain sRGB line comes first for older ones.</string>
-    <string name="gradient_in_use">In use</string>
     <string name="gradient_sample_button">Get started</string>
     <string name="gradient_sample_text">Gradient text</string>
     <string name="gradient_stop_colour">Stop colour</string>
     <string name="gradient_stop_at">At %1$d%%</string>
-    <string name="gradient_midpoint">Halfway to the next colour at %1$d%%</string>
     <string name="gradient_midpoint_desc">Midpoint between stops %1$d and %2$d, at %3$d%%</string>
     <string name="gradient_midpoint_reset">Put the midpoint back in the middle</string>
-    <string name="gradient_last_stop">The last stop. Its colour carries on to the end.</string>
-    <string name="gradient_stop_of">Stop %1$d of %2$d · tap to change the colour</string>
     <string name="gradient_position">Position %1$d%%</string>
     <string name="gradient_prev_stop">Previous stop</string>
     <string name="gradient_next_stop">Next stop</string>
@@ -156,8 +151,6 @@
     <string name="gradient_spread">Space evenly</string>
     <string name="gradient_reverse">Reverse</string>
     <string name="gradient_stops_full">A gradient here holds up to %1$d stops</string>
-    <string name="gradient_stops_help">Tap the bar to add a stop there. Drag a ◆ to move the point where two colours mix half and half; double-tap it to centre it. Two stops in the same place make a hard edge: duplicate a stop, then change the copy\'s colour.</string>
-    <string name="gradient_angle_note">Drag on the preview to point it.</string>
     <string name="gradient_start_from">Start from</string>
     <string name="gradient_preset_smooth">Smooth</string>
     <string name="gradient_preset_lab">Lab colours</string>
@@ -167,9 +160,6 @@
     <string name="gradient_preset_wheel">Colour wheel</string>
     <string name="gradient_preset_fade">Fade out</string>
     <string name="gradient_repeating">Repeating</string>
-    <string name="gradient_repeating_sum">The stops make a stripe that repeats across the whole gradient</string>
-    <string name="gradient_repeat_every">Repeats every %1$d%%</string>
-    <string name="gradient_centre_note">Drag on the preview to move the centre.</string>
     <string name="gradient_stops_to_lab">Use the stops as the Lab\'s colours</string>
 
     <!-- Mesh -->

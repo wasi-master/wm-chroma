@@ -14,7 +14,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -275,11 +273,12 @@ fun MeshScreen(onBack: () -> Unit, fresh: Boolean = false) {
                 rest()
                 Spacer(Modifier.height(32.dp))
             }
-        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            grid()
-            canvas(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).padding(16.dp).fillMaxWidth().aspectRatio(1f))
-            rest()
-        }
+        } else PinnedResult(
+            result = { canvas(Modifier.widthIn(max = 560.dp).padding(16.dp).fillMaxWidth().aspectRatio(1f)) },
+            // Larger than a picture only looked at, so its points can still be told apart and dragged.
+            share = 0.36f,
+            above = { grid() },
+        ) { rest() }
     }
     val which = choosing
     if (which != null) ColourChooser(stringResource(R.string.mesh_point_colour), m.colours.getOrNull(which) ?: host.lab.base, "mesh-point-$which", { choosing = null }) { c ->

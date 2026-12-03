@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -66,6 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
 import com.wasimaster.wmchroma.engine.art.Ground
+import com.wasimaster.wmchroma.engine.art.PixelSize
+import com.wasimaster.wmchroma.engine.art.SizeChoice
 import com.wasimaster.wmchroma.engine.art.Template
 import com.wasimaster.wmchroma.engine.art.Wallpaper
 import com.wasimaster.wmchroma.engine.art.WallpaperSpec
@@ -76,6 +77,7 @@ import com.wasimaster.wmchroma.ui.common.SidePanes
 import com.wasimaster.wmchroma.ui.common.WallpaperTargetDialog
 import com.wasimaster.wmchroma.ui.common.applyWallpaper
 import com.wasimaster.wmchroma.ui.common.coachTarget
+import com.wasimaster.wmchroma.ui.common.deviceSize
 import com.wasimaster.wmchroma.ui.common.drawScene
 import com.wasimaster.wmchroma.ui.common.png
 import com.wasimaster.wmchroma.ui.common.screenPixels
@@ -84,6 +86,7 @@ import com.wasimaster.wmchroma.ui.files.rememberSaver
 import com.wasimaster.wmchroma.ui.files.shareFile
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -134,10 +137,12 @@ private fun Ground.label(): Int = when (this) {
 
 /**
  * A wallpaper maker: fourteen templates drawn from the Lab's colours, each with a new layout a tap
- * away and two sliders of its own, at the size of this phone's screen, set as the home or lock
- * screen's wallpaper (or both) without leaving the app. The preview can wear this phone's own
- * home screen (its apps, in its dock and grid) or lock screen (its clock, date and time), laid
- * out at the screen's real size and scaled down, or open full screen to see it as it will be.
+ * away and two sliders of its own. It is made at the size of this device's screen, or at another
+ * shape and size to share or save. Set as the home or lock screen's wallpaper (or both) without
+ * leaving the app, it is always drawn to fill this phone's screen. The preview can wear this
+ * phone's own home screen (its apps, in its dock and grid) or lock screen (its clock, date and
+ * time), laid out at the screen's real size and scaled down, or open full screen to see it as
+ * it will be.
  */
 @Composable
 fun WallpaperScreen(onBack: () -> Unit) {
@@ -162,20 +167,34 @@ fun WallpaperScreen(onBack: () -> Unit) {
     var themedIcons by rememberSaveable { mutableStateOf(false) }
     var bigClock by rememberSaveable { mutableStateOf(true) }
     var fullScreen by remember { mutableStateOf(false) }
-    val (sw, sh) = remember { screenPixels(context) }
+    // Read again when the window changes: a foldable opens onto a screen of another size.
+    val room = LocalRoom.current
+    val (sw, sh) = remember(room) { screenPixels(context) }
+    val device = remember(room) { deviceSize(context) }
+    var sizeChoice by rememberSaveable(stateSaver = SizeChoiceSaver) { mutableStateOf(SizeChoice(wide = device.wide)) }
+    var sizing by remember { mutableStateOf(false) }
+    var making by remember { mutableStateOf(false) }
+    val size = sizeChoice.size(device)
+    val screen = PixelSize(sw, sh)
+    val fillsScreen = size.sameShape(screen)
     // As many app columns as a launcher puts across a screen this wide.
     val columns = if (sw / context.resources.displayMetrics.density >= 400) 5 else 4
-    val aspect = sh.toDouble() / sw
+    val aspect = size.aspect
     val spec = WallpaperSpec(template, seed, detail.toDouble(), shape.toDouble(), Ground.of(groundId), order)
+    // Under a home or lock screen, the part of the picture a phone's screen shows.
+    val shown = if (view == WallView.PLAIN) size else screen
+    val small = shown.within(480, 1600)
     // Drawn small for the screen, off the main thread; a burst of slider steps draws once.
-    val preview by produceState<ImageBitmap?>(null, spec, palette, grain, aspect) {
+    val preview by produceState<ImageBitmap?>(null, spec, palette, grain, aspect, small) {
         delay(24)
-        value = withContext(Dispatchers.Default) { drawScene(Wallpaper.scene(spec, palette, aspect), 480, grain).asImageBitmap() }
+        value = withContext(Dispatchers.Default) { drawScene(Wallpaper.scene(spec, palette, aspect), small.w, grain, small.h).asImageBitmap() }
     }
+    // The templates' cards, in dp: upright, on their side or square, like the picture.
+    val card = if (aspect > 1.2) PixelSize(56, 96) else if (aspect < 0.83) PixelSize(96, 56) else PixelSize(76, 76)
     // Each template in the colours and ground chosen, for its card.
-    val thumbs by produceState<Map<Template, ImageBitmap>>(emptyMap(), palette, groundId, order, aspect) {
+    val thumbs by produceState<Map<Template, ImageBitmap>>(emptyMap(), palette, groundId, order, aspect, card) {
         value = withContext(Dispatchers.Default) {
-            Template.entries.associateWith { t -> drawScene(Wallpaper.scene(WallpaperSpec(t, 7, ground = Ground.of(groundId), order = order), palette, aspect), 96).asImageBitmap() }
+            Template.entries.associateWith { t -> drawScene(Wallpaper.scene(WallpaperSpec(t, 7, ground = Ground.of(groundId), order = order), palette, aspect), card.w * 2, h = card.h * 2).asImageBitmap() }
         }
     }
     val title = stringResource(R.string.tool_wall)
@@ -185,15 +204,31 @@ fun WallpaperScreen(onBack: () -> Unit) {
     val failed = stringResource(R.string.save_failed)
     val saver = rememberSaver { ok -> host.say(if (ok) saved else failed) }
     val working = stringResource(R.string.working)
-    suspend fun full() = withContext(Dispatchers.Default) { drawScene(Wallpaper.scene(spec, palette, aspect), sw, grain) }
-    fun fileName() = "wallpaper-${template.id}.png"
+    suspend fun full(at: PixelSize) = withContext(Dispatchers.Default) { drawScene(Wallpaper.scene(spec, palette, aspect), at.w, grain, at.h) }
+    // The picture as a file at the size chosen, which may be more than this device has memory for.
+    fun make(use: (OutFile) -> Unit) {
+        val name = "wallpaper-${template.id}-${size.w}x${size.h}.png"
+        making = true
+        scope.launch {
+            val file = try {
+                OutFile(name, "image/png", withContext(Dispatchers.Default) { full(size).png() })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                null
+            } finally {
+                making = false
+            }
+            if (file != null) use(file) else host.say(failed)
+        }
+    }
     fun shuffle() { seed = Random.nextLong(1, Long.MAX_VALUE); haptics.click() }
 
     LabScaffold(title, onBack, guide = WALL_GUIDE, tour = WALL_TOUR, set = true) {
         val picture: @Composable (Modifier) -> Unit = { m ->
             val said = stringResource(R.string.wall_preview, stringResource(template.label()))
             Box(
-                m.aspectRatio(sw.toFloat() / sh).clip(SquircleShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                m.aspectRatio(shown.w.toFloat() / shown.h).clip(SquircleShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquircleShape(24.dp))
                     .clickable(onClickLabel = stringResource(R.string.wall_shuffle)) { shuffle() }
                     .semantics { contentDescription = said }
@@ -225,7 +260,7 @@ fun WallpaperScreen(onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
-                            Modifier.size(width = 56.dp, height = 96.dp).clip(SquircleShape(10.dp))
+                            Modifier.size(width = card.w.dp, height = card.h.dp).clip(SquircleShape(10.dp))
                                 .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, SquircleShape(10.dp)),
                         ) {
                             thumbs[t]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -234,6 +269,7 @@ fun WallpaperScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            OptionRow(stringResource(R.string.wall_size), sizeWords(sizeChoice, size)) { sizing = true }
             Text(stringResource(R.string.wall_view), Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 val views = WallView.entries
@@ -264,7 +300,7 @@ fun WallpaperScreen(onBack: () -> Unit) {
                 }
                 WallView.PLAIN -> Unit
             }
-            if (view != WallView.PLAIN) ToolNote(stringResource(R.string.wall_lock_note))
+            if (view != WallView.PLAIN) ToolNote(stringResource(if (fillsScreen) R.string.wall_lock_note else R.string.wall_size_cut))
             Column(Modifier.coachTarget("wall-controls")) {
                 if (template.usesGround) {
                     Text(stringResource(R.string.wall_ground), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -293,9 +329,11 @@ fun WallpaperScreen(onBack: () -> Unit) {
                 FilledTonalButton(onClick = { shuffle() }, shape = Corners.pill) { Text(stringResource(R.string.wall_shuffle)) }
                 OutlinedButton(onClick = { fullScreen = true; haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.wall_full)) }
                 OutlinedButton(onClick = { order++; haptics.click() }, shape = Corners.pill) { Text(stringResource(R.string.wall_turn)) }
-                OutlinedButton(onClick = { scope.launch { shareFile(context, OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() }), title) } }, shape = Corners.pill) { Text(stringResource(R.string.gradient_png)) }
-                OutlinedButton(onClick = { scope.launch { saver(OutFile(fileName(), "image/png", withContext(Dispatchers.Default) { full().png() })) } }, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
+                OutlinedButton(onClick = { make { shareFile(context, it, title) } }, enabled = !making, shape = Corners.pill) { Text(stringResource(R.string.gradient_png)) }
+                OutlinedButton(onClick = { make { saver(it) } }, enabled = !making, shape = Corners.pill) { Text(stringResource(R.string.save_file)) }
             }
+            // A large picture takes a few seconds to write.
+            Text(if (making) working else "", Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // The button's "Setting…" said aloud; empty the rest of the time.
             Text(if (setting) stringResource(R.string.wall_setting) else "", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -305,14 +343,25 @@ fun WallpaperScreen(onBack: () -> Unit) {
                 controls()
                 Spacer(Modifier.height(32.dp))
             }
-        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            picture(Modifier.align(Alignment.CenterHorizontally).padding(16.dp).height(380.dp))
-            controls()
-        }
+        } else PinnedResult(
+            // As tall as 380dp, or as wide as the screen: whichever the picture's shape meets first.
+            result = { picture(Modifier.padding(16.dp).heightIn(max = 380.dp)) },
+        ) { controls() }
     }
+    if (sizing) OptionSheet(
+        stringResource(R.string.wall_size), { sizing = false },
+        preview = {
+            preview?.let { Image(it, null, Modifier.fillMaxWidth().height(120.dp).padding(horizontal = 16.dp), contentScale = ContentScale.Fit) }
+        },
+        // The picture holds to the top of one column here, and is not kept above a fold.
+        foldStage = false,
+    ) { SizeOptions(sizeChoice, device) { sizeChoice = it } }
     if (fullScreen) {
-        // The picture at the screen's full size, with the home or lock screen chosen over it.
-        val big by produceState<ImageBitmap?>(null, spec, palette, grain) { value = full().asImageBitmap() }
+        // The picture at the screen's full size, with the home or lock screen chosen over it. On
+        // its own, one of another shape is shown whole.
+        val whole = view == WallView.PLAIN && !fillsScreen
+        val at = if (whole) size.within(sw, sh) else screen
+        val big by produceState<ImageBitmap?>(null, spec, palette, grain, aspect, at) { value = full(at).asImageBitmap() }
         val closeLabel = stringResource(R.string.wall_full_close)
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { fullScreen = false },
@@ -321,7 +370,7 @@ fun WallpaperScreen(onBack: () -> Unit) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(onClickLabel = closeLabel) { fullScreen = false }) {
                 val img = big ?: preview
                 if (img != null) {
-                    Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Image(img, null, Modifier.fillMaxSize(), contentScale = if (whole) ContentScale.Fit else ContentScale.Crop)
                     if (view != WallView.PLAIN) Box(Modifier.fillMaxSize().phoneScale(sw, sh)) {
                         if (view == WallView.HOME) HomeOverlay(img, palette, themedIcons, columns) else LockOverlay(img, palette, bigClock)
                     }
@@ -329,11 +378,11 @@ fun WallpaperScreen(onBack: () -> Unit) {
             }
         }
     }
-    if (asking) WallpaperTargetDialog({ asking = false }) { target ->
+    if (asking) WallpaperTargetDialog({ asking = false }, if (fillsScreen) null else stringResource(R.string.wall_size_cut)) { target ->
         setting = true
         scope.launch {
             val ok = runCatching {
-                val bmp = full()
+                val bmp = full(screen)
                 withContext(Dispatchers.IO) { applyWallpaper(context.applicationContext, bmp, target) }
             }.getOrDefault(false)
             setting = false

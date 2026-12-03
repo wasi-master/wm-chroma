@@ -1,5 +1,7 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import androidx.compose.material3.LocalContentColor
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.ui.kit.flightPress
 import com.wasimaster.wmchroma.ui.kit.flightLabel
@@ -76,7 +78,6 @@ import com.wasimaster.wmchroma.ui.common.SaveToPaletteDialog
 import com.wasimaster.wmchroma.ui.common.formatOptions
 import com.wasimaster.wmchroma.ui.common.nameOf
 import com.wasimaster.wmchroma.ui.common.spoken
-import com.wasimaster.wmchroma.ui.common.rememberNames
 import com.wasimaster.wmchroma.ui.common.sharedMorph
 import com.wasimaster.wmchroma.ui.kit.SquircleShape
 import com.wasimaster.wmchroma.ui.kit.contentOn
@@ -265,15 +266,14 @@ private fun Bands(p: DailyPalette, isToday: Boolean) {
 @Composable
 private fun LeadRow(c: Colour) {
     val host = LocalHost.current
-    val names = rememberNames()
-    val name = remember(names, c) { names?.nearest(c)?.firstOrNull()?.name ?: Describe.plain(c) }
+    val name = nameOf(c) ?: Describe.plain(c)
     val hex = Formats.Hex.write(c, formatOptions(host.prefs))
     val spot = rememberFlightSpot()
     Surface(onClick = { host.openDetail(c) }, shape = SquircleShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).flightPress(spot, c)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             com.wasimaster.wmchroma.ui.kit.Swatch(c, Modifier.size(64.dp), SquircleShape(18.dp), spot = spot)
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(name, Modifier.flightName(spot, name, LocalContentColor.current), style = MaterialTheme.typography.titleMedium)
                 Text(hex, Modifier.flightLabel(spot, hex, MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

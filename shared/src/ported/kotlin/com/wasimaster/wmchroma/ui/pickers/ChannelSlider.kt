@@ -10,17 +10,23 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +89,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -92,6 +99,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextDirection
@@ -129,6 +137,16 @@ data class OkhslLightness(val hue: Double, val saturation: Double) : SliderAxis 
 
     override fun valueOf(colour: Colour): Double = Okhsl.lightness(colour)
 }
+
+/** How every slider behaves, as the person has set it. */
+data class SliderManner(
+    /** The thumb slows as the finger moves away from the track. */
+    val fine: Boolean = false,
+    /** Keys for the signs of a sum show by a number being typed. */
+    val sumKeys: Boolean = false,
+)
+
+val LocalSliderManner = staticCompositionLocalOf { SliderManner() }
 
 /** Words for the keys of a sum, from the app's resources; a screen reader says them for the signs. */
 data class MathsWords(val plus: String, val minus: String, val times: String, val over: String, val open: String, val close: String)
@@ -221,13 +239,15 @@ private val FINE = floatArrayOf(1f, 0.5f, 0.25f, 0.1f)
  *
  * [detents] are values the thumb stops at as it passes them, with a tick, until the finger has
  * gone [detentPull] beyond; every value either side stays reachable, approaching from that side.
- * With the finger held away from the track for fine movement, there are no detents.
+ * In a fine drag ([SliderManner.fine]), with the finger held away from the track, there are none.
  *
  * On the lightness and chroma of OKLCH and CIE LCH the thumb stops the same way where the track
  * leaves sRGB, and Display P3 on a screen that shows it, always just inside ([GamutStops]).
  *
- * Tapping the value at the end edits it as a number; [scale] is how the shown number relates to
- * the stored one (255 for sRGB channels, 100 for percentages).
+ * Tapping the value at the end edits it as a number. Done keeps it, as moving to another field
+ * does; Back, Escape, hiding the keyboard or touching this slider's track leaves the value as it
+ * was. [scale] is how the shown number relates to the stored one (255 for sRGB channels, 100
+ * for percentages).
  *
  * [label] is the letter shown; [spokenLabel] the whole name a screen reader says ("Hue", not
  * "H"), and [editLabel] the action of typing a value. With focus, the arrow keys move the thumb
@@ -243,7 +263,8 @@ private val FINE = floatArrayOf(1f, 0.5f, 0.25f, 0.1f)
  * With an [axis] the slider runs along that instead of [channel], which is then only a number.
  *
  * The value typed can be a short sum ([Arithmetic]); what is not one changes nothing. With
- * [maths], keys for the signs float by the field, since number keyboards seldom have them.
+ * [maths] and [SliderManner.sumKeys], keys for the signs float by the field, since number
+ * keyboards seldom have them.
  */
 @Composable
 fun ChannelSlider(
@@ -302,10 +323,13 @@ fun ChannelSlider(
     // When the slider turns into another coordinate (a picker of another model above), its thumb
     // travels from where it was to its place on the new one, and the old track fades into the new.
     val identity: Any = if (axis != null) axis::class else if (isAlpha) "alpha" else space to channel
+    val typing = remember { mutableStateOf(false) }
     val morphing = remember { SliderMorph(identity) }
     val morph = remember { Animatable(1f) }
     LaunchedEffect(identity) {
         if (identity == morphing.seen) return@LaunchedEffect
+        // A number being typed was for the old coordinate.
+        typing.value = false
         morphing.seen = identity
         morphing.fromT = morphing.lastT
         morphing.outImage = morphing.lastImage
@@ -321,6 +345,7 @@ fun ChannelSlider(
     val stops by rememberUpdatedState(detents)
     val along by rememberUpdatedState(axis)
     val screen by rememberUpdatedState(display)
+    val slows by rememberUpdatedState(LocalSliderManner.current.fine)
 
     /** The colour with the slider at [v]. */
     fun made(v: Double): Colour = along?.at(v)?.copy(alpha = latest.alpha) ?: latest.with(channel, v)
@@ -404,12 +429,14 @@ fun ChannelSlider(
                         val w = size.width.toFloat()
                         val hold = doubleArrayOf(Double.NaN, Double.NaN, 0.0)
                         val edges = edgeStops()
+                        typing.value = false
                         pressed = true
                         var c = at(down.position.x, w, hold, fine = false, edges)
                         change(c)
                         var moved = false
-                        // Fine adjustment: the farther the finger strays from the track, the
+                        // In a fine drag, the farther the finger strays from the track, the
                         // slower the thumb follows it, in four steps, with a tick at each change.
+                        // Otherwise the thumb stays under the finger.
                         var x = down.position.x
                         var tier = 0
                         val step = 48.dp.toPx()
@@ -423,9 +450,9 @@ fun ChannelSlider(
                                 moved = true
                                 p.consume()
                                 val away = abs(p.position.y - size.height / 2f)
-                                val t = (away / step).toInt().coerceIn(0, 3)
+                                val t = if (slows) (away / step).toInt().coerceIn(0, 3) else 0
                                 if (t != tier) { tier = t; haptics.tick() }
-                                x = (x + delta.x * FINE[tier]).coerceIn(0f, w)
+                                x = (if (slows) x + delta.x * FINE[tier] else p.position.x).coerceIn(0f, w)
                                 c = at(x, w, hold, fine = tier > 0, edges)
                                 change(c)
                             }
@@ -483,7 +510,7 @@ fun ChannelSlider(
                 colourBubble(Offset(cx, size.height / 2), fill, ((grow - 1f) / 0.15f).coerceIn(0f, 1f), cc.checkerA)
             }
         }
-        ValueField(value, spokenLabel, editLabel, Modifier.widthIn(min = 64.dp).padding(start = 8.dp), identity, maths) { typed ->
+        ValueField(value, spokenLabel, editLabel, typing, identity, maths.takeIf { LocalSliderManner.current.sumKeys }) { typed ->
             val n = Arithmetic.eval(typed) ?: return@ValueField
             val unit = if (isAlpha) 100.0 else scale
             commit(made((n / unit).coerceIn(min, max)))
@@ -495,21 +522,31 @@ fun ChannelSlider(
  * The number at the end of a slider; a tap turns it into a field to type a value into. When the
  * slider becomes another coordinate ([coordinate] changes), the old number fades into the new
  * one, as the letter at the start does; a drag only changes the number.
+ *
+ * The field is as wide as the number was, so the track keeps its length, and a long sum
+ * scrolls inside it. [onDone] gets what was typed, unless it was left as it was: the number
+ * shown is rounded, so putting it back would change the colour.
  */
 @Composable
-private fun ValueField(value: String, label: String, editLabel: String, modifier: Modifier, coordinate: Any, maths: MathsWords?, onDone: (String) -> Unit) {
-    var editing by remember { mutableStateOf(false) }
+private fun ValueField(
+    value: String, label: String, editLabel: String, typing: MutableState<Boolean>,
+    coordinate: Any, maths: MathsWords?, onDone: (String) -> Unit,
+) {
     val motion = LocalMotion.current
     val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface)
     // Each coordinate's last number, so the one fading out keeps showing its own.
     val last = remember { HashMap<Any, String>() }
     last[coordinate] = value
-    if (!editing) {
+    var wide by remember { mutableIntStateOf(0) }
+    if (!typing.value) {
         androidx.compose.animation.AnimatedContent(
             coordinate,
-            modifier
+            Modifier
+                .onSizeChanged { wide = it.width }
+                .widthIn(min = 64.dp)
+                .padding(start = 8.dp)
                 .minimumInteractiveComponentSize()
-                .clickable(role = Role.Button, onClickLabel = editLabel) { editing = true }
+                .clickable(role = Role.Button, onClickLabel = editLabel) { typing.value = true }
                 .semantics { contentDescription = label; stateDescription = value },
             transitionSpec = {
                 androidx.compose.animation.ContentTransform(
@@ -525,23 +562,36 @@ private fun ValueField(value: String, label: String, editLabel: String, modifier
         }
         return
     }
-    val number = value.filter { it.isDigit() || it == '.' || it == '-' }
+    // As it was when the field opened, whatever the colour does since.
+    val number = remember { value.filter { it.isDigit() || it == '.' || it == '-' } }
     var field by remember { mutableStateOf(TextFieldValue(number, TextRange(0, number.length))) }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    fun finish() { if (editing) { editing = false; onDone(field.text) } }
+    // Closing the field takes its focus too, which must not then keep what was typed.
+    fun end(keep: Boolean) {
+        if (!typing.value) return
+        typing.value = false
+        if (keep && field.text != number) onDone(field.text)
+    }
     BasicTextField(
         field, { field = it },
-        modifier
+        Modifier
+            .width(with(LocalDensity.current) { wide.toDp() })
+            .padding(start = 8.dp)
             .semantics { contentDescription = label }
+            .onPreviewKeyEvent { e ->
+                if (e.key != Key.Escape) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) end(keep = false)
+                true
+            }
             .focusRequester(focus)
-            .onFocusChanged { if (it.isFocused) focused = true else if (focused) finish() },
+            .onFocusChanged { if (it.isFocused) focused = true else if (focused) end(keep = true) },
         // A sum runs left to right in every language.
         textStyle = style.copy(textDirection = TextDirection.Ltr),
         singleLine = true,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { finish() }),
+        keyboardActions = KeyboardActions(onDone = { end(keep = true) }),
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth()

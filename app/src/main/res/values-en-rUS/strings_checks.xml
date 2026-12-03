@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Made by tools/gen_en_us.py from ../values/strings_checks.xml. Do not edit. -->
 <resources>
-    <string name="vis_all_severity">Severity changes the first three kinds. No color is always at full strength.</string>
-    <string name="vis_all_help">In each row, colors with the same mark run together for that kind of vision. Tap a color to change it.</string>
-    <string name="vis_all_clear">No two colors run together for any of these kinds. Tap a color to change it.</string>
-    <string name="vis_fix_note">Makes small changes so every kind of vision chosen can tell these colors apart. Lightness moves first; hue and chroma only where that is not enough. Nothing changes until you tap Apply.</string>
-    <string name="vis_fix_severity">At %1$d%% severity. No color is always at full strength.</string>
-    <string name="vis_fix_colours">Tap a color to lock it</string>
-    <string name="vis_fix_left_help">Unlock a color or choose fewer kinds to give these more room, or tell them apart with a label or shape as well.</string>
+    <string name="vis_strength_all">Strength, except No color</string>
+    <string name="vis_all_apart">All colors can be told apart</string>
+    <string name="vis_one">Add another color to compare</string>
+    <string name="vis_out_app_sum">Every color in this app. A bar at the bottom turns it off</string>
+    <string name="vis_fix_severity">At %1$d%% strength, except No color.</string>
+    <string name="vis_fix_left_help">Unlock a color, choose fewer types, or add a label or shape.</string>
     <plurals name="vis_fix_all">
         <item quantity="one">Clears every clash by changing %d color.</item>
         <item quantity="other">Clears every clash by changing %d colors.</item>
@@ -23,8 +22,8 @@
     <string name="con_partners_none">No color reaches %1$s with this one. Try a lower target.</string>
     <string name="con_add">Add to these colors</string>
     <string name="con_added">Added to your colors</string>
-    <string name="vis_guide_all">All types shows every kind at once. Colors with the same mark in a row run together there; tap one to change it.</string>
-    <string name="vis_guide_fix">Fix clashes suggests small changes that keep your colors apart. Lock any you want to keep, compare before and after, then tap Apply.</string>
+    <string name="vis_guide_all">All types shows every type at once. Colors with the same mark in a row look alike there. Tap a color to change it, or the line under the tabs to see each pair.</string>
+    <string name="vis_guide_fix">Fix clashes makes small changes that keep your colors apart. It changes lightness first, and hue and chroma only where that is not enough. Tap a color to lock it. Nothing changes until you tap Apply.</string>
     <string name="con_guide_system">System makes a grid of your hues at the contrast targets you set. Even chroma keeps each column equally colorful; Vivid takes the most each hue has. Save each row as a palette.</string>
     <string name="con_guide_partners">Find partners keeps one color and finds others that reach the target with it.</string>
 </resources>

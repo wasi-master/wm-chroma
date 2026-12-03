@@ -21,11 +21,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.widthIn
@@ -266,19 +264,36 @@ fun PlaygroundScreen(onBack: () -> Unit) {
         }
     }
     var vigourName by rememberSaveable { mutableStateOf(Vigour.STANDARD.name) }
-    val vigour = Vigour.entries.firstOrNull { it.name == vigourName } ?: Vigour.STANDARD
+    // The strength just asked for, until its colours are made.
+    var asked by remember { mutableStateOf<Vigour?>(null) }
+    // Then the one these colours were made at, which Undo takes back with them.
+    val vigour = asked ?: board.roll?.vigour ?: Vigour.entries.firstOrNull { it.name == vigourName } ?: Vigour.STANDARD
     val scope = rememberCoroutineScope()
     var rolling by remember { mutableStateOf<Job?>(null) }
-    val shuffle: () -> Unit = {
+    fun roll(next: Roll) {
         haptics.click()
         val from = steps.here
+        vigourName = next.vigour.name
+        asked = next.vigour
         rolling?.cancel()
         rolling = scope.launch {
-            val made = withContext(Dispatchers.Default) { RolePalette.shuffle(from.lockedRoles(), from.dark, vigour, kotlin.random.Random.nextLong()) }
+            val made = withContext(Dispatchers.Default) { RolePalette.shuffle(from.lockedRoles(), from.dark, next.vigour, next.seed) }
             // A part locked or given a colour meanwhile wins, as this palette was made without it.
-            if (steps.here == from) steps.push(from.shuffledTo(made))
+            if (steps.here == from) change(from.shuffledTo(made, next))
+            asked = null
         }
     }
+    val shuffle: () -> Unit = { roll(Roll(kotlin.random.Random.nextLong(), vigour)) }
+    // A strength makes the shuffled colours here calmer or bolder. Any others are shuffled at it.
+    val strengthen: (Vigour) -> Unit = { v -> roll(Roll(steps.here.roll?.seed ?: kotlin.random.Random.nextLong(), v)) }
+    val outcome = rememberShuffleOutcome(board, parts)
+    val flipDark: () -> Unit = {
+        val now = steps.here
+        val next = now.cleared().copy(dark = !now.dark)
+        if (now.touched) steps.push(next) else steps.replace(next)
+        haptics.click()
+    }
+    val show: (Demo) -> Unit = { d -> screen = d.id; haptics.tick() }
     var saving by remember { mutableStateOf(false) }
     val partNames = Part.entries.map { stringResource(it.label) }
     // Keeping these colours is always asked for, never a side effect of a shuffle.
@@ -292,18 +307,9 @@ fun PlaygroundScreen(onBack: () -> Unit) {
     }) {
         val chips: @Composable () -> Unit = {
             ChipRow {
-                FilterChip(
-                    dark,
-                    {
-                        val now = steps.here
-                        val next = now.cleared().copy(dark = !now.dark)
-                        if (now.touched) steps.push(next) else steps.replace(next)
-                        haptics.click()
-                    },
-                    label = { Text(stringResource(R.string.playground_dark)) },
-                )
+                FilterChip(dark, flipDark, label = { Text(stringResource(R.string.playground_dark)) })
                 VerticalDivider(Modifier.height(24.dp))
-                for (d in DEMOS) FilterChip(screen == d.id, { screen = d.id; haptics.tick() }, label = { Text(stringResource(d.label)) })
+                for (d in DEMOS) FilterChip(demo == d, { show(d) }, label = { Text(stringResource(d.label)) })
             }
         }
         val mock: @Composable (Modifier) -> Unit = { sizing ->
@@ -312,7 +318,7 @@ fun PlaygroundScreen(onBack: () -> Unit) {
             }
         }
         val shuffleBar: @Composable () -> Unit = {
-            ShuffleBar(steps, look, parts, vigour, { vigourName = it.name }, shuffle, Modifier.coachTarget("play-shuffle"))
+            ShuffleBar(steps, look, outcome, vigour, strengthen, shuffle, Modifier.coachTarget("play-shuffle"))
         }
         val ground: @Composable () -> Unit = {
             ToolHeading(R.string.playground_neutrals)
@@ -409,13 +415,25 @@ fun PlaygroundScreen(onBack: () -> Unit) {
                 roles()
                 Spacer(Modifier.height(24.dp))
             }
-        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
-            chips()
-            shuffleBar()
+        } else PinnedResult(
             // Upright on a tablet the phone keeps a phone's size, so its roles stay in view below.
-            mock(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).padding(16.dp).fillMaxWidth().aspectRatio(0.62f))
-            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { roles() } }
-        }
+            result = { mock(Modifier.widthIn(max = 420.dp).padding(16.dp).fillMaxWidth().aspectRatio(0.62f)) },
+            // A whole screen of small parts needs more room than a picture to be made out.
+            share = 0.36f,
+            above = {
+                Spacer(Modifier.height(8.dp))
+                chips()
+                shuffleBar()
+            },
+            // Beside the small phone, what has scrolled away above it.
+            start = { ShuffleRail(steps, look, outcome, vigour, strengthen, shuffle) },
+            end = {
+                SideRail(from = (DEMOS.indexOf(demo) + 1f) / DEMOS.size) {
+                    RailChip(stringResource(R.string.playground_dark), dark, onClick = flipDark)
+                    for (d in DEMOS) RailChip(stringResource(d.label), demo == d) { show(d) }
+                }
+            },
+        ) { com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { roles() } } }
     }
     if (saving) SaveToPaletteDialog(parts.values.toList()) { saving = false }
 }

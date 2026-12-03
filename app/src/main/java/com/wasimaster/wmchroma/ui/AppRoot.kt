@@ -1,8 +1,22 @@
 package com.wasimaster.wmchroma.ui
 
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.round
+import com.wasimaster.wmchroma.ui.common.across
 import com.wasimaster.wmchroma.ui.common.coachTarget
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -175,6 +189,7 @@ fun AppRoot() {
         LocalMotion provides motion, LocalGamut provides (if (wide) Gamut.DISPLAY_P3 else Gamut.SRGB), LocalVision provides vision,
         // A wide-colour window has a 10-bit or half-float surface; draw pickers to match it.
         com.wasimaster.wmchroma.ui.pickers.LocalDeepColour provides wide,
+        com.wasimaster.wmchroma.ui.pickers.LocalSliderManner provides com.wasimaster.wmchroma.ui.pickers.SliderManner(fine = p[S.fineDrag], sumKeys = p[S.sumKeys]),
     ) {
         ChromaTheme(Looks.look(p, seed).let { if (prism) it.copy(look = com.wasimaster.wmchroma.ui.kit.Look.ACTIVE, follow = true) else it }) {
             CompositionLocalProvider(
@@ -291,10 +306,27 @@ private fun Shell() {
     // On a phone the tabs sit in a bar along the bottom; turned on its side, unfolded or on a
     // tablet, height is the scarcer side, so they move to a rail down the start edge instead.
     val rail = room.wide && !menuMode
+    // A Lab tool keeps its parts clear of a hinge or a half-open fold. Its screen is worked out
+    // from the whole window, less the bars and cutouts at the sides and the banner. Measured as it
+    // opens, it would still be beside a rail or above a tray on its way out, and the fold would move.
+    val hinge = com.wasimaster.wmchroma.ui.common.rememberHinge()
+    var whole by remember { mutableStateOf<IntRect?>(null) }
+    var banner by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    // As safeDrawing has them. The keyboard, which it adds, takes nothing at the sides.
+    val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val left = if (hinge == null) 0 else bars.getLeft(density, direction)
+    val right = if (hinge == null) 0 else bars.getRight(density, direction)
+    val toolRoom = remember(room, hinge, whole, banner, left, right, density, direction) {
+        val at = whole
+        if (hinge == null || at == null) room
+        else room.copy(fold = hinge.across(IntRect(at.left + left, at.top, at.right - right, at.bottom - banner), density, direction))
+    }
     val labels = p[S.barLabels]
     val labelled: (Boolean) -> Boolean = { selected -> !(labels == "never" || (labels == "selected" && !selected)) }
     val body: @Composable () -> Unit = {
-      Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().then(if (hinge == null) Modifier else Modifier.onGloballyPositioned { whole = IntRect(it.positionInWindow().round(), it.size) })) {
         Row(Modifier.fillMaxSize()) {
           val railShown = rail && onTab
           AnimatedVisibility(railShown, enter = expandHorizontally(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkHorizontally(motion.glide()) + fadeOut(motion.fadeOut())) {
@@ -324,10 +356,12 @@ private fun Shell() {
                   .windowInsetsPadding(WindowInsets.safeDrawing.only(if (railShown) WindowInsetsSides.End else WindowInsetsSides.Horizontal)),
           ) {
             Box(Modifier.weight(1f)) {
-                // Tabs in a rail or a drawer run down the side, so changing tab moves up and down.
-                Graph(nav, start, tabs, vertical = rail || menuMode)
+                CompositionLocalProvider(com.wasimaster.wmchroma.ui.common.LocalToolRoom provides toolRoom) {
+                    // Tabs in a rail or a drawer run down the side, so changing tab moves up and down.
+                    Graph(nav, start, tabs, vertical = rail || menuMode)
+                }
             }
-            VisionBanner()
+            Box(if (hinge == null) Modifier else Modifier.onSizeChanged { banner = it.height }) { VisionBanner() }
             AnimatedVisibility(onTab && p[S.tray], enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut())) {
                 Tray()
             }
@@ -427,7 +461,11 @@ private fun androidx.navigation.NavGraphBuilder.dest(
     arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
     content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
 ) = composable(route, arguments) { e ->
+    // By its own route, not the one being opened, so a screen on its way out keeps its layout.
+    val room = com.wasimaster.wmchroma.ui.common.LocalRoom.current
+    val toolRoom = com.wasimaster.wmchroma.ui.common.LocalToolRoom.current
     CompositionLocalProvider(
+        com.wasimaster.wmchroma.ui.common.LocalRoom provides if (route.startsWith("lab/")) toolRoom ?: room else room,
         com.wasimaster.wmchroma.ui.common.LocalNavScope provides this,
         com.wasimaster.wmchroma.ui.common.LocalRoute provides route.substringBefore('?'),
     ) {

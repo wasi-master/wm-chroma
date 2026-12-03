@@ -35,7 +35,7 @@ class LayoutShots(private val size: String, private val qualifiers: String, priv
         )
         private val SCREENS = listOf(
             "pick", "capture", "library", "lab", "palette", "settings", "settings-look", "detail",
-            "lab-generate", "lab-harmony", "lab-scale", "lab-contrast", "lab-vision", "lab-compare",
+            "lab-generate", "lab-harmony", "lab-scale", "lab-chart", "lab-contrast", "lab-vision", "lab-compare", "lab-gamut",
             "lab-gradient", "lab-mix", "lab-mesh", "lab-theme", "lab-playground", "lab-game",
             "export", "import", "capture-snapshot",
         )

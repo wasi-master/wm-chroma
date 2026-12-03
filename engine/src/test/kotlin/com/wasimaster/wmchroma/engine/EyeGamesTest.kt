@@ -51,30 +51,39 @@ class EyeGamesTest {
         assertEquals(0.0, hueGap(360.0, 0.0), 1e-9)
     }
 
-    @Test fun wheelPartnersAreTheOnesHarmoniesUses() {
-        for (level in 0..2) for (seed in 0L until 100L) {
+    @Test fun theWholeWheelCanBeShown() {
+        for (level in 0..2) for (seed in 0L until 20L) {
             val round = makeWheel(seed, level)
-            assertEquals(level + 2, round.count)
-            assertTrue(round.target.inGamut(Gamut.SRGB, 1e-4))
+            assertEquals(level + 2, round.answers.size)
+            for (h in 0 until 360 step 3) assertTrue("$level, $seed at $h", round.at(h.toDouble()).inGamut(Gamut.SRGB, 1e-4))
+            // Far enough from grey for the hues to be told apart.
+            assertTrue(round.target.c2 > 0.05)
+            val starts = round.starts(seed)
+            assertEquals(round.answers.size, starts.toSet().size)
+            assertTrue(starts.all { it in 0..359 } && round.misses(starts.map { it.toDouble() }).all { it >= 30 })
         }
+    }
+
+    @Test fun wheelPartnersAreTheOnesHarmoniesUses() {
         // Pale enough for every partner to be inside sRGB, so Harmony keeps its exact hue.
         for (rule in Rule.entries - Rule.MONOCHROMATIC) for (h in 0 until 360 step 15) {
             val base = Colour(Space.OKLCH, 0.7, 0.05, h.toDouble())
             val made = Harmony.of(base, rule).filter { it != base }.map { it.c3 }
-            val round = WheelRound(base, rule)
-            assertEquals(made.size, round.partners.size)
-            for ((a, b) in round.partners.zip(made)) assertEquals("$rule at $h", 0.0, hueGap(a, b), 1e-6)
+            val partners = WheelRound(base, rule).answers.drop(1)
+            assertEquals(made.size, partners.size)
+            for ((a, b) in partners.zip(made)) assertEquals("$rule at $h", 0.0, hueGap(a, b), 1e-6)
         }
     }
 
-    @Test fun partnersCanBePlacedInAnyOrder() {
+    @Test fun eachMarkerHasItsOwnAnswer() {
         val round = WheelRound(Colour(Space.OKLCH, 0.7, 0.05, 350.0), Rule.SQUARE)
-        assertEquals(listOf(80.0, 170.0, 260.0), round.partners)
-        assertEquals(listOf(0.0, 0.0, 0.0, 0.0), round.misses(listOf(350.0, 260.0, 80.0, 170.0)))
-        // The nearest answer for each marker alone would use 80 twice: the whole set is what counts.
-        assertEquals(listOf(10.0, 0.0, 70.0, 20.0), round.misses(listOf(0.0, 80.0, 100.0, 240.0)))
-        assertEquals(listOf(5.0, 1.0, 180.0, 180.0), round.misses(listOf(355.0, 81.0)))
-        assertEquals(List(4) { 180.0 }, round.misses(emptyList()))
+        assertEquals(listOf(350.0, 80.0, 170.0, 260.0), round.answers)
+        assertEquals(listOf(90.0, 180.0, 270.0), round.steps)
+        assertEquals(listOf(0.0, 0.0, 0.0, 0.0), round.misses(listOf(350.0, 80.0, 170.0, 260.0)))
+        // The right hues on the wrong markers do not count.
+        assertEquals(listOf(0.0, 90.0, 90.0, 0.0), round.misses(listOf(350.0, 170.0, 80.0, 260.0)))
+        assertEquals(round.target, round.at(350.0))
+        assertEquals(round.target, round.at(-10.0))
         assertEquals(100, EyeScore.wheel(listOf(0.0, 3.0)))
         assertEquals(50, EyeScore.wheel(listOf(0.0, 180.0)))
         assertEquals(0, EyeScore.wheel(emptyList()))

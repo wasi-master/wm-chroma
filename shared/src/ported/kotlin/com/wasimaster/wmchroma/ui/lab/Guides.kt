@@ -35,7 +35,10 @@ val HARMONY_GUIDE = Guide(
 
 val SCALE_GUIDE = Guide(
     "scale", R.string.tool_scale, R.string.guide_scale_what,
-    listOf(R.string.guide_scale_1, R.string.guide_scale_2, R.string.guide_scale_3, R.string.sc_guide_ui),
+    listOf(
+        R.string.guide_scale_1, R.string.guide_scale_2, R.string.sc_guide_step, R.string.sc_guide_ui,
+        R.string.sc_guide_contrast, R.string.sc_guide_over, R.string.guide_scale_3,
+    ),
 )
 
 val THEME_GUIDE = Guide(
@@ -50,7 +53,7 @@ val CONTRAST_GUIDE = Guide(
 
 val VISION_GUIDE = Guide(
     "vision", R.string.tool_vision, R.string.guide_vision_what,
-    listOf(R.string.guide_vision_1, R.string.guide_vision_2, R.string.guide_vision_3, R.string.vis_guide_all, R.string.vis_guide_fix),
+    listOf(R.string.guide_vision_1, R.string.guide_vision_2, R.string.guide_vision_3, R.string.vis_guide_all, R.string.vis_guide_fix, R.string.vision_note),
 )
 
 val GAMUT_GUIDE = Guide(
@@ -89,7 +92,7 @@ val GAME_GUIDE = Guide(
 
 val WALL_GUIDE = Guide(
     "wall", R.string.tool_wall, R.string.guide_wall_what,
-    listOf(R.string.guide_wall_1, R.string.guide_wall_2, R.string.guide_wall_3, R.string.guide_wall_4),
+    listOf(R.string.guide_wall_1, R.string.guide_wall_2, R.string.guide_wall_3, R.string.guide_wall_size, R.string.guide_wall_4),
 )
 
 val RECOLOUR_GUIDE = Guide(

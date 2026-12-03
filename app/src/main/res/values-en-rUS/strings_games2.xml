@@ -7,8 +7,7 @@
     <string name="g2_name_sum">Make the color a name brings to mind, then compare it with what\'s typical</string>
     <string name="g2_name_help">What color does this name bring to mind? Make it with the sliders, then reveal the typical one.</string>
     <string name="g2_name_note">From the xkcd color survey, where people typed names for colors they were shown. Names mean different things to different people, so a color far from the typical one can still fit.</string>
-    <string name="g2_wheel_sum">Find a color\'s hue on the wheel, then the colors in harmony with it</string>
-    <string name="g2_wheel_find">Turn the marker to the hue of the color above.</string>
+    <string name="g2_wheel_sum">Find a color and the colors in harmony with it on the hue wheel</string>
     <string name="g2_wheel_cues_sum">Six shapes round the wheel help you find the hue without relying on color</string>
     <string name="g2_run_one">One color</string>
     <string name="g2_run_five">Five colors</string>

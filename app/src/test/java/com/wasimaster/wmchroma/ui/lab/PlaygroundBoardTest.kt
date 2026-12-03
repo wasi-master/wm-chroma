@@ -24,7 +24,7 @@ class PlaygroundBoardTest {
         val boards = listOf(
             Board(),
             Board(dark = true).give(Part.TEXT, blue).lock(Part.PRIMARY, wide).lock(Part.ACCENT, grey),
-            Board().lock(Part.PRIMARY, wide).shuffledTo(RolePalette.shuffle(mapOf(PaletteRole.PRIMARY to wide), false, Vigour.BOLD, 5)),
+            Board().lock(Part.PRIMARY, wide).shuffledTo(RolePalette.shuffle(mapOf(PaletteRole.PRIMARY to wide), false, Vigour.BOLD, 5), Roll(-5, Vigour.BOLD)),
         )
         for (b in boards) assertEquals(b, BoardText.read(BoardText.write(b)))
         assertNull(BoardText.read("nonsense"))
@@ -32,7 +32,7 @@ class PlaygroundBoardTest {
 
     @Test fun locksHoldAgainstShuffleAndAuto() {
         val board = Board().give(Part.TEXT, blue).lock(Part.PRIMARY, wide)
-        val made = board.shuffledTo(PaletteRole.entries.associateWith { Colour.White })
+        val made = board.shuffledTo(PaletteRole.entries.associateWith { Colour.White }, Roll(1, Vigour.CALM))
         assertEquals(wide, made.made[Part.PRIMARY])
         assertEquals(Colour.White, made.made[Part.TEXT])
         assertTrue(made.touched && made.shuffled)
@@ -41,6 +41,23 @@ class PlaygroundBoardTest {
         assertFalse(auto.touched || auto.shuffled)
         // New neutrals take back the page, cards and text, and leave the rest.
         assertEquals(setOf(Part.PRIMARY, Part.ON_PRIMARY, Part.ACCENT), made.freeNeutrals().made.keys)
+    }
+
+    @Test fun aShuffleIsKeptUntilSomethingElseChangesTheColours() {
+        val roll = Roll(Long.MIN_VALUE, Vigour.CALM)
+        val made = Board().shuffledTo(PaletteRole.entries.associateWith { Colour.White }, roll)
+        // Locking a part changes none of them.
+        assertEquals(roll, made.lock(Part.TEXT, Colour.White).roll)
+        assertEquals(roll, BoardText.read(BoardText.write(made))?.roll)
+        assertNull(made.give(Part.TEXT, blue).roll)
+        assertNull(made.freeNeutrals().roll)
+        assertNull(made.cleared().roll)
+    }
+
+    @Test fun boardsFromBeforeShufflesWereKeptStillRead() {
+        assertEquals(Board(dark = true), BoardText.read("1||||0"))
+        assertEquals(Board(), BoardText.read("0||||1"))
+        assertNull(BoardText.read("0||||5:LOUD"))
     }
 
     @Test fun unlockingLeavesTheColour() {

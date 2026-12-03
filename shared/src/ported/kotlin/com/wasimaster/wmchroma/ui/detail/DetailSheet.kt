@@ -3,6 +3,9 @@ package com.wasimaster.wmchroma.ui.detail
 
 import com.wasimaster.wmchroma.engine.platform.fixed
 import com.wasimaster.wmchroma.engine.platform.nowMillis
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.ui.kit.flightPress
 import com.wasimaster.wmchroma.compat.BackHandler
@@ -143,10 +146,7 @@ import com.wasimaster.wmchroma.ui.kit.Corners
  * where the sheet's first swatch came from, kept while it is open. [box], [sheet] and [head] are
  * where the sheet's frame, the sheet and its header swatch were laid out, read as the flight draws.
  *
- * The hex beside a swatch can fly too, to and from the header's own: [words] is what it says
- * (null when no text flies), going from [wordsFrom] to [wordsTo] (null: the header hex's rest)
- * and from [inkFrom] to [inkTo] ([Color.Unspecified]: the header's ink). [homeLabel] is the
- * text the sheet opened from, and [hex] is where the header's hex was laid out.
+ * The hex and the name with a swatch can fly too, each a [Line] of its own.
  */
 private class Flight {
     var from by mutableStateOf<Rect?>(null)
@@ -159,27 +159,16 @@ private class Flight {
     var box: LayoutCoordinates? = null
     var sheet: LayoutCoordinates? = null
     var head: LayoutCoordinates? = null
-    var hex: LayoutCoordinates? = null
 
-    var words by mutableStateOf<String?>(null)
-    var wordsFrom: Rect? = null
-    var wordsTo: Rect? = null
-    var inkFrom = Color.Unspecified
-    var inkTo = Color.Unspecified
-    var homeLabel: FlightLabel? = null
+    val hex = Line()
+    val name = Line()
+    val lines = listOf(hex, name)
 
-    /** Where the header hex is drawn this frame, drag and slide included. */
-    fun hexNow(): Rect? {
-        val b = box?.takeIf { it.isAttached } ?: return null
-        val d = hex?.takeIf { it.isAttached } ?: return null
-        return b.localBoundingBoxOf(d, clipBounds = false)
-    }
-
-    /** Where the flying hex is drawn this frame, or null when none flies. */
-    fun wordsNow(w: Float, h: Float): Rect? {
-        if (words == null) return null
-        val a = wordsFrom ?: return null
-        val b = wordsTo ?: restOf(hex, w, h) ?: return null
+    /** Where the flying copy of [line] is drawn this frame, or null when it does not fly. */
+    fun lineNow(line: Line, w: Float, h: Float): Rect? {
+        if (line.words == null) return null
+        val a = line.from ?: return null
+        val b = line.to ?: restOf(line.at, w, h) ?: return null
         return lerp(a, b, progress.value)
     }
 
@@ -189,10 +178,10 @@ private class Flight {
     /** Whether the sheet was open when the target last changed. */
     var open = false
 
-    /** Where the header swatch is drawn this frame, drag and slide included. */
-    fun headNow(): Rect? {
+    /** Where [part] of the sheet is drawn this frame, drag and slide included. */
+    fun nowOf(part: LayoutCoordinates?): Rect? {
         val b = box?.takeIf { it.isAttached } ?: return null
-        val d = head?.takeIf { it.isAttached } ?: return null
+        val d = part?.takeIf { it.isAttached } ?: return null
         return b.localBoundingBoxOf(d, clipBounds = false)
     }
 
@@ -223,6 +212,22 @@ private class Flight {
     }
 }
 
+/**
+ * A line of text flying to or from the header's own: [words] is what it says (null when it does
+ * not fly), going from [from] to [to] (null: the header line's rest) and from [inkFrom] to
+ * [inkTo] ([Color.Unspecified]: the header's ink). [home] is the text the sheet opened from, and
+ * [at] is where the header's line was laid out.
+ */
+private class Line {
+    var words by mutableStateOf<String?>(null)
+    var from: Rect? = null
+    var to: Rect? = null
+    var inkFrom = Color.Unspecified
+    var inkTo = Color.Unspecified
+    var home: FlightLabel? = null
+    var at: LayoutCoordinates? = null
+}
+
 private fun lerp(a: Rect, b: Rect, p: Float): Rect {
     fun l(x: Float, y: Float) = x + (y - x) * p
     return Rect(l(a.left, b.left), l(a.top, b.top), l(a.right, b.right), l(a.bottom, b.bottom))
@@ -250,6 +255,13 @@ fun DetailSheet() {
     val flight = remember { Flight() }
     // Flights can be turned off in settings; with motion reduced, nothing flies.
     val flies = !motion.reduced && host.prefs[com.wasimaster.wmchroma.settings.S.flights]
+    // Named for what the person sees, as it is everywhere else, so it reads the same as the name
+    // it opened from.
+    val name = shown?.let { nameOf(it.colour) }
+    val nameLine = shown?.let { name ?: Describe.plain(it.colour) }
+    val measurer = rememberTextMeasurer()
+    val nameStyle = nameStyle()
+    val density = LocalDensity.current
     // Opened by a press on a swatch of this colour, the swatch flies up into the header as the
     // sheet rises, on the same spring, so both arrive together. Closed, it flies back down to
     // that swatch as the sheet falls away, from wherever the header is (or the copy, if the
@@ -260,47 +272,60 @@ fun DetailSheet() {
         val w = flight.box?.size?.width?.toFloat() ?: 0f
         val h = flight.box?.size?.height?.toFloat() ?: 0f
         val inFlight = flight.now(w, h)
-        val wordsInFlight = flight.wordsNow(w, h)
+        val linesInFlight = flight.lines.map { flight.lineNow(it, w, h) }
         val home = flight.home
-        val homeLabel = flight.homeLabel
+        val homeLabels = flight.lines.map { it.home }
+        val says = listOf(shown?.let { Formats.Hex.write(it.colour, formatOptions(host.prefs)) }, nameLine)
         val n = ++flight.flights
         val from: Rect?
         val to: Rect?
-        var words: String? = null
+        val words = arrayOfNulls<String>(flight.lines.size)
         if (target != null) {
             val away = origin?.take(target.colour.toArgb(), nowMillis())?.takeIf { flies }
             from = away?.swatch
             to = null
             flight.shape = away?.shape
-            // Only text that reads as the header's hex flies into it; anything else would turn
-            // into other words on the way.
-            val label = away?.label?.takeIf { it.words == Formats.Hex.write(target.colour, formatOptions(host.prefs)) }
-            if (label != null) {
-                words = label.words
-                flight.wordsFrom = label.bounds; flight.wordsTo = null
-                flight.inkFrom = label.ink; flight.inkTo = Color.Unspecified
+            // Only text that reads as the header's own flies into it; anything else would turn
+            // into other words on the way. A name can be long, so it also has to fit on one line
+            // at both ends: a line cannot fly into two.
+            val nameRoom = minOf(w, with(density) { SHEET_WIDTH.toPx() }) - with(density) { HEAD_BESIDE.toPx() }
+            val labels = listOf(
+                away?.label?.takeIf { it.words == says[0] },
+                away?.name?.takeIf { it.words == says[1] && measurer.measure(it.words, nameStyle, softWrap = false, maxLines = 1).size.oneLine(it.bounds, nameRoom) },
+            )
+            flight.lines.forEachIndexed { i, line ->
+                val label = labels[i]
+                if (label != null) {
+                    words[i] = label.words
+                    line.from = label.bounds; line.to = null
+                    line.inkFrom = label.ink; line.inkTo = Color.Unspecified
+                }
+                line.home = if (opened) label else null
             }
             // Only the swatch the sheet opened from is home: one opened from inside the sheet
             // has nowhere outside to go back to, and the swatch outside, no longer its home,
             // shows again where it was.
             flight.home = if (opened) from else null
-            flight.homeLabel = if (opened) label else null
             flight.homeShape = if (opened) flight.shape else null
             // What the sheet opened from goes up into it rather than being copied: it is not
             // drawn where it was while the sheet holds it.
-            if (opened && away != null) origin?.lift(away, label != null) else origin?.land()
+            if (opened && away != null) origin?.lift(away, label = labels[0] != null, name = labels[1] != null) else origin?.land()
         } else {
-            from = (inFlight ?: flight.headNow()).takeIf { home != null && host.detailFliesHome && flies }
+            from = (inFlight ?: flight.nowOf(flight.head)).takeIf { home != null && host.detailFliesHome && flies }
             to = home
-            val start = wordsInFlight ?: flight.hexNow()
-            if (from != null && homeLabel != null && start != null) {
-                words = homeLabel.words
-                flight.wordsFrom = start; flight.wordsTo = homeLabel.bounds
-                flight.inkFrom = Color.Unspecified; flight.inkTo = homeLabel.ink
+            flight.lines.forEachIndexed { i, line ->
+                val label = homeLabels[i]
+                val start = linesInFlight[i] ?: flight.nowOf(line.at)
+                // Unless it has come to say something else, as a name can once the names have loaded.
+                if (from != null && label != null && start != null && label.words == says[i]) {
+                    words[i] = label.words
+                    line.from = start; line.to = label.bounds
+                    line.inkFrom = Color.Unspecified; line.inkTo = label.ink
+                }
+                line.home = null
             }
             flight.shape = flight.homeShape
             flight.home = null
-            flight.homeLabel = null
             flight.homeShape = null
             // Nothing flies home: what was lifted shows again as the sheet goes.
             if (from == null) origin?.land()
@@ -309,7 +334,7 @@ fun DetailSheet() {
         // copy is on its way to it.
         flight.from = from
         flight.to = to
-        flight.words = words
+        flight.lines.forEachIndexed { i, line -> line.words = words[i] }
         flight.progress.snapTo(0f)
         if (from == null) return@LaunchedEffect
         try {
@@ -319,7 +344,8 @@ fun DetailSheet() {
             if (to != null || flight.placed) flight.progress.animateTo(1f, motion.glide())
         } finally {
             if (flight.flights == n) {
-                flight.from = null; flight.to = null; flight.words = null
+                flight.from = null; flight.to = null
+                for (line in flight.lines) line.words = null
                 // Landed home: the swatch there takes over from the copy in the same frame.
                 if (to != null) origin?.land()
             }
@@ -343,7 +369,7 @@ fun DetailSheet() {
             enter = slideInVertically(motion.glide()) { it } + fadeIn(motion.fadeIn()),
             exit = slideOutVertically(motion.glide()) { it } + fadeOut(motion.fadeOut()),
         ) {
-            shown?.let { t -> Sheet(t, maxH, flight) }
+            shown?.let { t -> Sheet(t, name, maxH, flight) }
         }
         val from = flight.from
         val flying = shown
@@ -375,15 +401,26 @@ fun DetailSheet() {
                 }
             }
         }
-        val words = flight.words
-        if (from != null && words != null) FlyingHex(words, flight, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        if (from != null) {
+            val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+            FlyingLine(flight.hex, hexStyle(), LocalContentColor.current, flight, w, h)
+            FlyingLine(flight.name, nameStyle, MaterialTheme.colorScheme.onSurfaceVariant, flight, w, h)
+        }
     }
 }
 
-/** The header's hex in flight: set in the header's type, scaled to the width it has on the way, its ink turning as it goes. */
+/** Whether words this size on one line are on one line at [at] too, whole, and would be in [room]. */
+private fun IntSize.oneLine(at: Rect, room: Float): Boolean =
+    // Wrapped or cut short, they are much narrower for their height than they are on one line.
+    width in 1..room.toInt() && at.height * width < 1.5f * at.width * height
+
+/**
+ * One of the header's lines in flight: set in the header's type ([style]), scaled to the width it
+ * has on the way, its ink turning as it goes to or from the header's own, [headInk].
+ */
 @Composable
-private fun FlyingHex(words: String, flight: Flight, w: Float, h: Float) {
-    val headInk = LocalContentColor.current
+private fun FlyingLine(line: Line, style: TextStyle, headInk: Color, flight: Flight, w: Float, h: Float) {
+    val words = line.words ?: return
     var natural by remember { mutableStateOf(IntSize.Zero) }
     Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
         BasicText(
@@ -392,7 +429,7 @@ private fun FlyingHex(words: String, flight: Flight, w: Float, h: Float) {
                 .wrapContentSize(Alignment.TopStart, unbounded = true)
                 .onSizeChanged { natural = it }
                 .graphicsLayer {
-                    val r = flight.wordsNow(w, h)
+                    val r = flight.lineNow(line, w, h)
                     if (r == null || natural.width == 0) { alpha = 0f; return@graphicsLayer }
                     // Both ends are the same characters, so the widths alone say the scale.
                     val s = r.width / natural.width
@@ -401,12 +438,12 @@ private fun FlyingHex(words: String, flight: Flight, w: Float, h: Float) {
                     translationX = r.left
                     translationY = r.center.y - natural.height * s / 2f
                 },
-            style = hexStyle(),
+            style = style,
             maxLines = 1,
             softWrap = false,
             color = {
-                val a = flight.inkFrom.takeOrElse { headInk }
-                val b = flight.inkTo.takeOrElse { headInk }
+                val a = line.inkFrom.takeOrElse { headInk }
+                val b = line.inkTo.takeOrElse { headInk }
                 androidx.compose.ui.graphics.lerp(a, b, flight.progress.value)
             },
         )
@@ -421,8 +458,19 @@ private fun headShape(): androidx.compose.ui.graphics.Shape = SquircleShape(18.d
 @Composable
 private fun hexStyle() = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
 
+/** The header name's type, which a flying name is set in too. */
 @Composable
-private fun Sheet(t: DetailTarget, maxH: androidx.compose.ui.unit.Dp, flight: Flight) {
+private fun nameStyle() = MaterialTheme.typography.bodyMedium
+
+/** The widest the sheet gets. */
+private val SHEET_WIDTH = 640.dp
+
+/** What the header keeps beside its lines: its own space (32dp), the swatch and the gap after it (92dp), and the close button (48dp). */
+private val HEAD_BESIDE = 172.dp
+
+/** [name] is the colour's nearest name, or null when names are off or not loaded yet. */
+@Composable
+private fun Sheet(t: DetailTarget, name: String?, maxH: androidx.compose.ui.unit.Dp, flight: Flight) {
     val host = LocalHost.current
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
@@ -434,7 +482,7 @@ private fun Sheet(t: DetailTarget, maxH: androidx.compose.ui.unit.Dp, flight: Fl
         Modifier
             .onPlaced { flight.sheet = it }
             // A sheet stops at 640dp, as Material's do: past that it reads as a strip, not a sheet.
-            .widthIn(max = 640.dp)
+            .widthIn(max = SHEET_WIDTH)
             .fillMaxWidth()
             .heightIn(max = maxH)
             .offset { IntOffset(0, offset.value.roundToInt()) }
@@ -458,19 +506,17 @@ private fun Sheet(t: DetailTarget, maxH: androidx.compose.ui.unit.Dp, flight: Fl
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant))
             }
-            Head(t, flight)
+            Head(t, name, flight)
         }
         Body(t)
     }
 }
 
 @Composable
-private fun Head(t: DetailTarget, flight: Flight) {
+private fun Head(t: DetailTarget, name: String?, flight: Flight) {
     val host = LocalHost.current
     val p = host.prefs
-    val names = rememberNames()
     val c = t.colour
-    val name = remember(names, c) { names?.nearest(c)?.firstOrNull()?.name }
     val motion = LocalMotion.current
     // A swatch that flew in arrives at full size, so the copy hands over to it unseen; otherwise
     // it grows into place. The flight is known by the time this runs (see DetailSheet).
@@ -497,18 +543,19 @@ private fun Head(t: DetailTarget, flight: Flight) {
         Column(Modifier.weight(1f)) {
             Text(
                 hex,
-                Modifier.semantics { heading() }
-                    .onPlaced { flight.hex = it }
-                    // Hidden while its flying copy is on the way.
-                    .graphicsLayer { alpha = if (flight.from != null && flight.words != null) 0f else 1f },
+                Modifier.semantics { heading() }.flies(flight, flight.hex),
                 style = hexStyle(),
             )
-            Text(nameLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(nameLine, Modifier.flies(flight, flight.name), style = nameStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(gamutText(c)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = { host.closeDetail() }, Modifier.focusRequester(close)) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
     }
 }
+
+/** Where [line] rests in the header. Hidden while its flying copy is on the way. */
+private fun Modifier.flies(flight: Flight, line: Line): Modifier =
+    onPlaced { line.at = it }.graphicsLayer { alpha = if (flight.from != null && line.words != null) 0f else 1f }
 
 private fun gamutText(c: Colour) = when (fits(c)) {
     com.wasimaster.wmchroma.engine.Gamut.SRGB -> R.string.detail_in_srgb
@@ -675,10 +722,15 @@ private fun Names(c: Colour) {
 
 @Composable
 private fun NearRow(name: String, sub: String?, colour: Colour, de: Double, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.open_details), onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Swatch(colour, Modifier.size(32.dp), SquircleShape(8.dp))
+    val spot = rememberFlightSpot()
+    Row(
+        Modifier.fillMaxWidth().flightPress(spot, colour)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.open_details), onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Swatch(colour, Modifier.size(32.dp), SquircleShape(8.dp), spot = spot)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(name, Modifier.flightName(spot, name, LocalContentColor.current), style = MaterialTheme.typography.bodyLarge)
             if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("ΔE ${fixed(de, 1)}", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)

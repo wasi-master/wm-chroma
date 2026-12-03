@@ -1,29 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Colour vision: all types together -->
+    <!-- Colour vision: the stage and its result -->
     <string name="vis_all">All types</string>
-    <string name="vis_severity">Severity</string>
-    <string name="vis_all_severity">Severity changes the first three kinds. No colour is always at full strength.</string>
-    <string name="vis_all_help">In each row, colours with the same mark run together for that kind of vision. Tap a colour to change it.</string>
-    <string name="vis_all_clear">No two colours run together for any of these kinds. Tap a colour to change it.</string>
+    <string name="vis_red">Red-weak</string>
+    <string name="vis_green">Green-weak</string>
+    <string name="vis_blue">Blue-weak</string>
+    <string name="vis_strength">Strength</string>
+    <string name="vis_strength_all">Strength, except No colour</string>
+    <string name="vis_percent">%1$d%%</string>
+    <string name="vis_all_apart">All colours can be told apart</string>
+    <string name="vis_no_more">No new pairs look alike</string>
+    <string name="vis_one">Add another colour to compare</string>
     <string name="vis_no_pairs">All clear</string>
     <plurals name="vis_pairs">
-        <item quantity="one">%d pair clashes</item>
-        <item quantity="other">%d pairs clash</item>
+        <item quantity="one">%d pair looks alike</item>
+        <item quantity="other">%d pairs look alike</item>
     </plurals>
+    <string name="vis_pairs_show">See which</string>
     <string name="vis_cell">%1$s: %2$s</string>
+    <string name="vis_cell_seen">Seen as %1$s. %2$s</string>
     <string name="vis_cell_clear">Easy to tell from the others</string>
     <string name="vis_cell_clash">Hard to tell from %1$s</string>
 
+    <!-- Colour vision: outside its screen -->
+    <string name="vis_out">See it outside this screen</string>
+    <string name="vis_out_app">This app: %1$s</string>
+    <string name="vis_out_phone">Whole phone: %1$s</string>
+    <string name="vis_out_kind">One type at a time</string>
+    <string name="vis_out_other">On for %1$s</string>
+    <string name="vis_out_app_sum">Every colour in this app. A bar at the bottom turns it off</string>
+    <string name="vis_out_phone_sum">Every app, using Android\'s own filter. A notification turns it off</string>
+    <string name="vis_out_full">Both are always at full strength.</string>
+
     <!-- Colour vision: fixing clashes -->
     <string name="vis_fix">Fix clashes</string>
-    <string name="vis_fix_note">Makes small changes so every kind of vision chosen can tell these colours apart. Lightness moves first; hue and chroma only where that is not enough. Nothing changes until you tap Apply.</string>
-    <string name="vis_fix_severity">At %1$d%% severity. No colour is always at full strength.</string>
-    <string name="vis_fix_colours">Tap a colour to lock it</string>
-    <string name="vis_fix_preview">Before and after</string>
+    <string name="vis_fix_for">Fix for</string>
+    <string name="vis_fix_severity">At %1$d%% strength, except No colour.</string>
+    <string name="vis_fix_preview">Before above, after below</string>
     <string name="vis_fix_left">Still hard to tell apart</string>
-    <string name="vis_fix_left_help">Unlock a colour or choose fewer kinds to give these more room, or tell them apart with a label or shape as well.</string>
-    <string name="vis_fix_none">Nothing clashes for the kinds chosen.</string>
+    <string name="vis_fix_left_help">Unlock a colour, choose fewer types, or add a label or shape.</string>
+    <string name="vis_fix_none">Nothing clashes for these types.</string>
     <string name="vis_fix_cannot">No small change clears any of these clashes.</string>
     <plurals name="vis_fix_all">
         <item quantity="one">Clears every clash by changing %d colour.</item>
@@ -102,8 +118,8 @@
     <string name="con_added">Added to your colours</string>
 
     <!-- Steps for the two guides -->
-    <string name="vis_guide_all">All types shows every kind at once. Colours with the same mark in a row run together there; tap one to change it.</string>
-    <string name="vis_guide_fix">Fix clashes suggests small changes that keep your colours apart. Lock any you want to keep, compare before and after, then tap Apply.</string>
+    <string name="vis_guide_all">All types shows every type at once. Colours with the same mark in a row look alike there. Tap a colour to change it, or the line under the tabs to see each pair.</string>
+    <string name="vis_guide_fix">Fix clashes makes small changes that keep your colours apart. It changes lightness first, and hue and chroma only where that is not enough. Tap a colour to lock it. Nothing changes until you tap Apply.</string>
     <string name="con_guide_system">System makes a grid of your hues at the contrast targets you set. Even chroma keeps each column equally colourful; Vivid takes the most each hue has. Save each row as a palette.</string>
     <string name="con_guide_partners">Find partners keeps one colour and finds others that reach the target with it.</string>
 </resources>

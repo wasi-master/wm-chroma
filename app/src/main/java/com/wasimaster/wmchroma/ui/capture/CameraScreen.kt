@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.capture
 
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.ui.kit.flightPress
 import com.wasimaster.wmchroma.ui.kit.flightLabel
@@ -377,7 +378,7 @@ private fun Reading(c: Colour?, steady: Double) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(hex, Modifier.flightLabel(spot, hex, ink), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = ink)
-            if (name != null) Text(name, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
+            if (name != null) Text(name, Modifier.flightName(spot, name, ink.copy(alpha = 0.85f)), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
         }
         Text(stringResource(if (steady > 0.85) R.string.camera_steady else R.string.camera_settling), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
         Spacer(Modifier.width(4.dp))

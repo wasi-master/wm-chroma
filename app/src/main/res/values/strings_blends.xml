@@ -1,14 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Gradient: the editor -->
+    <string name="bl_stops">Stops</string>
+    <string name="bl_stop_of">Stop %1$d of %2$d</string>
+    <string name="bl_stop_set">%1$s at %2$d%%</string>
+    <string name="bl_stop_open">Open stop settings</string>
+    <string name="bl_angle_start">Start angle</string>
+    <string name="bl_centre_across">Centre across</string>
+    <string name="bl_centre_down">Centre down</string>
+    <string name="bl_radial_shape">Outline</string>
+    <string name="bl_radial_size">Size</string>
+    <string name="bl_shape_repeats">%1$s, repeats every %2$d%%</string>
+    <string name="bl_blending">Blending</string>
+    <string name="bl_start_sum">Ready-made or saved</string>
+    <string name="bl_try_on">Try it on</string>
+    <string name="bl_code_eased">A gap is eased, so the code has extra stops that follow its curve.</string>
+
     <!-- Gradient: easing between stops -->
-    <string name="bl_ease_title">Easing to the next stop</string>
+    <string name="bl_easing">Easing between stops</string>
+    <string name="bl_ease_midpoint">Linear, midpoint %1$d%%</string>
+    <string name="bl_gap">Stops %1$d to %2$d</string>
+    <string name="bl_gap_set">Stops %1$d to %2$d: %3$s</string>
+    <string name="bl_gap_previous">Previous gap</string>
+    <string name="bl_gap_next">Next gap</string>
     <string name="bl_ease_linear">Linear</string>
     <string name="bl_ease_in">Ease in</string>
     <string name="bl_ease_out">Ease out</string>
     <string name="bl_ease_in_out">Ease in and out</string>
     <string name="bl_ease_custom">Custom</string>
-    <string name="bl_ease_note_linear">A midpoint makes one colour give way sooner. Easing shapes the whole change, such as a slow start and a slow end, and takes the midpoint\'s place.</string>
-    <string name="bl_ease_note_eased">Easing has taken the place of this gap\'s midpoint. Choose Linear to get the midpoint back. CSS has no easing between stops, so the code has extra stops that follow the curve.</string>
     <string name="bl_curve_desc">Easing curve %1$s</string>
     <string name="bl_curve_handle_1">First handle</string>
     <string name="bl_curve_handle_2">Second handle</string>
@@ -17,7 +36,6 @@
     <string name="bl_curve_numbers">cubic-bezier</string>
     <string name="bl_curve_help">x1, y1, x2, y2, each from 0 to 1</string>
     <string name="bl_curve_bad">Type four numbers from 0 to 1, with commas between them</string>
-    <string name="bl_space_note_eased">Colours mix in this space. The code then writes the result as plain sRGB stops, because a gap is eased.</string>
 
     <!-- Gradient: scrim -->
     <string name="bl_preset_scrim">Scrim</string>
@@ -26,8 +44,6 @@
     <string name="bl_scene_body">Light text reads where the scrim is strongest.</string>
 
     <!-- Gradient: compare spaces -->
-    <string name="bl_compare_title">Compare spaces</string>
-    <string name="bl_compare_note">The same stops mixed in each space. Tap a strip to mix your gradient that way.</string>
     <string name="bl_compare_note_example">An example only: your stops stay as they are. Some spaces turn purple between blue and white. Tap a strip to mix your gradient that way.</string>
     <string name="bl_compare_yours">Your gradient</string>
     <string name="bl_compare_example">Blue to white</string>
@@ -63,13 +79,11 @@
     <string name="bl_path_even">Even</string>
 
     <!-- Guides and tours -->
-    <string name="bl_guide_ease">Easing to the next stop changes how the blend runs: slow to start, slow to end, both, or a curve of your own. It takes the place of that gap\'s midpoint, and the code has extra stops that follow it.</string>
-    <string name="bl_guide_scrim">Scrim, under Start from, fades a dark colour to clear with easing, shown over a scene with light text.</string>
-    <string name="bl_guide_compare">Compare spaces shows your stops mixed every way at once, smooth or in steps. Tap a strip to choose that space.</string>
+    <string name="bl_guide_ease">Easing between stops changes how a blend runs: slow to start, slow to end, both, or a curve of your own. CSS has no such thing, so the code has extra stops that follow the curve. Easing takes the place of that gap\'s midpoint; Linear brings it back.</string>
+    <string name="bl_guide_scrim">Scrim, under Start from, fades a dark colour to clear with easing, shown over a scene with light text. Any gradient you can see through has a switch for the scene.</string>
+    <string name="bl_guide_compare">Blending shows your stops mixed in every space at once, smooth or in steps. Tap a strip to choose its space. A space with hues also asks which way round them to go.</string>
     <string name="bl_guide_ramp">Ramp puts the colours in order of lightness: dark to light, light to dark, or with the dark or light ones in the middle. Locked colours stay, and the rest fit around them.</string>
     <string name="bl_guide_path">Path takes its colours along a line on a disc of hue and lightness. Drag its 2 to 4 anchors, and set the chroma and spacing. Undo goes back a drag at a time.</string>
-    <string name="bl_coach_compare_title">Compare spaces</string>
-    <string name="bl_coach_compare_body">Your stops mixed in every space, smooth or in steps. Tap a strip to choose its space.</string>
     <string name="bl_coach_path_title">The path</string>
     <string name="bl_coach_path_body">The colours come from along this line. Shape it by its anchors, with a finger or the sliders.</string>
     <!-- What the gradient's sliders set, said by a screen reader. -->

@@ -128,6 +128,7 @@ fun PickForResult(start: Colour, alpha: Boolean, title: String?, caller: String?
         LocalMotion provides motion,
         LocalGamut provides (if (wide) Gamut.DISPLAY_P3 else Gamut.SRGB),
         com.wasimaster.wmchroma.ui.pickers.LocalDeepColour provides wide,
+        com.wasimaster.wmchroma.ui.pickers.LocalSliderManner provides com.wasimaster.wmchroma.ui.pickers.SliderManner(fine = p[S.fineDrag], sumKeys = p[S.sumKeys]),
     ) {
         ChromaTheme(Looks.look(p, seed)) {
             CompositionLocalProvider(LocalHost provides host, LocalHapticSpec provides haptics, LocalReduceMotion provides motion.reduced, LocalDrag provides host.drag) {

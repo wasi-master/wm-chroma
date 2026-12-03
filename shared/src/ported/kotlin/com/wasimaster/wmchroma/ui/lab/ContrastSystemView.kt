@@ -9,10 +9,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,6 +74,7 @@ import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.Centred
 import com.wasimaster.wmchroma.ui.common.ChipRow
 import com.wasimaster.wmchroma.ui.common.EmptyNote
+import com.wasimaster.wmchroma.ui.common.FoldPanes
 import com.wasimaster.wmchroma.ui.common.LocalRoom
 import com.wasimaster.wmchroma.ui.common.SidePanes
 import com.wasimaster.wmchroma.ui.common.nameOf
@@ -199,9 +202,17 @@ internal fun SystemView(colours: List<Colour>, method: Method, onMethod: (Method
             }
         }
     }
-    // With room beside it, the grid takes one side and what it is made from the other.
-    if (LocalRoom.current.split) {
-        SidePanes(sideFraction = 0.4f, main = {
+    val room = LocalRoom.current
+    // A shorter half shows too little of it, so there the two stay side by side.
+    val fold = room.tabletop?.takeIf { it.start >= 400.dp * LocalDensity.current.fontScale }
+    // With room beside it, the grid takes one side and what it is made from the other. Stood like
+    // a laptop, the grid is above the fold.
+    if (fold != null) FoldPanes(fold, above = {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { table() }
+    }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { controls() }
+    } else if (room.split) {
+        SidePanes(sideWidth = room.side, main = {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { table() }
         }) {
             Spacer(Modifier.height(8.dp))
@@ -265,10 +276,13 @@ private fun SystemGrid(made: GridMade) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     // The cells grow with the text in them.
     val density = LocalDensity.current
-    val cellW = with(density) { 76.sp.toDp() }.coerceAtLeast(72.dp)
+    val least = with(density) { 76.sp.toDp() }.coerceAtLeast(72.dp)
     val cellH = with(density) { 40.sp.toDp() }.coerceAtLeast(52.dp)
     val headW = with(density) { 48.sp.toDp() }.coerceAtLeast(52.dp)
     val ground = ask.background.shown()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // They share what width there is, up to twice their least, and scroll sideways past it.
+    val cellW = ((maxWidth - 32.dp - headW) / made.grid.columns.size.coerceAtLeast(1)).coerceIn(least, least * 2)
     Column(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Spacer(Modifier.width(headW))
@@ -303,6 +317,7 @@ private fun SystemGrid(made: GridMade) {
                 }
             }
         }
+    }
     }
 }
 

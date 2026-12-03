@@ -33,6 +33,31 @@ class WallpaperTest {
         }
     }
 
+    @Test fun everyTemplateTakesEveryShape() {
+        for (t in Template.entries) for (a in listOf(9.0 / 32, 9.0 / 16, 1.0, 32.0 / 9)) for (v in listOf(0.0, 1.0)) {
+            val s = Wallpaper.scene(WallpaperSpec(t, 7, detail = v, shape = v), palette, a)
+            assertTrue(t.id, s.shapes.size >= 2)
+            assertEquals(a, s.aspect, 1e-9)
+        }
+    }
+
+    @Test fun theSunIsWholeInAWidePicture() {
+        for (a in listOf(9.0 / 32, 9.0 / 16, 1.0)) for (seed in 1L..20L) {
+            val s = Wallpaper.scene(WallpaperSpec(Template.SUNSET, seed, shape = 1.0), palette, a)
+            val top = s.shapes.filterIsInstance<Shape.Poly>().minOf { p -> p.points.filterIndexed { i, _ -> i % 2 == 1 }.min() }
+            assertTrue("$a, $seed: $top", top > 0)
+        }
+    }
+
+    @Test fun halftoneRowsReachTheBottom() {
+        for (a in listOf(9.0 / 16, 1.0, aspect)) for (seed in 1L..20L) {
+            val s = Wallpaper.scene(WallpaperSpec(Template.DOTS, seed, shape = 1.0), palette, a)
+            // Rows start at the top whatever the seed; the last is past the bottom edge or touching it.
+            val cols = Math.round((8 + Math.round(Template.DOTS.detail * 22)) / minOf(1.0, a))
+            assertTrue("$a, $seed", s.shapes.filterIsInstance<Shape.Disc>().maxOf { it.y } > a - 1.0 / cols)
+        }
+    }
+
     @Test fun sameSettingsSamePicture() {
         for (t in Template.entries) {
             val a = Wallpaper.scene(WallpaperSpec(t, 42), palette, aspect)

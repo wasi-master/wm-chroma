@@ -227,14 +227,31 @@ private fun textStringsAccess() = arrayOf(
 )
 
 private fun textStringsBlends() = arrayOf(
-    "Easing to the next stop",
+    "Stops",
+    "Stop %1\$d of %2\$d",
+    "%1\$s at %2\$d%%",
+    "Open stop settings",
+    "Start angle",
+    "Centre across",
+    "Centre down",
+    "Outline",
+    "Size",
+    "%1\$s, repeats every %2\$d%%",
+    "Blending",
+    "Ready-made or saved",
+    "Try it on",
+    "A gap is eased, so the code has extra stops that follow its curve.",
+    "Easing between stops",
+    "Linear, midpoint %1\$d%%",
+    "Stops %1\$d to %2\$d",
+    "Stops %1\$d to %2\$d: %3\$s",
+    "Previous gap",
+    "Next gap",
     "Linear",
     "Ease in",
     "Ease out",
     "Ease in and out",
     "Custom",
-    "A midpoint makes one colour give way sooner. Easing shapes the whole change, such as a slow start and a slow end, and takes the midpoint's place.",
-    "Easing has taken the place of this gap's midpoint. Choose Linear to get the midpoint back. CSS has no easing between stops, so the code has extra stops that follow the curve.",
     "Easing curve %1\$s",
     "First handle",
     "Second handle",
@@ -243,13 +260,10 @@ private fun textStringsBlends() = arrayOf(
     "cubic-bezier",
     "x1, y1, x2, y2, each from 0 to 1",
     "Type four numbers from 0 to 1, with commas between them",
-    "Colours mix in this space. The code then writes the result as plain sRGB stops, because a gap is eased.",
     "Scrim",
     "Show over a scene",
     "Hills above the lake",
     "Light text reads where the scrim is strongest.",
-    "Compare spaces",
-    "The same stops mixed in each space. Tap a strip to mix your gradient that way.",
     "An example only: your stops stay as they are. Some spaces turn purple between blue and white. Tap a strip to mix your gradient that way.",
     "Your gradient",
     "Blue to white",
@@ -278,13 +292,11 @@ private fun textStringsBlends() = arrayOf(
     "Where sRGB does not have this much chroma, a colour takes as much as there is and keeps its hue and lightness.",
     "Spacing",
     "Even",
-    "Easing to the next stop changes how the blend runs: slow to start, slow to end, both, or a curve of your own. It takes the place of that gap's midpoint, and the code has extra stops that follow it.",
-    "Scrim, under Start from, fades a dark colour to clear with easing, shown over a scene with light text.",
-    "Compare spaces shows your stops mixed every way at once, smooth or in steps. Tap a strip to choose that space.",
+    "Easing between stops changes how a blend runs: slow to start, slow to end, both, or a curve of your own. CSS has no such thing, so the code has extra stops that follow the curve. Easing takes the place of that gap's midpoint; Linear brings it back.",
+    "Scrim, under Start from, fades a dark colour to clear with easing, shown over a scene with light text. Any gradient you can see through has a switch for the scene.",
+    "Blending shows your stops mixed in every space at once, smooth or in steps. Tap a strip to choose its space. A space with hues also asks which way round them to go.",
     "Ramp puts the colours in order of lightness: dark to light, light to dark, or with the dark or light ones in the middle. Locked colours stay, and the rest fit around them.",
     "Path takes its colours along a line on a disc of hue and lightness. Drag its 2 to 4 anchors, and set the chroma and spacing. Undo goes back a drag at a time.",
-    "Compare spaces",
-    "Your stops mixed in every space, smooth or in steps. Tap a strip to choose its space.",
     "The path",
     "The colours come from along this line. Shape it by its anchors, with a finger or the sliders.",
     "Stop position",
@@ -361,48 +373,61 @@ private fun textStringsChart() = arrayOf(
     "Categories",
     "Between",
     "Library",
-    "For amounts that run from low to high. OKLCH lightness runs one way, in even steps.",
-    "For amounts either side of a middle, such as zero. Each arm runs in even steps of lightness from the middle to its own end.",
-    "For groups with no order. Locked colours stay as they are. The others are the furthest apart a search of about 370 colours found, so a better set may exist.",
-    "Steps from one colour to another, evenly spaced in OKLCH.",
-    "ColorBrewer's schemes for maps. Each number of classes has its own colours and its own ratings.",
-    "Number of colours",
-    "Colours: %1\$d",
-    "Classes: %1\$d",
-    "Base colour",
-    "Lab's colours",
-    "Takes the first %1\$d colours or fewer, from lightest to darkest. Each shapes the ramp near its own lightness, so it may not be one of the steps.",
-    "Dark first",
-    "Lightness %1\$d%% to %2\$d%%",
-    "Lightness: low end %1\$d%%, middle %2\$d%%, high end %3\$d%%",
-    "Low",
-    "Middle",
-    "High",
-    "Light middle",
-    "Dark middle",
-    "The middle is kept neutral: a vivid colour is greyed. An end too close to it in lightness is moved away.",
-    "Ends equally light",
-    "From",
-    "To",
-    "%1\$s: %2\$s",
-    "Moved into sRGB",
-    "Steps moved into sRGB: %1\$d of %2\$d. Each is marked below.",
-    "Every step was inside sRGB.",
-    "Colours",
+    "Bars",
+    "Lines",
+    "Heatmap",
+    "light ground",
+    "dark ground",
+    "Show on a light ground",
+    "Show on a dark ground",
+    "%1\$s of sample data on a %2\$s, in %3\$d colours",
+    "Show numbers on the chart",
+    "Hide numbers on the chart",
+    "No matching scheme",
     "Colour %1\$d",
     "%1\$d, %2\$s",
     "Change colour %1\$d",
     "Lock colour %1\$d",
     "Unlock colour %1\$d",
+    "Moved into sRGB",
+    "Easy to mix up with %1\$s",
+    "Colours",
+    "Classes",
+    "Base colour",
+    "Lab's colours",
+    "Uses the first %1\$d of the Lab's colours.",
+    "Direction",
+    "Light first",
+    "Dark first",
+    "Low",
+    "Middle",
+    "High",
+    "Middle and ends",
+    "Light middle",
+    "Dark middle",
+    "Middle %1\$s",
+    "Ends equally light",
+    "%1\$s, ends as chosen",
+    "%1\$s, ends equally light",
+    "From",
+    "To",
+    "%1\$s: %2\$s",
+    "Hue path",
+    "Values",
+    "Values and locks",
+    "Lightness %1\$d%% to %2\$d%%",
+    "Lightness: low %1\$d%%, middle %2\$d%%, high %3\$d%%",
+    "Lightness %1\$d%%",
+    "%1\$d of %2\$d moved into sRGB",
+    "All inside sRGB",
+    "%1\$d of %2\$d locked",
     "New colours",
     "Lock the Lab's colours",
     "Unlock all",
     "How far apart",
-    "The closest two colours to each kind of vision, and the colours as it sees them. Simulated at full strength, so it is approximate.",
+    "All easy to tell apart",
     "Smallest difference: ΔE 2000 %1\$s, between %2\$d and %3\$d. %4\$s",
     "Smallest difference: delta E 2000 %1\$s, between %2\$d and %3\$d. %4\$s",
-    "%1\$d and %2\$d, ΔE %3\$s",
-    "%1\$s. The closest are %2\$d and %3\$d, delta E %4\$s. Seen as: %5\$s",
     "Colours that clash",
     "%1\$d and %2\$d",
     "%1\$s: ΔE %2\$s",
@@ -411,70 +436,92 @@ private fun textStringsChart() = arrayOf(
     "No two colours are closer than delta E %1\$d to any of these kinds of vision.",
     "Two colours less than ΔE %1\$d apart are easy to mix up in lines and small marks. Change one, use fewer colours, or label them. Patterns and marker shapes help too.",
     "Two colours less than delta E %1\$d apart are easy to mix up in lines and small marks. Change one, use fewer colours, or label them. Patterns and marker shapes help too.",
-    "Scheme",
+    "As each kind of vision sees them",
+    "Simulated at full strength, so it is approximate. Under each is its closest pair.",
+    "%1\$d and %2\$d, ΔE %3\$s",
+    "%1\$s. The closest are %2\$d and %3\$d, delta E %4\$s. Seen as: %5\$s",
+    "Schemes shown",
+    "Type",
     "Only show",
     "Colour-blind friendly",
     "Photocopy friendly",
     "LCD friendly",
     "Print friendly",
     "ColorBrewer's ratings",
+    "Ratings and values",
+    "No rating is Yes",
     "Yes",
     "Possibly not",
     "No",
-    "No scheme of this kind has that many classes and every rating you chose. Try fewer classes or fewer ratings.",
+    "No scheme of this type has that many classes and a Yes for every rating you chose.",
+    "Clear the ratings",
+    "ColorBrewer",
+    "Open the credit",
+    "Schemes made for maps. Each number of classes has its own colours and its own ratings.",
     "This product includes color specifications and designs developed by Cynthia Brewer (http://colorbrewer.org/).",
-    "On a chart",
-    "Sample data, on a light ground and a dark one.",
-    "Numbers",
-    "Bars",
-    "Lines",
-    "Heatmap",
-    "light ground",
-    "dark ground",
-    "%1\$s on a %2\$s, in %3\$d colours",
     "Chart colours saved to the library",
     "Ordered %1\$s",
     "Two-sided, %1\$s to %2\$s",
     "Categories (%1\$d)",
     "%1\$s to %2\$s",
     "%1\$s (%2\$d)",
-    "Makes colours for charts and maps, from the Lab's colours or from ColorBrewer's schemes, and shows them on sample charts.",
-    "Choose a tab by what the colours stand for. Ordered is for low to high, Two-sided for either side of a middle value and Categories for groups. Between steps from one colour to another, and Library holds ColorBrewer's schemes.",
-    "Set how many colours you need. Ordered and Categories start from the base colour at the top, or from the Lab's colours under it. On Two-sided and Between, tap an end to change it.",
-    "On Categories, lock the colours you want to keep, then tap New colours. The smallest difference between any two, locked ones included, is above the sample charts. Any pairs that clash are listed below them.",
-    "On Between, a step marked Moved into sRGB was too vivid for sRGB. It is the nearest colour by CSS gamut mapping.",
-    "On Library, the ratings are ColorBrewer's own, for the number of classes chosen. Possibly not means it may not suit that use. The differences further down are measured here.",
-    "Save the colours as a palette, or add them to the tray, from the buttons under them.",
+    "Makes colours for charts and maps, from the Lab's colours or ColorBrewer's schemes, and shows them on a sample chart.",
+    "The base colour, when it is one of the steps.",
+    "A locked colour. New colours leaves it as it is.",
+    "Easy to mix up with another colour. How far apart says which, and to which kinds of vision.",
+    "A step too vivid for sRGB. It is the nearest colour by CSS gamut mapping.",
+    "Choose a tab by what the colours stand for. Ordered is for low to high, Two-sided for either side of a middle such as zero, and Categories for groups. Between steps evenly from one colour to another in OKLCH.",
+    "Switch between bars, lines and a heatmap of sample data, on a light or a dark ground. The menu hides the numbers.",
+    "Tap a colour under the chart for its details. On Categories you can change or lock it too. Every colour's value is listed in the last row on each tab.",
+    "Ordered changes OKLCH lightness in even steps. From the Lab's colours, it takes five at most, from lightest to darkest. Each shapes the ramp near its own lightness, so it may not be one of the steps.",
+    "On Two-sided, each arm runs in even steps of lightness from the middle to its own end. The middle is kept neutral, so a vivid colour is greyed. An end too close to it in lightness is moved away.",
+    "On Categories, New colours keeps the locked ones. The others are the furthest apart a search of about 370 colours found, so a better set may exist. How far apart checks every pair, locked ones included. The menu can lock the Lab's colours or unlock them all.",
+    "Library has ColorBrewer's schemes. The ratings are its own, for that number of classes. Possibly not means a scheme may not suit that use. How far apart is measured here.",
+    "Save the colours as a palette, or add them to the tray, from the foot of the screen.",
+    "On a chart",
+    "Your colours on sample data. Switch between bars, lines and a heatmap, and between a light ground and a dark one.",
+    "The colours",
+    "Tap one for its details. On Categories you can also change it or lock it. The numbers match the chart's.",
     "What the colours are for",
     "Amounts in order, amounts either side of a middle, or groups. Between steps from one colour to another, and Library has ColorBrewer's schemes.",
     "How they are made",
-    "How many colours, what they start from, and the other choices each tab has.",
-    "On a chart",
-    "The colours as bars, lines and a heatmap, on a light ground and a dark one. Numbers match each colour to its place in the list.",
-    "The colours",
-    "Tap one for its details. On Categories you can also change it or lock it.",
+    "What they start from, how many there are, and the other choices each tab has.",
     "Keep them",
     "Save the colours as a palette in the library, or add them all to the tray.",
 )
 
 private fun textStringsChecks() = arrayOf(
     "All types",
-    "Severity",
-    "Severity changes the first three kinds. No colour is always at full strength.",
-    "In each row, colours with the same mark run together for that kind of vision. Tap a colour to change it.",
-    "No two colours run together for any of these kinds. Tap a colour to change it.",
+    "Red-weak",
+    "Green-weak",
+    "Blue-weak",
+    "Strength",
+    "Strength, except No colour",
+    "%1\$d%%",
+    "All colours can be told apart",
+    "No new pairs look alike",
+    "Add another colour to compare",
     "All clear",
+    "See which",
     "%1\$s: %2\$s",
+    "Seen as %1\$s. %2\$s",
     "Easy to tell from the others",
     "Hard to tell from %1\$s",
+    "See it outside this screen",
+    "This app: %1\$s",
+    "Whole phone: %1\$s",
+    "One type at a time",
+    "On for %1\$s",
+    "Every colour in this app. A bar at the bottom turns it off",
+    "Every app, using Android's own filter. A notification turns it off",
+    "Both are always at full strength.",
     "Fix clashes",
-    "Makes small changes so every kind of vision chosen can tell these colours apart. Lightness moves first; hue and chroma only where that is not enough. Nothing changes until you tap Apply.",
-    "At %1\$d%% severity. No colour is always at full strength.",
-    "Tap a colour to lock it",
-    "Before and after",
+    "Fix for",
+    "At %1\$d%% strength, except No colour.",
+    "Before above, after below",
     "Still hard to tell apart",
-    "Unlock a colour or choose fewer kinds to give these more room, or tell them apart with a label or shape as well.",
-    "Nothing clashes for the kinds chosen.",
+    "Unlock a colour, choose fewer types, or add a label or shape.",
+    "Nothing clashes for these types.",
     "No small change clears any of these clashes.",
     "Clashing pairs: %1\$d before, %2\$d after",
     "Apply",
@@ -529,8 +576,8 @@ private fun textStringsChecks() = arrayOf(
     "%1\$s, contrast %2\$s",
     "Add to these colours",
     "Added to your colours",
-    "All types shows every kind at once. Colours with the same mark in a row run together there; tap one to change it.",
-    "Fix clashes suggests small changes that keep your colours apart. Lock any you want to keep, compare before and after, then tap Apply.",
+    "All types shows every type at once. Colours with the same mark in a row look alike there. Tap a colour to change it, or the line under the tabs to see each pair.",
+    "Fix clashes makes small changes that keep your colours apart. It changes lightness first, and hue and chroma only where that is not enough. Tap a colour to lock it. Nothing changes until you tap Apply.",
     "System makes a grid of your hues at the contrast targets you set. Even chroma keeps each column equally colourful; Vivid takes the most each hue has. Save each row as a palette.",
     "Find partners keeps one colour and finds others that reach the target with it.",
 )
@@ -676,21 +723,20 @@ private fun textStringsGames2() = arrayOf(
     "Change the lower half until you can't see where it meets the upper half. Harder levels change more than lightness.",
     "Two halves, one above the other. The lower one changes",
     "Wheel match",
-    "Find a colour's hue on the wheel, then the colours in harmony with it",
-    "Turn the marker to the hue of the colour above.",
-    "%1\$s: place partner %2\$d of %3\$d. The diamond is the first hue.",
-    "Place",
-    "You were %1\$d° from the first hue.",
-    "Average miss: %1\$s°. Circles are your markers and diamonds are the answers.",
-    "%1\$s partners, counting round from the first hue: %2\$s.",
+    "Find a colour and the colours in harmony with it on the hue wheel",
+    "Move each marker until the two halves of its tile match. The target is on top.",
+    "Marker %1\$d. Target: %2\$s",
+    "%1\$d° from the answer",
+    "%1\$s, counting anticlockwise from marker 1: %2\$s",
+    "Countdown and shape cues",
+    "Average miss: %1\$s°. The diamonds are the answers.",
     "Time's up.",
     "Hue wheel",
     "Hue %1\$d°",
-    "Hue %1\$d°. First hue %2\$d°",
     "Turn on 15°",
     "Turn back 15°",
     "Countdown",
-    "Starts when you first move the marker",
+    "Starts when you first move a marker",
     "Off while a screen reader explores by touch, or when your phone's accessibility settings allow unlimited time",
     "Time left: %1\$d s",
     "Shape cues",
@@ -747,8 +793,8 @@ private fun textStringsGuides() = arrayOf(
     "A red outline means the pair misses the target you chose, such as 4.5:1 for body text.",
     "Tap a square to see the pair as real text and to fix it. A fix changes only lightness, so the hue stays yours.",
     "Shows your colours as people with each common kind of colour blindness see them, and warns about pairs that become hard to tell apart.",
-    "The top row is your colours as they are; the row under it is how they look with the kind chosen above.",
-    "Severity covers milder forms. Most people with colour blindness are partly, not fully, affected.",
+    "The top row is your colours as most people see them. Each row below is one type of colour blindness.",
+    "Strength covers milder forms, except No colour. Most people with colour blindness are partly affected.",
     "See it outside this screen shows one type across the app, at full strength. A bar turns it off.",
     "Shows which colours a screen can make. Lightness, chroma and hue make a space of three directions; each graph is one flat cut through it, taken at the colour in Pick.",
     "Colour fills what your screen shows. The lines mark where sRGB ends, and Display P3 and Rec. 2020 when their chips are on.",
@@ -759,12 +805,12 @@ private fun textStringsGuides() = arrayOf(
     "Tap either half to choose its colour from anywhere, or drag one in from the tray.",
     "Under 1 is too close to see; around 2 needs a close look; over 10 they are different colours. The bars show whether the gap is in lightness, vividness or hue.",
     "Builds CSS gradients with any number of colours, and gives you the code.",
-    "Tap the bar or Add stop to add a colour; drag a stop to move it; tap a stop, then its swatch, to change its colour.",
-    "The diamonds under the bar are midpoints: where two neighbouring colours are mixed half and half. Drag one towards a stop to make that colour give way sooner.",
+    "Tap the bar or + to add a colour, and drag a stop to move it. Tap its swatch below to recolour it, or its name for its exact position, Duplicate, Space evenly and Reverse.",
+    "The diamonds under the bar are midpoints: where two neighbouring colours are mixed half and half. Drag one towards a stop to make that colour give way sooner. Double-tap one to centre it.",
     "For a hard edge, put two stops in the same place: duplicate a stop and change the copy's colour. Start from shows hard edges, stripes, a glow and more, made from your colours.",
-    "Pick the shape: linear, radial or conic, with repeating versions. The settings under it match CSS's own.",
+    "Choose linear, radial or conic, then drag the picture to point it or move its centre. Shape has CSS's settings. Repeating turns the stops into a repeating stripe.",
     "Blending sets how the colours mix between stops. sRGB is what browsers use for plain colours; OKLab keeps the middle bright and even.",
-    "The samples show the gradient on a button, a card and text before you copy the code.",
+    "Try it on shows a card, a button and text. Code has CSS, Tailwind, Compose, SVG and a PNG.",
     "A mesh gradient: a grid of points, each with its own colour, blending smoothly into each other.",
     "Drag a point to bend the colours around it.",
     "Tap a point to choose it, then tap a colour below. Hold a point to pick any colour for it.",
@@ -831,19 +877,19 @@ private fun textStringsGuides() = arrayOf(
     "Neutrals",
     "How light or dark the page sits and which way its greys lean. Pure white and black are here too, for a stark look or an OLED theme.",
     "This stop",
-    "The stop you chose. Tap its swatch to change the colour; the arrows step to the stops either side. Duplicate it to make a hard edge, or set its exact position and midpoint with the sliders.",
+    "Tap the swatch to recolour this stop, or its name for more. + adds a stop; the bin removes this one.",
     "Start from",
-    "Ready-made gradients in your own colours: a hard edge, stripes, a glow, a colour wheel and a fade. Tap one, then change anything.",
+    "Try gradients made from your colours, or saved ones. Your gradient goes back.",
     "Shape",
     "Linear runs in a straight line, radial spreads out from a centre and conic sweeps round it like a clock hand.",
     "Shape settings",
-    "The angle for linear and conic, or the circle and size words for radial. Turn on Repeating to make the stops into stripes.",
-    "Mix in",
-    "How the colours blend between stops. sRGB is what browsers do by default; OKLab keeps the middle from going grey.",
-    "In use",
-    "The gradient on a button, a card and a heading, so you can judge it where it would go.",
+    "Angle, centre, size and repeating.",
+    "Blending",
+    "See your stops mixed in every space, and choose one.",
+    "Try it on",
+    "See it on a card, a button and text. Tap again to go back.",
     "Code",
-    "Choose CSS, Tailwind, Compose or SVG, then tap the copy button. The menu at the top saves the gradient or shares it as a picture.",
+    "Copy CSS, Tailwind, Compose or SVG, or share a PNG. Save is at the end.",
     "Grid size",
     "Three by three or four by four points. More points give you more places to bend the colour; changing starts a fresh mesh.",
     "Point colours",
@@ -851,19 +897,17 @@ private fun textStringsGuides() = arrayOf(
     "Share and tidy",
     "Share the mesh as a picture, shuffle its colours, straighten the points back into a grid, or start again from your colours.",
     "Kind",
-    "Tap one to see your colours as people with that kind of colour blindness do. Deutan, weak green, is the most common.",
-    "Severity",
+    "See every type or choose one. Green-weak is the most common.",
+    "Strength",
     "Drag left for milder forms. Many people are only partly affected.",
     "As they are",
-    "Your colours as most people see them, to compare with the row under it.",
+    "Your colours as most people see them, to compare with the rows below.",
     "As seen",
-    "The same colours with the kind and severity you chose. Look for neighbours that now look alike.",
-    "Hard to tell apart",
-    "Pairs that become too close to tell apart are listed here. Make them differ in lightness, or add a label or icon as well as colour.",
-    "Whole app",
+    "Your colours as each type sees them. Matching marks show which look alike.",
+    "Result",
+    "Tap to see pairs that look alike. Change their lightness, or add a label or icon.",
+    "Outside this screen",
     "Show one type across the whole app.",
-    "Whole phone",
-    "Shows every app this way using Android's own setting. It needs Shizuku or root, set up in Settings, System.",
     "Space and gamuts",
     "Switch between OKLCH and CIE LCH, and choose which gamuts get an outline.",
     "A cut through the space",
@@ -901,7 +945,7 @@ private fun textStringsGuides() = arrayOf(
     "Kind of scale",
     "50 to 950 like Tailwind, tints towards white, shades towards black, tones towards grey, or steps that each reach a contrast ratio.",
     "The steps",
-    "Lightest at the top, darkest at the bottom, with your colour marked. Tap a step for its details.",
+    "Lightest at the top, darkest at the bottom, with your colour marked. Tap a step for its details, or hold it for its transparent version.",
     "Keep it",
     "Save the whole scale as a palette in the library, or add every step to the tray.",
     "The games",
@@ -1086,14 +1130,9 @@ private fun textStringsLab() = arrayOf(
     "Tints",
     "Shades",
     "Tones",
-    "By contrast",
-    "Lightness steps like Tailwind's, with the hue held fixed in OKLCH. The step nearest your colour is your colour.",
-    "Your hue at the lightness that reaches each WCAG ratio.",
     "Scale saved to the library",
     "Scale %1\$s",
     "%1\$d steps",
-    "On white",
-    "On black",
     "The ratio WCAG 2 asks for: 4.5:1 for body text, 3:1 for large text and icons. Values are rounded down, so 4.49 never shows as a pass.",
     "APCA lightness contrast. Lc 60 suits body text, Lc 75 small text, Lc 45 large headings.",
     "Add at least two colours to the tray or choose a palette",
@@ -1107,16 +1146,11 @@ private fun textStringsLab() = arrayOf(
     "Body text, the kind people read for a while.",
     "SMALL LABEL · 12:45",
     "A simulation from the Machado model. Real vision differs from person to person.",
-    "Severity %1\$d%%",
     "The tray is empty, so these are the editor's colour and its tetradic harmony.",
-    "Typical vision",
-    "As seen",
-    "No two colours here become hard to tell apart.",
     "Hard to tell apart",
     "%1\$s and %2\$s",
     "Make these differ in lightness, or never use colour as the only signal between them.",
     "Preview everywhere",
-    "Draws every colour in the app this way. A bar at the bottom says so while it is on, with a button to turn it off",
     "Tap a side to choose its colour: pick one, take a saved one, or capture one.",
     "Or drag a swatch from the tray onto a side.",
     "Where they differ",
@@ -1243,7 +1277,6 @@ private fun textStringsMake() = arrayOf(
     "Radial",
     "Sweep",
     "Angle %1\$d°",
-    "Mix in",
     "Shorter hue",
     "Longer hue",
     "Increasing hue",
@@ -1300,6 +1333,10 @@ private fun textStringsMore() = arrayOf(
     "HCT",
     "Opacity slider",
     "Show it under every picker. It also shows whenever the colour is see-through",
+    "Fine drag",
+    "While you drag a slider, move up or down off the track to slow it to a half, a quarter, then a tenth",
+    "Keys for sums",
+    "Show + − × ÷ and brackets beside a slider's number while you type it. Sums work without them too",
     "Colour wheel",
     "Turn hue on",
     "Turn hue back",
@@ -1504,20 +1541,35 @@ private fun textStringsPlayground() = arrayOf(
 )
 
 private fun textStringsScales() = arrayOf(
-    "Pin my colour to",
+    "Your colour is",
     "Auto",
-    "Pin to the nearest step",
-    "Pin to step %1\$s",
-    "Your colour is step %1\$s, and the steps on each side are spread to fit. They still run from light to dark.",
+    "Step %1\$s (auto)",
+    "Step %1\$s",
+    "Which step is your colour?",
+    "Step %1\$s, the nearest in lightness",
+    "Use Auto",
+    "Lighter than step %1\$s usually is",
+    "Darker than step %1\$s usually is",
+    "Some steps are the same",
     "Your colour is much lighter than a usual %1\$s: lightness %2\$d%%, where %1\$s is usually %3\$d%%. The steps are unevenly spaced to fit it.",
     "Your colour is much darker than a usual %1\$s: lightness %2\$d%%, where %1\$s is usually %3\$d%%. The steps are unevenly spaced to fit it.",
     "Some steps come out the same, because there is no lightness left on that side of your colour.",
     "Hue drift",
+    "None",
     "%1\$s°",
-    "%1\$s degrees",
+    "Turn",
+    "Without drift",
+    "With drift",
     "Turns the light steps one way round the colour wheel and the dark steps the other, a little more at each step. Your colour stays as it is.",
+    "Steps",
+    "Fewer than %1\$d steps",
+    "More than %1\$d steps",
+    "Contrast",
+    "Background",
+    "%1\$s on white",
+    "%1\$s on black",
     "UI 12",
-    "Twelve steps of your hue, one for each job in an app or site. The text and the strong border are checked against the backgrounds they go on, as 8-bit colours.",
+    "Screen",
     "Light",
     "Dark",
     "App background",
@@ -1534,13 +1586,13 @@ private fun textStringsScales() = arrayOf(
     "High-contrast text",
     "%1\$d %2\$s",
     "%1\$s or more on steps 1 to %2\$d (target %3\$s)",
-    "White text on steps 9 and 10 reads at %1\$s or more.",
-    "Black text on steps 9 and 10 reads at %1\$s or more.",
-    "Your colour is not in this scale. It is too close to the app background to be seen as a solid, so step 9 is the same hue moved to %1\$s against the background.",
+    "White text on steps 9 and 10: %1\$s or more",
+    "Black text on steps 9 and 10: %1\$s or more",
+    "Your colour is too close to step 1 to be seen, so this is its hue moved to %1\$s against it.",
     "%1\$s, %2\$s, %3\$s",
     "Your colour is see-through. This uses it as if it were solid.",
-    "Transparent over…",
-    "The most see-through colour that looks the same as a solid one over the background you choose. Over any other background it looks different.",
+    "Transparent version",
+    "Colour",
     "White",
     "Black",
     "Another colour…",
@@ -1565,7 +1617,7 @@ private fun textStringsScales() = arrayOf(
     "Lock %1\$s",
     "Unlock %1\$s",
     "%1\$s, locked",
-    "Shuffle makes new colours for every part you have not locked. They stay on this screen, and your palette does not change.",
+    "Shuffle makes new colours for every part you have not locked. Calm, Standard and Bold change how strong they are. They stay on this screen, and your palette does not change.",
     "Every part is locked. Unlock one to shuffle it.",
     "Text and links reach 4.5:1, and the accent 3:1.",
     "With these parts locked, no colours meet every target on a light screen:",
@@ -1575,9 +1627,12 @@ private fun textStringsScales() = arrayOf(
     "%1\$s and %2\$s look too alike.",
     "%1\$s. %2\$s",
     "Shuffle",
-    "Makes new colours for the parts you have not locked, calm, standard or bold. Lock a part in the list below. Undo goes back to the colours before.",
-    "Shuffle makes new colours for every part you have not locked, so text stays readable. It says when the locked colours make that impossible. Save the result from the menu; nothing else in the app changes.",
-    "UI 12 gives twelve steps named by their job, for a light or dark screen. Under the steps, Transparent over… finds the see-through colour that looks the same as a step over a background you choose.",
+    "Makes new colours for the parts you have not locked. Calm, Standard and Bold work as soon as you tap them. Lock a part in the list below. Undo goes back to the colours before.",
+    "Shuffle makes new colours for every part you have not locked, so text stays readable. Calm, Standard or Bold then changes how strong they are, usually around the same main colour. Shuffle says when the locked colours make that impossible. Save the result from the menu; nothing else in the app changes.",
+    "50–950 follows Tailwind's lightness steps and keeps your hue in OKLCH. Your colour takes the step nearest its lightness, unless you choose another under Your colour is. The steps on each side are then spread to fit, still from light to dark.",
+    "UI 12 gives twelve steps of your hue, one for each job in an app or site, for a light or dark screen. The text and the strong border are checked against the backgrounds they go on, as 8-bit colours.",
+    "Contrast keeps your hue and finds the lightness that reaches each WCAG ratio on white or black.",
+    "Hold a step, or open the menu, for its transparent version: the most see-through colour that looks the same as the solid one over the background you choose. Over any other background it looks different.",
 )
 
 private fun textStringsSettings() = arrayOf(
@@ -1874,7 +1929,7 @@ private fun textStringsStudio() = arrayOf(
     "Take it with you",
     "Share the file to your computer or save it. Copy is on the code itself.",
     "Wallpaper",
-    "A phone wallpaper from your colours, to save as a picture",
+    "A wallpaper from your colours, to save as a picture",
     "Soft shapes",
     "Waves",
     "Hills",
@@ -1919,6 +1974,20 @@ private fun textStringsStudio() = arrayOf(
     "Your apps and today's time and date, at your screen's size",
     "Palette saved",
     "Five colours added to your library",
+    "Size",
+    "%1\$s, %2\$s",
+    "%1\$d × %2\$d",
+    "Shape",
+    "This screen",
+    "Custom",
+    "Which way up",
+    "Upright",
+    "On its side",
+    "Resolution",
+    "Width",
+    "Height",
+    "Each side can be %1\$d to %2\$d pixels, and the whole picture up to 14.7 million.",
+    "The screen is another shape, so only the middle of the picture shows.",
     "Ground",
     "Dark",
     "Light",
@@ -1937,13 +2006,14 @@ private fun textStringsStudio() = arrayOf(
     "Home and lock screens",
     "Wallpaper set",
     "This phone did not let the wallpaper be changed",
-    "Phone wallpapers, drawn only from the Lab's colours and the ground made from them.",
+    "Wallpapers drawn only from the Lab's colours and the ground made from them. They start at the size of your screen.",
     "Choose a template. Each card shows it in your colours.",
     "Tap the picture, or New layout, for the same idea placed afresh. Swap colours moves each colour to another part.",
     "Detail sets how many pieces there are; the slider under it is the template's own, from softness to the angle of the stripes. Change the colours in the set at the top and the wallpaper follows.",
-    "Save it as a picture, then set it on your phone.",
+    "Size changes the shape and resolution, for a phone, a tablet or another screen.",
+    "Save it as a picture, then set it as the wallpaper on the device it is for.",
     "Your wallpaper",
-    "Drawn at a phone's shape. Click it for a new layout.",
+    "Drawn at your screen's shape until you choose another under Size. Click it for a new layout.",
     "Templates",
     "Eight kinds of picture, each shown in your colours.",
     "Make it yours",
@@ -2064,7 +2134,6 @@ private fun textStringsSystem() = arrayOf(
     "Use on phone",
     "Phone colours set",
     "Whole phone",
-    "Every app shows colours this way, through Android's own simulation, always at full strength. A notification turns it off",
     "Needs Shizuku or root, set up in Settings, System",
     "Whole phone shows: %1\$s",
     "Colour-vision filter",
@@ -2193,18 +2262,13 @@ private fun textStringsUx() = arrayOf(
     "Conic",
     "Starts at %1\$d°",
     "sRGB (browser default)",
-    "Browsers mix hex colours in sRGB, so this matches what a plain CSS gradient shows. Blue to yellow passes through grey here; OKLab keeps the middle bright.",
     "The CSS names this space with in, which current browsers support. A plain sRGB line comes first for older ones.",
-    "In use",
     "Get started",
     "Gradient text",
     "Stop colour",
     "At %1\$d%%",
-    "Halfway to the next colour at %1\$d%%",
     "Midpoint between stops %1\$d and %2\$d, at %3\$d%%",
     "Put the midpoint back in the middle",
-    "The last stop. Its colour carries on to the end.",
-    "Stop %1\$d of %2\$d · tap to change the colour",
     "Position %1\$d%%",
     "Previous stop",
     "Next stop",
@@ -2213,8 +2277,6 @@ private fun textStringsUx() = arrayOf(
     "Space evenly",
     "Reverse",
     "A gradient here holds up to %1\$d stops",
-    "Tap the bar to add a stop there. Drag a ◆ to move the point where two colours mix half and half; double-tap it to centre it. Two stops in the same place make a hard edge: duplicate a stop, then change the copy's colour.",
-    "Drag on the preview to point it.",
     "Start from",
     "Smooth",
     "Lab colours",
@@ -2224,9 +2286,6 @@ private fun textStringsUx() = arrayOf(
     "Colour wheel",
     "Fade out",
     "Repeating",
-    "The stops make a stripe that repeats across the whole gradient",
-    "Repeats every %1\$d%%",
-    "Drag on the preview to move the centre.",
     "Use the stops as the Lab's colours",
     "Any colour for this point",
     "Point colour",
@@ -2427,566 +2486,552 @@ private fun usStringsAccess(to: Array<String>) {
 }
 
 private fun usStringsBlends(to: Array<String>) {
-    to[225] = "A midpoint makes one color give way sooner. Easing shapes the whole change, such as a slow start and a slow end, and takes the midpoint's place."
-    to[231] = "Across is the way from this stop to the next; up is how far the color has changed. Drag the round handle for the start and the square one for the end, or type the numbers."
-    to[235] = "Colors mix in this space. The code then writes the result as plain sRGB stops, because a gap is eased."
-    to[255] = "Colors taken along a line you draw across a disc of hue and lightness"
-    to[257] = "Around the disc is hue. The center is black and the rim is white. Drag the numbered anchors; the dots are the colors, in order from anchor 1. Locked colors stay as they are."
-    to[267] = "Where sRGB does not have this much chroma, a color takes as much as there is and keeps its hue and lightness."
-    to[271] = "Scrim, under Start from, fades a dark color to clear with easing, shown over a scene with light text."
-    to[273] = "Ramp puts the colors in order of lightness: dark to light, light to dark, or with the dark or light ones in the middle. Locked colors stay, and the rest fit around them."
-    to[274] = "Path takes its colors along a line on a disc of hue and lightness. Drag its 2 to 4 anchors, and set the chroma and spacing. Undo goes back a drag at a time."
-    to[278] = "The colors come from along this line. Shape it by its anchors, with a finger or the sliders."
+    to[224] = "Center across"
+    to[225] = "Center down"
+    to[248] = "Across is the way from this stop to the next; up is how far the color has changed. Drag the round handle for the start and the square one for the end, or type the numbers."
+    to[269] = "Colors taken along a line you draw across a disc of hue and lightness"
+    to[271] = "Around the disc is hue. The center is black and the rim is white. Drag the numbered anchors; the dots are the colors, in order from anchor 1. Locked colors stay as they are."
+    to[281] = "Where sRGB does not have this much chroma, a color takes as much as there is and keeps its hue and lightness."
+    to[285] = "Scrim, under Start from, fades a dark color to clear with easing, shown over a scene with light text. Any gradient you can see through has a switch for the scene."
+    to[287] = "Ramp puts the colors in order of lightness: dark to light, light to dark, or with the dark or light ones in the middle. Locked colors stay, and the rest fit around them."
+    to[288] = "Path takes its colors along a line on a disc of hue and lightness. Drag its 2 to 4 anchors, and set the chroma and spacing. Undo goes back a drag at a time."
+    to[290] = "The colors come from along this line. Shape it by its anchors, with a finger or the sliders."
 }
 
 private fun usStringsCapture(to: Array<String>) {
-    to[286] = "Pins on a photo's main colors; drag them where you like"
-    to[291] = "Colors you capture show up here."
-    to[295] = "Pick color"
-    to[296] = "Copy color"
-    to[301] = "No color found in that text"
-    to[304] = "Choose a photo to find its colors."
-    to[316] = "The camera reads colors from the world. Pictures stay on the phone and are never saved unless you freeze one."
+    to[298] = "Pins on a photo's main colors; drag them where you like"
+    to[303] = "Colors you capture show up here."
+    to[307] = "Pick color"
+    to[308] = "Copy color"
+    to[313] = "No color found in that text"
+    to[316] = "Choose a photo to find its colors."
+    to[328] = "The camera reads colors from the world. Pictures stay on the phone and are never saved unless you freeze one."
 }
 
 private fun usStringsChart(to: Array<String>) {
-    to[340] = "Chart colors"
-    to[341] = "Ramps and categories for charts and maps, checked for color-vision deficiency"
-    to[349] = "For groups with no order. Locked colors stay as they are. The others are the furthest apart a search of about 370 colors found, so a better set may exist."
-    to[350] = "Steps from one color to another, evenly spaced in OKLCH."
-    to[351] = "ColorBrewer's schemes for maps. Each number of classes has its own colors and its own ratings."
-    to[352] = "Number of colors"
-    to[353] = "Colors: %1\$d"
-    to[355] = "Base color"
-    to[356] = "Lab's colors"
-    to[357] = "Takes the first %1\$d colors or fewer, from lightest to darkest. Each shapes the ramp near its own lightness, so it may not be one of the steps."
-    to[366] = "The middle is kept neutral: a vivid color is grayed. An end too close to it in lightness is moved away."
-    to[374] = "Colors"
-    to[375] = "Color %1\$d"
-    to[377] = "Change color %1\$d"
-    to[378] = "Lock color %1\$d"
-    to[379] = "Unlock color %1\$d"
-    to[380] = "New colors"
-    to[381] = "Lock the Lab's colors"
-    to[384] = "The closest two colors to each kind of vision, and the colors as it sees them. Simulated at full strength, so it is approximate."
-    to[389] = "Colors that clash"
-    to[393] = "No two colors are closer than ΔE %1\$d to any of these kinds of vision."
-    to[394] = "No two colors are closer than delta E %1\$d to any of these kinds of vision."
-    to[395] = "Two colors less than ΔE %1\$d apart are easy to mix up in lines and small marks. Change one, use fewer colors, or label them. Patterns and marker shapes help too."
-    to[396] = "Two colors less than delta E %1\$d apart are easy to mix up in lines and small marks. Change one, use fewer colors, or label them. Patterns and marker shapes help too."
-    to[399] = "Color-blind friendly"
-    to[417] = "%1\$s on a %2\$s, in %3\$d colors"
-    to[418] = "Chart colors saved to the library"
-    to[424] = "Makes colors for charts and maps, from the Lab's colors or from ColorBrewer's schemes, and shows them on sample charts."
-    to[425] = "Choose a tab by what the colors stand for. Ordered is for low to high, Two-sided for either side of a middle value and Categories for groups. Between steps from one color to another, and Library holds ColorBrewer's schemes."
-    to[426] = "Set how many colors you need. Ordered and Categories start from the base color at the top, or from the Lab's colors under it. On Two-sided and Between, tap an end to change it."
-    to[427] = "On Categories, lock the colors you want to keep, then tap New colors. The smallest difference between any two, locked ones included, is above the sample charts. Any pairs that clash are listed below them."
-    to[428] = "On Between, a step marked Moved into sRGB was too vivid for sRGB. It is the nearest color by CSS gamut mapping."
-    to[430] = "Save the colors as a palette, or add them to the tray, from the buttons under them."
-    to[431] = "What the colors are for"
-    to[432] = "Amounts in order, amounts either side of a middle, or groups. Between steps from one color to another, and Library has ColorBrewer's schemes."
-    to[434] = "How many colors, what they start from, and the other choices each tab has."
-    to[436] = "The colors as bars, lines and a heatmap, on a light ground and a dark one. Numbers match each color to its place in the list."
-    to[437] = "The colors"
-    to[440] = "Save the colors as a palette in the library, or add them all to the tray."
+    to[352] = "Chart colors"
+    to[353] = "Ramps and categories for charts and maps, checked for color-vision deficiency"
+    to[366] = "%1\$s of sample data on a %2\$s, in %3\$d colors"
+    to[370] = "Color %1\$d"
+    to[372] = "Change color %1\$d"
+    to[373] = "Lock color %1\$d"
+    to[374] = "Unlock color %1\$d"
+    to[377] = "Colors"
+    to[379] = "Base color"
+    to[380] = "Lab's colors"
+    to[381] = "Uses the first %1\$d of the Lab's colors."
+    to[407] = "New colors"
+    to[408] = "Lock the Lab's colors"
+    to[414] = "Colors that clash"
+    to[418] = "No two colors are closer than ΔE %1\$d to any of these kinds of vision."
+    to[419] = "No two colors are closer than delta E %1\$d to any of these kinds of vision."
+    to[420] = "Two colors less than ΔE %1\$d apart are easy to mix up in lines and small marks. Change one, use fewer colors, or label them. Patterns and marker shapes help too."
+    to[421] = "Two colors less than delta E %1\$d apart are easy to mix up in lines and small marks. Change one, use fewer colors, or label them. Patterns and marker shapes help too."
+    to[429] = "Color-blind friendly"
+    to[443] = "Schemes made for maps. Each number of classes has its own colors and its own ratings."
+    to[445] = "Chart colors saved to the library"
+    to[451] = "Makes colors for charts and maps, from the Lab's colors or ColorBrewer's schemes, and shows them on a sample chart."
+    to[452] = "The base color, when it is one of the steps."
+    to[453] = "A locked color. New colors leaves it as it is."
+    to[454] = "Easy to mix up with another color. How far apart says which, and to which kinds of vision."
+    to[455] = "A step too vivid for sRGB. It is the nearest color by CSS gamut mapping."
+    to[456] = "Choose a tab by what the colors stand for. Ordered is for low to high, Two-sided for either side of a middle such as zero, and Categories for groups. Between steps evenly from one color to another in OKLCH."
+    to[458] = "Tap a color under the chart for its details. On Categories you can change or lock it too. Every color's value is listed in the last row on each tab."
+    to[459] = "Ordered changes OKLCH lightness in even steps. From the Lab's colors, it takes five at most, from lightest to darkest. Each shapes the ramp near its own lightness, so it may not be one of the steps."
+    to[460] = "On Two-sided, each arm runs in even steps of lightness from the middle to its own end. The middle is kept neutral, so a vivid color is grayed. An end too close to it in lightness is moved away."
+    to[461] = "On Categories, New colors keeps the locked ones. The others are the furthest apart a search of about 370 colors found, so a better set may exist. How far apart checks every pair, locked ones included. The menu can lock the Lab's colors or unlock them all."
+    to[463] = "Save the colors as a palette, or add them to the tray, from the foot of the screen."
+    to[465] = "Your colors on sample data. Switch between bars, lines and a heatmap, and between a light ground and a dark one."
+    to[466] = "The colors"
+    to[468] = "What the colors are for"
+    to[469] = "Amounts in order, amounts either side of a middle, or groups. Between steps from one color to another, and Library has ColorBrewer's schemes."
+    to[473] = "Save the colors as a palette in the library, or add them all to the tray."
 }
 
 private fun usStringsChecks(to: Array<String>) {
-    to[443] = "Severity changes the first three kinds. No color is always at full strength."
-    to[444] = "In each row, colors with the same mark run together for that kind of vision. Tap a color to change it."
-    to[445] = "No two colors run together for any of these kinds. Tap a color to change it."
-    to[451] = "Makes small changes so every kind of vision chosen can tell these colors apart. Lightness moves first; hue and chroma only where that is not enough. Nothing changes until you tap Apply."
-    to[452] = "At %1\$d%% severity. No color is always at full strength."
-    to[453] = "Tap a color to lock it"
-    to[456] = "Unlock a color or choose fewer kinds to give these more room, or tell them apart with a label or shape as well."
-    to[462] = "The colors have changed since. Try the fix again."
-    to[478] = "Each hue is as colorful as sRGB allows at that target."
-    to[482] = "Choose a color"
-    to[498] = "Gray"
-    to[499] = "A cross means no color reaches that target on this background."
-    to[500] = "Colors of nearly the same hue share a row, and so do grays."
-    to[502] = "Keeps one color and finds others of every hue that reach the target with it."
-    to[503] = "Color to keep"
-    to[507] = "No color reaches %1\$s with this one. Try a lower target."
-    to[510] = "Add to these colors"
-    to[511] = "Added to your colors"
-    to[512] = "All types shows every kind at once. Colors with the same mark in a row run together there; tap one to change it."
-    to[513] = "Fix clashes suggests small changes that keep your colors apart. Lock any you want to keep, compare before and after, then tap Apply."
-    to[514] = "System makes a grid of your hues at the contrast targets you set. Even chroma keeps each column equally colorful; Vivid takes the most each hue has. Save each row as a palette."
-    to[515] = "Find partners keeps one color and finds others that reach the target with it."
+    to[479] = "Strength, except No color"
+    to[481] = "All colors can be told apart"
+    to[483] = "Add another color to compare"
+    to[495] = "Every color in this app. A bar at the bottom turns it off"
+    to[500] = "At %1\$d%% strength, except No color."
+    to[503] = "Unlock a color, choose fewer types, or add a label or shape."
+    to[509] = "The colors have changed since. Try the fix again."
+    to[525] = "Each hue is as colorful as sRGB allows at that target."
+    to[529] = "Choose a color"
+    to[545] = "Gray"
+    to[546] = "A cross means no color reaches that target on this background."
+    to[547] = "Colors of nearly the same hue share a row, and so do grays."
+    to[549] = "Keeps one color and finds others of every hue that reach the target with it."
+    to[550] = "Color to keep"
+    to[554] = "No color reaches %1\$s with this one. Try a lower target."
+    to[557] = "Add to these colors"
+    to[558] = "Added to your colors"
+    to[559] = "All types shows every type at once. Colors with the same mark in a row look alike there. Tap a color to change it, or the line under the tabs to see each pair."
+    to[560] = "Fix clashes makes small changes that keep your colors apart. It changes lightness first, and hue and chroma only where that is not enough. Tap a color to lock it. Nothing changes until you tap Apply."
+    to[561] = "System makes a grid of your hues at the contrast targets you set. Even chroma keeps each column equally colorful; Vivid takes the most each hue has. Save each row as a palette."
+    to[562] = "Find partners keeps one color and finds others that reach the target with it."
 }
 
 private fun usStringsFiles(to: Array<String>) {
-    to[519] = "Paste CSS, hex values, a WM Chroma code or any text with colors in it"
-    to[520] = "Find colors"
-    to[524] = "A reference library is used for naming: the detail sheet shows the nearest color from it. Import your own Pantone, RAL or brand lists this way."
-    to[531] = "No colors found in that file"
-    to[544] = "A picture of the palette with each color's name and hex value, to share anywhere."
-    to[556] = "Any camera can scan this. The link opens the palette in WM Chroma, or shows it on a web page where the app is not installed. The colors ride in the link itself, so no server keeps them."
-    to[557] = "Only the first 64 colors fit in a link."
-    to[562] = "That code holds no palette or color"
-    to[564] = "Editor color"
-    to[565] = "First tray color"
-    to[591] = "Tap part of the screen or a role, then a color. A red mark shows where text fails WCAG AA."
+    to[566] = "Paste CSS, hex values, a WM Chroma code or any text with colors in it"
+    to[567] = "Find colors"
+    to[571] = "A reference library is used for naming: the detail sheet shows the nearest color from it. Import your own Pantone, RAL or brand lists this way."
+    to[578] = "No colors found in that file"
+    to[591] = "A picture of the palette with each color's name and hex value, to share anywhere."
+    to[603] = "Any camera can scan this. The link opens the palette in WM Chroma, or shows it on a web page where the app is not installed. The colors ride in the link itself, so no server keeps them."
+    to[604] = "Only the first 64 colors fit in a link."
+    to[609] = "That code holds no palette or color"
+    to[611] = "Editor color"
+    to[612] = "First tray color"
+    to[638] = "Tap part of the screen or a role, then a color. A red mark shows where text fails WCAG AA."
 }
 
 private fun usStringsGames2(to: Array<String>) {
-    to[602] = "Work out the day's color code in five tries. Everyone gets the same one"
-    to[603] = "Type a six-digit code for the color on the left. Each try tells you about every digit. Digits run from 0 to 9, then A to F."
-    to[609] = "A tick or a cross shows whether each digit is right. Compare the colors for the rest."
-    to[641] = "Make the color a name brings to mind, then compare it with what's typical"
-    to[642] = "What color does this name bring to mind? Make it with the sliders, then reveal the typical one."
-    to[646] = "From the xkcd color survey, where people typed names for colors they were shown. Names mean different things to different people, so a color far from the typical one can still fit."
-    to[653] = "Find a color's hue on the wheel, then the colors in harmony with it"
-    to[654] = "Turn the marker to the hue of the color above."
-    to[671] = "Six shapes round the wheel help you find the hue without relying on color"
-    to[680] = "One color"
-    to[681] = "Five colors"
-    to[682] = "Color %1\$d of %2\$d"
-    to[687] = "Each target is beside the color you made."
-    to[688] = "Color %1\$d: %2\$d points"
-    to[689] = "Color %1\$d: target %2\$s, yours %3\$s, %4\$s, %5\$d points"
+    to[649] = "Work out the day's color code in five tries. Everyone gets the same one"
+    to[650] = "Type a six-digit code for the color on the left. Each try tells you about every digit. Digits run from 0 to 9, then A to F."
+    to[656] = "A tick or a cross shows whether each digit is right. Compare the colors for the rest."
+    to[688] = "Make the color a name brings to mind, then compare it with what's typical"
+    to[689] = "What color does this name bring to mind? Make it with the sliders, then reveal the typical one."
+    to[693] = "From the xkcd color survey, where people typed names for colors they were shown. Names mean different things to different people, so a color far from the typical one can still fit."
+    to[700] = "Find a color and the colors in harmony with it on the hue wheel"
+    to[717] = "Six shapes round the wheel help you find the hue without relying on color"
+    to[726] = "One color"
+    to[727] = "Five colors"
+    to[728] = "Color %1\$d of %2\$d"
+    to[733] = "Each target is beside the color you made."
+    to[734] = "Color %1\$d: %2\$d points"
+    to[735] = "Color %1\$d: target %2\$s, yours %3\$s, %4\$s, %5\$d points"
 }
 
 private fun usStringsGuides(to: Array<String>) {
-    to[692] = "Tap a color for its values. The poster shows the five at work: paper, ink, a band, a tag and a button."
-    to[696] = "Tap the lock on a color you like. It stays put while the rest change."
-    to[698] = "Try shows the palette on a sample app screen. The menu also opens it in the Material theme, contrast and color-vision tools."
-    to[699] = "Finds colors that go with your base color by turning its hue a set amount: halfway round the wheel for complementary, a third of the way for triadic, and so on."
-    to[701] = "Pick a rule from the tabs. The wheel shows the pattern; the rows under it give each color."
-    to[704] = "The middle: gray, with no color at all"
-    to[705] = "A dot: one color of the harmony. Its angle is its hue; the further out, the more vivid it is"
-    to[706] = "The ringed dot: your base color, where the harmony starts"
-    to[707] = "A line from the middle: joins each color to the center, so the rule's shape shows"
-    to[708] = "Lays out lighter and darker steps of the base color, ready for a design system."
-    to[709] = "Choose the kind of scale from the tabs: a 50 to 950 set like Tailwind's, tints toward white, shades toward black, tones toward gray, or steps that each meet a contrast ratio."
-    to[710] = "Change the base color with the chip at the top; the steps follow it."
-    to[712] = "Builds a whole Material 3 color scheme, the one Android apps use, from a single seed color."
-    to[713] = "Choose the seed: the base color, the first Lab color or your wallpaper. Each choice shows its color."
-    to[714] = "Pick a style. Tonal spot is Android's own; the others are calmer or bolder. Each style's chip shows its main colors."
-    to[716] = "Shows how readable each pair of your colors is as text on background, so you can see at a glance which pairs work."
-    to[717] = "Rows are the text color and columns the background. Each square shows the text color on that background, with its score."
-    to[720] = "Shows your colors as people with each common kind of color blindness see them, and warns about pairs that become hard to tell apart."
-    to[721] = "The top row is your colors as they are; the row under it is how they look with the kind chosen above."
-    to[722] = "Severity covers milder forms. Most people with color blindness are partly, not fully, affected."
-    to[724] = "Shows which colors a screen can make. Lightness, chroma and hue make a space of three directions; each graph is one flat cut through it, taken at the color in Pick."
-    to[725] = "Color fills what your screen shows. The lines mark where sRGB ends, and Display P3 and Rec. 2020 when their chips are on."
-    to[726] = "Drag on a graph, or the slider under it, to change the color. A finger stays inside what the screen shows and slides along the edge."
-    to[727] = "The two thin lines cross at the color. Move one graph and the others redraw, since each is cut where the color now is."
-    to[728] = "The model is all three at once: hue across, lightness deep, chroma high. The lines on it are where the three graphs cut, and the pin stands at the color. Drag sideways to turn it, pinch to zoom."
-    to[729] = "Puts two colors side by side and tells you how different they look, in plain words and in ΔE, the number printers use."
-    to[730] = "Tap either half to choose its color from anywhere, or drag one in from the tray."
-    to[731] = "Under 1 is too close to see; around 2 needs a close look; over 10 they are different colors. The bars show whether the gap is in lightness, vividness or hue."
-    to[732] = "Builds CSS gradients with any number of colors, and gives you the code."
-    to[733] = "Tap the bar or Add stop to add a color; drag a stop to move it; tap a stop, then its swatch, to change its color."
-    to[734] = "The diamonds under the bar are midpoints: where two neighboring colors are mixed half and half. Drag one towards a stop to make that color give way sooner."
-    to[735] = "For a hard edge, put two stops in the same place: duplicate a stop and change the copy's color. Start from shows hard edges, stripes, a glow and more, made from your colors."
-    to[737] = "Blending sets how the colors mix between stops. sRGB is what browsers use for plain colors; OKLab keeps the middle bright and even."
-    to[739] = "A mesh gradient: a grid of points, each with its own color, blending smoothly into each other."
-    to[740] = "Drag a point to bend the colors around it."
-    to[741] = "Tap a point to choose it, then tap a color below. Hold a point to pick any color for it."
-    to[742] = "Shuffle moves every color to a new point. Export the result as a picture."
-    to[743] = "Mixes colors like paint: blue and yellow make green, not gray."
-    to[745] = "The big swatch shows the mix. Light shows what the same amounts make as colored light, for comparison."
-    to[746] = "Match finds how many parts of your paints come closest to a color you choose."
-    to[747] = "Tries your colors on ten sample screens laid out the way real apps and sites are: a store, a music player, a bank, a chat, a website, food delivery, fitness, mail, an article and a profile. Judge them in use rather than as squares."
-    to[748] = "The colors come from the Lab's set at the top. Each part of the screen, such as the background or the buttons, takes one of them."
-    to[749] = "The app arranges them for you: text that reads well on its background, a quiet background, and the most colorful color that stands out for buttons. The list under the screen shows who plays what."
-    to[750] = "Tap a part on the screen or in the list, then a color, to change it. A red badge marks text that is hard to read."
-    to[751] = "Small games that train your eye for color. Each keeps your best score; the daily puzzle keeps your streak."
-    to[757] = "A wheel, a square, a spectrum, a grid of ready colors or plain sliders. Scroll the row for more."
-    to[760] = "Your color"
-    to[761] = "Tap to copy it, hold for every detail. The strip on its left is the color before; tap it to go back."
-    to[763] = "How text reads on your color, in white or black, whichever reads better. Tap for the color as text on white and black; hold for every number."
-    to[765] = "Tap + to keep the color here. Tap a kept color to edit it, hold it to move or remove it, or drag it into a tool."
-    to[769] = "Harmonies, scales, themes, gradients, contrast and color-blindness checks, and games. Each tool explains itself with its ? button."
-    to[770] = "Base color"
-    to[771] = "This tool grows from the color in Pick. Tap to choose another from anywhere."
-    to[772] = "Your colors"
-    to[773] = "The tray, unless you choose a palette from the name. Tap a color to change it, or + to add one."
-    to[779] = "How the colors relate: one hue in many shades, opposites, neighbors and more. Each comes with a sample, and the Generator starts on the one you chose last."
-    to[785] = "Each tab turns the base color's hue round the wheel in a different pattern."
-    to[789] = "Drawn as a browser would. Drag on it to point a linear gradient, or to move the center of a radial or conic one."
-    to[791] = "Drag a stop to move it and tap the bar to add one. The diamonds under the bar are midpoints: drag one to move where its two colors meet halfway."
-    to[793] = "Drag a point to bend the colors, tap to choose it, hold to give it any color."
-    to[795] = "Where the theme starts: the base color, your colors (one each for primary, secondary and tertiary) or the wallpaper."
-    to[799] = "Your colors on an app. Tap any part to choose who plays it; text that is hard to read is marked."
-    to[801] = "The first guess favors readable text and a vivid primary. Pick a part here, then give it a color below."
-    to[803] = "How light or dark the page sits and which way its grays lean. Pure white and black are here too, for a stark look or an OLED theme."
-    to[805] = "The stop you chose. Tap its swatch to change the color; the arrows step to the stops either side. Duplicate it to make a hard edge, or set its exact position and midpoint with the sliders."
-    to[807] = "Ready-made gradients in your own colors: a hard edge, stripes, a glow, a color wheel and a fade. Tap one, then change anything."
-    to[809] = "Linear runs in a straight line, radial spreads out from a center and conic sweeps round it like a clock hand."
-    to[813] = "How the colors blend between stops. sRGB is what browsers do by default; OKLab keeps the middle from going gray."
-    to[819] = "Three by three or four by four points. More points give you more places to bend the color; changing starts a fresh mesh."
-    to[820] = "Point colors"
-    to[821] = "Tap a color to give it to the chosen point. The dropper at the start picks any color at all."
-    to[823] = "Share the mesh as a picture, shuffle its colors, straighten the points back into a grid, or start again from your colors."
-    to[825] = "Tap one to see your colors as people with that kind of color blindness do. Deutan, weak green, is the most common."
-    to[829] = "Your colors as most people see them, to compare with the row under it."
-    to[831] = "The same colors with the kind and severity you chose. Look for neighbors that now look alike."
-    to[833] = "Pairs that become too close to tell apart are listed here. Make them differ in lightness, or add a label or icon as well as color."
-    to[841] = "Drag to pick. The color stays inside what your screen shows; the gray beyond is what it cannot."
-    to[842] = "Two colors"
-    to[843] = "Tap a side to choose its color, or drag a swatch from the tray onto it. The halves touch, so small gaps show."
-    to[845] = "Tap to change sides. Colors can look different on the left and right."
-    to[847] = "How different the two look to most people, from the same to clearly different colors."
-    to[849] = "The gap as a number. Under 1 can't be seen, around 2 needs a close look, over 10 is a different color."
-    to[851] = "Whether the second color is lighter or darker, more vivid or muted, and how far its hue turns."
-    to[853] = "Mix shows what your paints make. Match a color works the other way and finds the parts that come closest to a color you choose."
-    to[855] = "The color your paints make, with its hex and name. Tap it for every detail."
-    to[859] = "Tap the circle to change this paint's color. The cross at the end of the row removes it."
-    to[863] = "Add up to six paints. Choose each from Pick, your saved colors, or capture one."
-    to[865] = "Add the mixed color to the tray, or send it to Pick to keep working on it."
-    to[871] = "Each square is its row's color as text on its column's color. A red outline misses the target; tap a square to see it as real text and fix it."
-    to[873] = "50 to 950 like Tailwind, tints towards white, shades towards black, tones towards gray, or steps that each reach a contrast ratio."
-    to[875] = "Lightest at the top, darkest at the bottom, with your color marked. Tap a step for its details."
-    to[879] = "Seventeen short games that train your eye: putting colors in order, spotting the odd one, guessing values and more."
-    to[882] = "Your colors"
-    to[883] = "The tiles take their colors from your colors in the Lab, so the hub changes with them."
-    to[690] = "One palette a day, the same for everyone, each made from a mood such as Harbor, Desert or Neon. Unlike the Generator it does not roll: come back tomorrow for the next."
-    to[694] = "Makes whole palettes for you. Each press swaps every color you have not locked."
-    to[700] = "The base color is the chip at the top. Click it to choose another, from a square, your saved colors or a photo."
-    to[767] = "Colors from a photo, or from your screen where that is possible."
-    to[777] = "Pull it down for a new one. Lock a color to keep it through every roll."
+    to[738] = "Tap a color for its values. The poster shows the five at work: paper, ink, a band, a tag and a button."
+    to[742] = "Tap the lock on a color you like. It stays put while the rest change."
+    to[744] = "Try shows the palette on a sample app screen. The menu also opens it in the Material theme, contrast and color-vision tools."
+    to[745] = "Finds colors that go with your base color by turning its hue a set amount: halfway round the wheel for complementary, a third of the way for triadic, and so on."
+    to[747] = "Pick a rule from the tabs. The wheel shows the pattern; the rows under it give each color."
+    to[750] = "The middle: gray, with no color at all"
+    to[751] = "A dot: one color of the harmony. Its angle is its hue; the further out, the more vivid it is"
+    to[752] = "The ringed dot: your base color, where the harmony starts"
+    to[753] = "A line from the middle: joins each color to the center, so the rule's shape shows"
+    to[754] = "Lays out lighter and darker steps of the base color, ready for a design system."
+    to[755] = "Choose the kind of scale from the tabs: a 50 to 950 set like Tailwind's, tints toward white, shades toward black, tones toward gray, or steps that each meet a contrast ratio."
+    to[756] = "Change the base color with the chip at the top; the steps follow it."
+    to[758] = "Builds a whole Material 3 color scheme, the one Android apps use, from a single seed color."
+    to[759] = "Choose the seed: the base color, the first Lab color or your wallpaper. Each choice shows its color."
+    to[760] = "Pick a style. Tonal spot is Android's own; the others are calmer or bolder. Each style's chip shows its main colors."
+    to[762] = "Shows how readable each pair of your colors is as text on background, so you can see at a glance which pairs work."
+    to[763] = "Rows are the text color and columns the background. Each square shows the text color on that background, with its score."
+    to[766] = "Shows your colors as people with each common kind of color blindness see them, and warns about pairs that become hard to tell apart."
+    to[767] = "The top row is your colors as most people see them. Each row below is one type of color blindness."
+    to[768] = "Strength covers milder forms, except No color. Most people with color blindness are partly affected."
+    to[770] = "Shows which colors a screen can make. Lightness, chroma and hue make a space of three directions; each graph is one flat cut through it, taken at the color in Pick."
+    to[771] = "Color fills what your screen shows. The lines mark where sRGB ends, and Display P3 and Rec. 2020 when their chips are on."
+    to[772] = "Drag on a graph, or the slider under it, to change the color. A finger stays inside what the screen shows and slides along the edge."
+    to[773] = "The two thin lines cross at the color. Move one graph and the others redraw, since each is cut where the color now is."
+    to[774] = "The model is all three at once: hue across, lightness deep, chroma high. The lines on it are where the three graphs cut, and the pin stands at the color. Drag sideways to turn it, pinch to zoom."
+    to[775] = "Puts two colors side by side and tells you how different they look, in plain words and in ΔE, the number printers use."
+    to[776] = "Tap either half to choose its color from anywhere, or drag one in from the tray."
+    to[777] = "Under 1 is too close to see; around 2 needs a close look; over 10 they are different colors. The bars show whether the gap is in lightness, vividness or hue."
+    to[778] = "Builds CSS gradients with any number of colors, and gives you the code."
+    to[779] = "Tap the bar or + to add a color, and drag a stop to move it. Tap its swatch below to recolor it, or its name for its exact position, Duplicate, Space evenly and Reverse."
+    to[780] = "The diamonds under the bar are midpoints: where two neighboring colors are mixed half and half. Drag one towards a stop to make that color give way sooner. Double-tap one to center it."
+    to[781] = "For a hard edge, put two stops in the same place: duplicate a stop and change the copy's color. Start from shows hard edges, stripes, a glow and more, made from your colors."
+    to[782] = "Choose linear, radial or conic, then drag the picture to point it or move its center. Shape has CSS's settings. Repeating turns the stops into a repeating stripe."
+    to[783] = "Blending sets how the colors mix between stops. sRGB is what browsers use for plain colors; OKLab keeps the middle bright and even."
+    to[785] = "A mesh gradient: a grid of points, each with its own color, blending smoothly into each other."
+    to[786] = "Drag a point to bend the colors around it."
+    to[787] = "Tap a point to choose it, then tap a color below. Hold a point to pick any color for it."
+    to[788] = "Shuffle moves every color to a new point. Export the result as a picture."
+    to[789] = "Mixes colors like paint: blue and yellow make green, not gray."
+    to[791] = "The big swatch shows the mix. Light shows what the same amounts make as colored light, for comparison."
+    to[792] = "Match finds how many parts of your paints come closest to a color you choose."
+    to[793] = "Tries your colors on ten sample screens laid out the way real apps and sites are: a store, a music player, a bank, a chat, a website, food delivery, fitness, mail, an article and a profile. Judge them in use rather than as squares."
+    to[794] = "The colors come from the Lab's set at the top. Each part of the screen, such as the background or the buttons, takes one of them."
+    to[795] = "The app arranges them for you: text that reads well on its background, a quiet background, and the most colorful color that stands out for buttons. The list under the screen shows who plays what."
+    to[796] = "Tap a part on the screen or in the list, then a color, to change it. A red badge marks text that is hard to read."
+    to[797] = "Small games that train your eye for color. Each keeps your best score; the daily puzzle keeps your streak."
+    to[803] = "A wheel, a square, a spectrum, a grid of ready colors or plain sliders. Scroll the row for more."
+    to[806] = "Your color"
+    to[807] = "Tap to copy it, hold for every detail. The strip on its left is the color before; tap it to go back."
+    to[809] = "How text reads on your color, in white or black, whichever reads better. Tap for the color as text on white and black; hold for every number."
+    to[811] = "Tap + to keep the color here. Tap a kept color to edit it, hold it to move or remove it, or drag it into a tool."
+    to[815] = "Harmonies, scales, themes, gradients, contrast and color-blindness checks, and games. Each tool explains itself with its ? button."
+    to[816] = "Base color"
+    to[817] = "This tool grows from the color in Pick. Tap to choose another from anywhere."
+    to[818] = "Your colors"
+    to[819] = "The tray, unless you choose a palette from the name. Tap a color to change it, or + to add one."
+    to[825] = "How the colors relate: one hue in many shades, opposites, neighbors and more. Each comes with a sample, and the Generator starts on the one you chose last."
+    to[831] = "Each tab turns the base color's hue round the wheel in a different pattern."
+    to[835] = "Drawn as a browser would. Drag on it to point a linear gradient, or to move the center of a radial or conic one."
+    to[837] = "Drag a stop to move it and tap the bar to add one. The diamonds under the bar are midpoints: drag one to move where its two colors meet halfway."
+    to[839] = "Drag a point to bend the colors, tap to choose it, hold to give it any color."
+    to[841] = "Where the theme starts: the base color, your colors (one each for primary, secondary and tertiary) or the wallpaper."
+    to[845] = "Your colors on an app. Tap any part to choose who plays it; text that is hard to read is marked."
+    to[847] = "The first guess favors readable text and a vivid primary. Pick a part here, then give it a color below."
+    to[849] = "How light or dark the page sits and which way its grays lean. Pure white and black are here too, for a stark look or an OLED theme."
+    to[851] = "Tap the swatch to recolor this stop, or its name for more. + adds a stop; the bin removes this one."
+    to[853] = "Try gradients made from your colors, or saved ones. Your gradient goes back."
+    to[855] = "Linear runs in a straight line, radial spreads out from a center and conic sweeps round it like a clock hand."
+    to[857] = "Angle, center, size and repeating."
+    to[865] = "Three by three or four by four points. More points give you more places to bend the color; changing starts a fresh mesh."
+    to[866] = "Point colors"
+    to[867] = "Tap a color to give it to the chosen point. The dropper at the start picks any color at all."
+    to[869] = "Share the mesh as a picture, shuffle its colors, straighten the points back into a grid, or start again from your colors."
+    to[875] = "Your colors as most people see them, to compare with the rows below."
+    to[877] = "Your colors as each type sees them. Matching marks show which look alike."
+    to[885] = "Drag to pick. The color stays inside what your screen shows; the gray beyond is what it cannot."
+    to[886] = "Two colors"
+    to[887] = "Tap a side to choose its color, or drag a swatch from the tray onto it. The halves touch, so small gaps show."
+    to[889] = "Tap to change sides. Colors can look different on the left and right."
+    to[891] = "How different the two look to most people, from the same to clearly different colors."
+    to[893] = "The gap as a number. Under 1 can't be seen, around 2 needs a close look, over 10 is a different color."
+    to[895] = "Whether the second color is lighter or darker, more vivid or muted, and how far its hue turns."
+    to[897] = "Mix shows what your paints make. Match a color works the other way and finds the parts that come closest to a color you choose."
+    to[899] = "The color your paints make, with its hex and name. Tap it for every detail."
+    to[903] = "Tap the circle to change this paint's color. The cross at the end of the row removes it."
+    to[907] = "Add up to six paints. Choose each from Pick, your saved colors, or capture one."
+    to[909] = "Add the mixed color to the tray, or send it to Pick to keep working on it."
+    to[915] = "Each square is its row's color as text on its column's color. A red outline misses the target; tap a square to see it as real text and fix it."
+    to[917] = "50 to 950 like Tailwind, tints towards white, shades towards black, tones towards gray, or steps that each reach a contrast ratio."
+    to[919] = "Lightest at the top, darkest at the bottom, with your color marked. Tap a step for its details, or hold it for its transparent version."
+    to[923] = "Seventeen short games that train your eye: putting colors in order, spotting the odd one, guessing values and more."
+    to[926] = "Your colors"
+    to[927] = "The tiles take their colors from your colors in the Lab, so the hub changes with them."
+    to[736] = "One palette a day, the same for everyone, each made from a mood such as Harbor, Desert or Neon. Unlike the Generator it does not roll: come back tomorrow for the next."
+    to[740] = "Makes whole palettes for you. Each press swaps every color you have not locked."
+    to[746] = "The base color is the chip at the top. Click it to choose another, from a square, your saved colors or a photo."
+    to[813] = "Colors from a photo, or from your screen where that is possible."
+    to[823] = "Pull it down for a new one. Lock a color to keep it through every roll."
 }
 
 private fun usStringsHold(to: Array<String>) {
-    to[884] = "Use this color"
-    to[893] = "%1\$d%% of the most vivid sRGB color at this lightness and hue"
-    to[898] = "Unclamped, 0 to 255. Past sRGB a channel can go below 0 or above 255; that is the color asking for more than sRGB has. The arrow shows what hex and rgb() give."
-    to[900] = "HCT is built on sRGB, so it has no wider color to show. You asked for chroma %1\$s; at this hue and tone sRGB reaches %2\$s, which is what you see."
-    to[902] = "The color fits sRGB, so every screen shows it as it is."
-    to[903] = "This screen shows Display P3, so you see the color as it is."
-    to[904] = "This screen shows Display P3. The color goes past it, so you see the nearest P3 color."
-    to[905] = "This screen can show Display P3, but wide color is off for the app, so you see the nearest sRGB color. Settings can turn it on."
-    to[906] = "This screen shows sRGB only, so you see the nearest sRGB color, as in the right half above."
-    to[941] = "Color names are off in Settings."
+    to[928] = "Use this color"
+    to[937] = "%1\$d%% of the most vivid sRGB color at this lightness and hue"
+    to[942] = "Unclamped, 0 to 255. Past sRGB a channel can go below 0 or above 255; that is the color asking for more than sRGB has. The arrow shows what hex and rgb() give."
+    to[944] = "HCT is built on sRGB, so it has no wider color to show. You asked for chroma %1\$s; at this hue and tone sRGB reaches %2\$s, which is what you see."
+    to[946] = "The color fits sRGB, so every screen shows it as it is."
+    to[947] = "This screen shows Display P3, so you see the color as it is."
+    to[948] = "This screen shows Display P3. The color goes past it, so you see the nearest P3 color."
+    to[949] = "This screen can show Display P3, but wide color is off for the app, so you see the nearest sRGB color. Settings can turn it on."
+    to[950] = "This screen shows sRGB only, so you see the nearest sRGB color, as in the right half above."
+    to[985] = "Color names are off in Settings."
 }
 
 private fun usStringsLab(to: Array<String>) {
-    to[955] = "Color vision"
-    to[956] = "See a palette as people with color-vision deficiency do"
-    to[958] = "Two colors side by side, how far apart, and in which way"
-    to[975] = "A full Material 3 scheme from one color, with code to paste"
-    to[978] = "Color games"
-    to[979] = "Seventeen small games to train your eye for color"
-    to[986] = "Color of the day"
-    to[999] = "Harbor"
-    to[1000] = "Deep water blues and gray stone, with one bright buoy."
-    to[1006] = "Glowing signs on a night street, loud color on near black."
-    to[1022] = "Snow, cold gray light and one red cabin."
-    to[1039] = "Fewer colors"
-    to[1040] = "More colors"
-    to[1045] = "Remove color"
-    to[1055] = "Lightness steps like Tailwind's, with the hue held fixed in OKLCH. The step nearest your color is your color."
-    to[1064] = "Add at least two colors to the tray or choose a palette"
-    to[1076] = "The tray is empty, so these are the editor's color and its tetradic harmony."
-    to[1079] = "No two colors here become hard to tell apart."
-    to[1082] = "Make these differ in lightness, or never use color as the only signal between them."
-    to[1084] = "Draws every color in the app this way. A bar at the bottom says so while it is on, with a button to turn it off"
-    to[1085] = "Tap a side to choose its color: pick one, take a saved one, or capture one."
-    to[1093] = "Two different colors"
-    to[948] = "A new palette at a press; lock the colors you like"
-    to[988] = "Made from a mood, not rolled: these five colors are the same for everyone today. Remix them to change them in the Generator."
+    to[999] = "Color vision"
+    to[1000] = "See a palette as people with color-vision deficiency do"
+    to[1002] = "Two colors side by side, how far apart, and in which way"
+    to[1019] = "A full Material 3 scheme from one color, with code to paste"
+    to[1022] = "Color games"
+    to[1023] = "Seventeen small games to train your eye for color"
+    to[1030] = "Color of the day"
+    to[1043] = "Harbor"
+    to[1044] = "Deep water blues and gray stone, with one bright buoy."
+    to[1050] = "Glowing signs on a night street, loud color on near black."
+    to[1066] = "Snow, cold gray light and one red cabin."
+    to[1083] = "Fewer colors"
+    to[1084] = "More colors"
+    to[1089] = "Remove color"
+    to[1103] = "Add at least two colors to the tray or choose a palette"
+    to[1114] = "The tray is empty, so these are the editor's color and its tetradic harmony."
+    to[1117] = "Make these differ in lightness, or never use color as the only signal between them."
+    to[1119] = "Tap a side to choose its color: pick one, take a saved one, or capture one."
+    to[1127] = "Two different colors"
+    to[992] = "A new palette at a press; lock the colors you like"
+    to[1032] = "Made from a mood, not rolled: these five colors are the same for everyone today. Remix them to change them in the Generator."
 }
 
 private fun usStringsLibrary(to: Array<String>) {
-    to[1101] = "Add the color in the editor to the tray"
-    to[1104] = "Tap + to keep the color you are editing here, or drag colors in."
-    to[1114] = "Color detail"
-    to[1133] = "Search palettes and color names"
-    to[1164] = "Drag a color by its handle to move it. Swipe it away or tap the bin to take it out."
-    to[1165] = "Name this color"
-    to[1169] = "Add a color"
-    to[1178] = "This palette is empty. Add a color with +, or drag colors here from the tray."
-    to[1180] = "Add the color in the editor"
-    to[1185] = "Colors you copy, capture and paste appear here."
+    to[1135] = "Add the color in the editor to the tray"
+    to[1138] = "Tap + to keep the color you are editing here, or drag colors in."
+    to[1148] = "Color detail"
+    to[1167] = "Search palettes and color names"
+    to[1198] = "Drag a color by its handle to move it. Swipe it away or tap the bin to take it out."
+    to[1199] = "Name this color"
+    to[1203] = "Add a color"
+    to[1212] = "This palette is empty. Add a color with +, or drag colors here from the tray."
+    to[1214] = "Add the color in the editor"
+    to[1219] = "Colors you copy, capture and paste appear here."
 }
 
 private fun usStringsMake(to: Array<String>) {
-    to[1197] = "Tap the bar to add a stop, drag a stop to move it, drop a tray swatch on a stop to recolor it."
-    to[1198] = "Use editor color"
-    to[1218] = "Add a color"
-    to[1226] = "The ends stay put. Tap two colors to swap them until the row runs smoothly from one end to the other."
-    to[1234] = "Last color"
-    to[1235] = "The color in the editor, ready to copy"
-    to[1241] = "Harbor"
+    to[1231] = "Tap the bar to add a stop, drag a stop to move it, drop a tray swatch on a stop to recolor it."
+    to[1232] = "Use editor color"
+    to[1251] = "Add a color"
+    to[1259] = "The ends stay put. Tap two colors to swap them until the row runs smoothly from one end to the other."
+    to[1267] = "Last color"
+    to[1268] = "The color in the editor, ready to copy"
+    to[1274] = "Harbor"
 }
 
 private fun usStringsMore(to: Array<String>) {
-    to[1244] = "Hex and rgb() give the right half. oklch() keeps the whole color."
-    to[1258] = "Show it under every picker. It also shows whenever the color is see-through"
-    to[1259] = "Color wheel"
-    to[1262] = "Color grid"
-    to[1266] = "Previous color, %1\$s. Tap to go back to it"
-    to[1268] = "Camera color"
-    to[1269] = "Colors: %1\$d"
-    to[1275] = "Drag it over anything. While you drag, slide a second finger on it up or down to zoom. The tick keeps the color, the cross or Stop closes it"
-    to[1278] = "Wallpaper colors"
-    to[1279] = "The colors your phone takes from its wallpaper, saved as a palette"
-    to[1281] = "This phone doesn't report colors for its wallpaper"
-    to[1284] = "Which hex is the color below?"
-    to[1287] = "A grid of colors you can bend by dragging its points"
-    to[1288] = "Drag a point to bend the colors round it. Tap a point, then a color, to change it; hold a point to pick any color."
-    to[1289] = "Shuffle colors"
-    to[1293] = "The amounts of the paints above that come closest to the color in the editor"
-    to[1294] = "Match the editor color"
-    to[1300] = "A new palette each day; tap a color to copy it"
-    to[1304] = "A new palette at a tap; tap a color to copy it"
-    to[1311] = "Half-float, as the pickers draw in wide color"
-    to[1312] = "On a screen with 10 or more bits a channel, in wide color, the lower ramp shows no steps; the upper one is the most an 8-bit picture can do. Phones sold as showing billions of colors have such screens."
+    to[1277] = "Hex and rgb() give the right half. oklch() keeps the whole color."
+    to[1291] = "Show it under every picker. It also shows whenever the color is see-through"
+    to[1296] = "Color wheel"
+    to[1299] = "Color grid"
+    to[1303] = "Previous color, %1\$s. Tap to go back to it"
+    to[1305] = "Camera color"
+    to[1306] = "Colors: %1\$d"
+    to[1312] = "Drag it over anything. While you drag, slide a second finger on it up or down to zoom. The tick keeps the color, the cross or Stop closes it"
+    to[1315] = "Wallpaper colors"
+    to[1316] = "The colors your phone takes from its wallpaper, saved as a palette"
+    to[1318] = "This phone doesn't report colors for its wallpaper"
+    to[1321] = "Which hex is the color below?"
+    to[1324] = "A grid of colors you can bend by dragging its points"
+    to[1325] = "Drag a point to bend the colors round it. Tap a point, then a color, to change it; hold a point to pick any color."
+    to[1326] = "Shuffle colors"
+    to[1330] = "The amounts of the paints above that come closest to the color in the editor"
+    to[1331] = "Match the editor color"
+    to[1337] = "A new palette each day; tap a color to copy it"
+    to[1341] = "A new palette at a tap; tap a color to copy it"
+    to[1348] = "Half-float, as the pickers draw in wide color"
+    to[1349] = "On a screen with 10 or more bits a channel, in wide color, the lower ramp shows no steps; the upper one is the most an 8-bit picture can do. Phones sold as showing billions of colors have such screens."
 }
 
 private fun usStringsPicker2(to: Array<String>) {
-    to[1323] = "Near a color"
-    to[1324] = "The color in Pick"
-    to[1325] = "Choose a color"
-    to[1326] = "Palettes with a color near"
-    to[1329] = "Palettes with a color near %1\$s"
-    to[1330] = "Palettes with a color near the one in Pick, %1\$s"
-    to[1331] = "Show palettes of any color"
-    to[1338] = "No palette here has a color that near. Let colors be further apart, or remove a filter."
+    to[1360] = "Near a color"
+    to[1361] = "The color in Pick"
+    to[1362] = "Choose a color"
+    to[1363] = "Palettes with a color near"
+    to[1366] = "Palettes with a color near %1\$s"
+    to[1367] = "Palettes with a color near the one in Pick, %1\$s"
+    to[1368] = "Show palettes of any color"
+    to[1375] = "No palette here has a color that near. Let colors be further apart, or remove a filter."
 }
 
 private fun usStringsPlayground(to: Array<String>) {
-    to[1432] = "Colors for the launch deck"
-    to[1446] = "Five colors, used with care."
-    to[1447] = "The best interfaces rarely use many colors. They pick a few, give each a job, and let the rest stay quiet, so the one that matters is the one you see."
-    to[1448] = "“Color is a promise: use it where you mean it.”"
-    to[1450] = "Drawing cities in five colors or fewer. Prints and commissions open."
+    to[1469] = "Colors for the launch deck"
+    to[1483] = "Five colors, used with care."
+    to[1484] = "The best interfaces rarely use many colors. They pick a few, give each a job, and let the rest stay quiet, so the one that matters is the one you see."
+    to[1485] = "“Color is a promise: use it where you mean it.”"
+    to[1487] = "Drawing cities in five colors or fewer. Prints and commissions open."
 }
 
 private fun usStringsScales(to: Array<String>) {
-    to[1454] = "Pin my color to"
-    to[1458] = "Your color is step %1\$s, and the steps on each side are spread to fit. They still run from light to dark."
-    to[1459] = "Your color is much lighter than a usual %1\$s: lightness %2\$d%%, where %1\$s is usually %3\$d%%. The steps are unevenly spaced to fit it."
-    to[1460] = "Your color is much darker than a usual %1\$s: lightness %2\$d%%, where %1\$s is usually %3\$d%%. The steps are unevenly spaced to fit it."
-    to[1461] = "Some steps come out the same, because there is no lightness left on that side of your color."
-    to[1465] = "Turns the light steps one way round the color wheel and the dark steps the other, a little more at each step. Your color stays as it is."
-    to[1467] = "Twelve steps of your hue, one for each job in an app or site. The text and the strong border are checked against the backgrounds they go on, as 8-bit colors."
-    to[1486] = "Your color is not in this scale. It is too close to the app background to be seen as a solid, so step 9 is the same hue moved to %1\$s against the background."
-    to[1488] = "Your color is see-through. This uses it as if it were solid."
-    to[1490] = "The most see-through color that looks the same as a solid one over the background you choose. Over any other background it looks different."
-    to[1493] = "Another color…"
-    to[1496] = "Background color"
-    to[1500] = "The solid %1\$s beside the transparent color, both over %2\$s"
-    to[1504] = "Nothing see-through gives this color over that background, so it stays solid."
-    to[1505] = "This works in sRGB, so a color outside sRGB is matched by its nearest sRGB color."
-    to[1515] = "Shuffle makes new colors for every part you have not locked. They stay on this screen, and your palette does not change."
-    to[1518] = "With these parts locked, no colors meet every target on a light screen:"
-    to[1519] = "With these parts locked, no colors meet every target on a dark screen:"
-    to[1525] = "Makes new colors for the parts you have not locked, calm, standard or bold. Lock a part in the list below. Undo goes back to the colors before."
-    to[1526] = "Shuffle makes new colors for every part you have not locked, so text stays readable. It says when the locked colors make that impossible. Save the result from the menu; nothing else in the app changes."
-    to[1527] = "UI 12 gives twelve steps named by their job, for a light or dark screen. Under the steps, Transparent over… finds the see-through color that looks the same as a step over a background you choose."
+    to[1491] = "Your color is"
+    to[1495] = "Which step is your color?"
+    to[1501] = "Your color is much lighter than a usual %1\$s: lightness %2\$d%%, where %1\$s is usually %3\$d%%. The steps are unevenly spaced to fit it."
+    to[1502] = "Your color is much darker than a usual %1\$s: lightness %2\$d%%, where %1\$s is usually %3\$d%%. The steps are unevenly spaced to fit it."
+    to[1503] = "Some steps come out the same, because there is no lightness left on that side of your color."
+    to[1510] = "Turns the light steps one way round the color wheel and the dark steps the other, a little more at each step. Your color stays as it is."
+    to[1538] = "Your color is too close to step 1 to be seen, so this is its hue moved to %1\$s against it."
+    to[1540] = "Your color is see-through. This uses it as if it were solid."
+    to[1542] = "Color"
+    to[1545] = "Another color…"
+    to[1548] = "Background color"
+    to[1552] = "The solid %1\$s beside the transparent color, both over %2\$s"
+    to[1556] = "Nothing see-through gives this color over that background, so it stays solid."
+    to[1557] = "This works in sRGB, so a color outside sRGB is matched by its nearest sRGB color."
+    to[1567] = "Shuffle makes new colors for every part you have not locked. Calm, Standard and Bold change how strong they are. They stay on this screen, and your palette does not change."
+    to[1570] = "With these parts locked, no colors meet every target on a light screen:"
+    to[1571] = "With these parts locked, no colors meet every target on a dark screen:"
+    to[1577] = "Makes new colors for the parts you have not locked. Calm, Standard and Bold work as soon as you tap them. Lock a part in the list below. Undo goes back to the colors before."
+    to[1578] = "Shuffle makes new colors for every part you have not locked, so text stays readable. Calm, Standard or Bold then changes how strong they are, usually around the same main color. Shuffle says when the locked colors make that impossible. Save the result from the menu; nothing else in the app changes."
+    to[1579] = "50–950 follows Tailwind's lightness steps and keeps your hue in OKLCH. Your color takes the step nearest its lightness, unless you choose another under Your color is. The steps on each side are then spread to fit, still from light to dark."
+    to[1580] = "UI 12 gives twelve steps of your hue, one for each job in an app or site, for a light or dark screen. The text and the strong border are checked against the backgrounds they go on, as 8-bit colors."
+    to[1582] = "Hold a step, or open the menu, for its transparent version: the most see-through color that looks the same as the solid one over the background you choose. Over any other background it looks different."
 }
 
 private fun usStringsSettings(to: Array<String>) {
-    to[1528] = "Color values"
-    to[1531] = "Theme, the app's own color, text size, corners"
-    to[1543] = "Spoken colors, simple names, color vision"
-    to[1547] = "Color detail"
-    to[1578] = "Seeing color"
-    to[1579] = "Color vision"
-    to[1590] = "Formats in a color's detail"
-    to[1593] = "A template such as {r}, {g}, {b}; it appears in every color's detail"
-    to[1594] = "Color names"
-    to[1599] = "App color"
-    to[1600] = "Where the bars and buttons take their color from"
-    to[1601] = "How much it colors"
-    to[1602] = "Buttons only keeps the page gray, so the color you judge is the only color on it"
-    to[1604] = "Used before a color is picked, and by the fixed-accent look"
-    to[1606] = "Glide to a new color"
-    to[1607] = "The bars change color gently when you finish a drag"
-    to[1608] = "Wide color"
-    to[1609] = "Show Display P3 colors on screens that can"
-    to[1626] = "Show P3 colors past the edge"
-    to[1627] = "On a wide-color screen the plane goes on to the edge of Display P3"
-    to[1640] = "Colors from a photo"
-    to[1644] = "Order colors by"
-    to[1647] = "A color picked again within a minute replaces the last one"
-    to[1661] = "The strip of colors you are working with, above the bar on every screen"
-    to[1662] = "Shake for new colors"
-    to[1663] = "In the generator, a shake rolls the unlocked colors"
-    to[1666] = "Flying titles and colors"
-    to[1670] = "When dragging colors"
-    to[1678] = "Preview color vision"
-    to[1679] = "Show every color as someone with this color vision would see it"
-    to[1685] = "The color you are editing"
-    to[1687] = "Wallpaper colors"
-    to[1733] = "No color"
-    to[1764] = "The app's colors drift slowly round the hue wheel"
-    to[1765] = "You found Prism: the app's colors now drift round the wheel. Turn it off under Look."
-    to[1673] = "Screen readers read a color as"
+    to[1583] = "Color values"
+    to[1586] = "Theme, the app's own color, text size, corners"
+    to[1598] = "Spoken colors, simple names, color vision"
+    to[1602] = "Color detail"
+    to[1633] = "Seeing color"
+    to[1634] = "Color vision"
+    to[1645] = "Formats in a color's detail"
+    to[1648] = "A template such as {r}, {g}, {b}; it appears in every color's detail"
+    to[1649] = "Color names"
+    to[1654] = "App color"
+    to[1655] = "Where the bars and buttons take their color from"
+    to[1656] = "How much it colors"
+    to[1657] = "Buttons only keeps the page gray, so the color you judge is the only color on it"
+    to[1659] = "Used before a color is picked, and by the fixed-accent look"
+    to[1661] = "Glide to a new color"
+    to[1662] = "The bars change color gently when you finish a drag"
+    to[1663] = "Wide color"
+    to[1664] = "Show Display P3 colors on screens that can"
+    to[1681] = "Show P3 colors past the edge"
+    to[1682] = "On a wide-color screen the plane goes on to the edge of Display P3"
+    to[1695] = "Colors from a photo"
+    to[1699] = "Order colors by"
+    to[1702] = "A color picked again within a minute replaces the last one"
+    to[1716] = "The strip of colors you are working with, above the bar on every screen"
+    to[1717] = "Shake for new colors"
+    to[1718] = "In the generator, a shake rolls the unlocked colors"
+    to[1721] = "Flying titles and colors"
+    to[1725] = "When dragging colors"
+    to[1733] = "Preview color vision"
+    to[1734] = "Show every color as someone with this color vision would see it"
+    to[1740] = "The color you are editing"
+    to[1742] = "Wallpaper colors"
+    to[1788] = "No color"
+    to[1819] = "The app's colors drift slowly round the hue wheel"
+    to[1820] = "You found Prism: the app's colors now drift round the wheel. Turn it off under Look."
+    to[1728] = "Screen readers read a color as"
 }
 
 private fun usStringsStudio(to: Array<String>) {
-    to[1767] = "Pick a color"
-    to[1768] = "Choose a color"
-    to[1770] = "Use color"
-    to[1771] = "Starting color, %1\$s"
-    to[1772] = "Go back to the starting color"
-    to[1774] = "Editor and terminal themes from your colors: VS Code, Neovim, Kitty and more"
-    to[1787] = "The terminal's sixteen colors: normal above, bright below"
-    to[1788] = "A color theme file for a VS Code extension's themes folder, for when the theme is ready to package and publish. To try it first, choose VS Code instead."
-    to[1789] = "Paste into your user settings.json (Preferences: Open User Settings (JSON)). It recolors the theme you already use at once, with no extension to build or publish."
-    to[1804] = "A theme for your code editor and terminal, made from the Lab's colors. The lead color colors keywords; strings, numbers and the terminal's red, green and blue use your colors where their hues are close and are made to match where they are not."
-    to[1805] = "Choose a dark or light ground. Every color that carries text is checked to read on it."
-    to[1806] = "Change the colors in the set at the top and the theme follows. A dark, quiet color in the set becomes the dark ground."
-    to[1810] = "The theme's ground. More contrast raises every color that carries text to 7:1."
-    to[1812] = "Code in an editor and a terminal session, drawn in the theme, with the terminal's sixteen colors under them."
-    to[1862] = "Five colors added to your library"
-    to[1866] = "Boldest color"
-    to[1869] = "Tap the picture for a new layout in the same colors."
-    to[1872] = "Swap colors"
-    to[1882] = "Choose a template. Each card shows it in your colors."
-    to[1883] = "Tap the picture, or New layout, for the same idea placed afresh. Swap colors moves each color to another part."
-    to[1884] = "Detail sets how many pieces there are; the slider under it is the template's own, from softness to the angle of the stripes. Change the colors in the set at the top and the wallpaper follows."
-    to[1889] = "Eight kinds of picture, each shown in your colors."
-    to[1894] = "Recolor a photo"
-    to[1895] = "See a photo in your colors, keeping its light and shade"
-    to[1896] = "Choose a photo to see it in the Lab's colors. Only the photo you choose is opened."
-    to[1898] = "The photo in the Lab's colors. Hold to see it as it was"
-    to[1904] = "The photo's main colors each become one of yours, darkest for darkest. Shading and texture stay."
-    to[1905] = "How light each part is picks a color along your palette, from its darkest to its lightest."
-    to[1906] = "Two colors only, your darkest and your lightest, from shadow to highlight."
-    to[1907] = "Every part takes the nearest of your colors, in flat areas like a screen print."
-    to[1908] = "Light colors on the shadows"
-    to[1909] = "Color grade"
-    to[1910] = "Like a film grade: your darkest tints the shadows, your boldest the midtones and your lightest the highlights. The photo keeps its light and much of its own color."
-    to[1915] = "Each part stays as light as it was and takes only the palette's color"
-    to[1924] = "Faces and skin keep their own color"
-    to[1925] = "Grays, whites and blacks"
-    to[1926] = "Recolor"
-    to[1932] = "Colorfulness"
-    to[1941] = "Try the five ways. Color grade and Swap keep the photo most like itself; Poster changes it most. Hold the photo, or turn on Compare, to see the original."
-    to[1942] = "Tune it: keep light and shade, protect skin and grays, then set strength, colorfulness and contrast. Change the colors in the set at the top and the photo follows."
-    to[1944] = "In your colors. Hold it to see it as it was."
-    to[1946] = "From Color grade, which keeps the photo's look, to Poster, which flattens it into your colors."
-    to[1948] = "Keep light and shade, protect skin and grays, then set strength, colorfulness and contrast."
-    to[1818] = "A phone wallpaper from your colors, to save as a picture"
-    to[1881] = "Phone wallpapers, drawn only from the Lab's colors and the ground made from them."
-    to[1939] = "A photo in the Lab's colors, worked out in OKLab so it stays as light or dark as it was where it matters. Nothing leaves this device."
+    to[1822] = "Pick a color"
+    to[1823] = "Choose a color"
+    to[1825] = "Use color"
+    to[1826] = "Starting color, %1\$s"
+    to[1827] = "Go back to the starting color"
+    to[1829] = "Editor and terminal themes from your colors: VS Code, Neovim, Kitty and more"
+    to[1842] = "The terminal's sixteen colors: normal above, bright below"
+    to[1843] = "A color theme file for a VS Code extension's themes folder, for when the theme is ready to package and publish. To try it first, choose VS Code instead."
+    to[1844] = "Paste into your user settings.json (Preferences: Open User Settings (JSON)). It recolors the theme you already use at once, with no extension to build or publish."
+    to[1859] = "A theme for your code editor and terminal, made from the Lab's colors. The lead color colors keywords; strings, numbers and the terminal's red, green and blue use your colors where their hues are close and are made to match where they are not."
+    to[1860] = "Choose a dark or light ground. Every color that carries text is checked to read on it."
+    to[1861] = "Change the colors in the set at the top and the theme follows. A dark, quiet color in the set becomes the dark ground."
+    to[1865] = "The theme's ground. More contrast raises every color that carries text to 7:1."
+    to[1867] = "Code in an editor and a terminal session, drawn in the theme, with the terminal's sixteen colors under them."
+    to[1917] = "Five colors added to your library"
+    to[1935] = "Boldest color"
+    to[1938] = "Tap the picture for a new layout in the same colors."
+    to[1941] = "Swap colors"
+    to[1950] = "Wallpapers drawn only from the Lab's colors and the ground made from them. They start at the size of your screen."
+    to[1951] = "Choose a template. Each card shows it in your colors."
+    to[1952] = "Tap the picture, or New layout, for the same idea placed afresh. Swap colors moves each color to another part."
+    to[1953] = "Detail sets how many pieces there are; the slider under it is the template's own, from softness to the angle of the stripes. Change the colors in the set at the top and the wallpaper follows."
+    to[1959] = "Eight kinds of picture, each shown in your colors."
+    to[1964] = "Recolor a photo"
+    to[1965] = "See a photo in your colors, keeping its light and shade"
+    to[1966] = "Choose a photo to see it in the Lab's colors. Only the photo you choose is opened."
+    to[1968] = "The photo in the Lab's colors. Hold to see it as it was"
+    to[1974] = "The photo's main colors each become one of yours, darkest for darkest. Shading and texture stay."
+    to[1975] = "How light each part is picks a color along your palette, from its darkest to its lightest."
+    to[1976] = "Two colors only, your darkest and your lightest, from shadow to highlight."
+    to[1977] = "Every part takes the nearest of your colors, in flat areas like a screen print."
+    to[1978] = "Light colors on the shadows"
+    to[1979] = "Color grade"
+    to[1980] = "Like a film grade: your darkest tints the shadows, your boldest the midtones and your lightest the highlights. The photo keeps its light and much of its own color."
+    to[1985] = "Each part stays as light as it was and takes only the palette's color"
+    to[1994] = "Faces and skin keep their own color"
+    to[1995] = "Grays, whites and blacks"
+    to[1996] = "Recolor"
+    to[2002] = "Colorfulness"
+    to[2011] = "Try the five ways. Color grade and Swap keep the photo most like itself; Poster changes it most. Hold the photo, or turn on Compare, to see the original."
+    to[2012] = "Tune it: keep light and shade, protect skin and grays, then set strength, colorfulness and contrast. Change the colors in the set at the top and the photo follows."
+    to[2014] = "In your colors. Hold it to see it as it was."
+    to[2016] = "From Color grade, which keeps the photo's look, to Poster, which flattens it into your colors."
+    to[2018] = "Keep light and shade, protect skin and grays, then set strength, colorfulness and contrast."
+    to[1873] = "A wallpaper from your colors, to save as a picture"
+    to[2009] = "A photo in the Lab's colors, worked out in OKLab so it stays as light or dark as it was where it matters. Nothing leaves this device."
 }
 
 private fun usStringsSystem(to: Array<String>) {
-    to[1952] = "Shizuku or root: the screen without prompts, the phone's own colors"
-    to[1955] = "Phone colors"
-    to[1981] = "WM Keyboard can show your palettes and recent colors, name a color you type, and type a color you pick from the screen. Only the real WM Keyboard is answered"
-    to[1986] = "Lets WM Chroma change secure settings itself, so phone colors and the color-vision filter still work after Shizuku stops or the phone restarts"
-    to[1987] = "Phone colors"
-    to[1991] = "Set them from any color in the Lab's Material theme tool"
-    to[1993] = "Phone colors are back as they were"
-    to[1994] = "Color-vision filter"
-    to[1996] = "Off. Turn it on from the Lab's color vision tool"
-    to[2000] = "Sets the phone's own colors from this seed and style: the launcher, quick settings and every app with dynamic color change with it. The phone builds them itself, so they can differ a little from the preview."
-    to[2001] = "The phone takes one seed, so the set's leading color is used."
-    to[2003] = "Phone colors set"
-    to[2005] = "Every app shows colors this way, through Android's own simulation, always at full strength. A notification turns it off"
-    to[2008] = "Color-vision filter"
-    to[2009] = "Color-vision filter on: %1\$s"
-    to[2010] = "Every app shows colors this way"
+    to[2022] = "Shizuku or root: the screen without prompts, the phone's own colors"
+    to[2025] = "Phone colors"
+    to[2051] = "WM Keyboard can show your palettes and recent colors, name a color you type, and type a color you pick from the screen. Only the real WM Keyboard is answered"
+    to[2056] = "Lets WM Chroma change secure settings itself, so phone colors and the color-vision filter still work after Shizuku stops or the phone restarts"
+    to[2057] = "Phone colors"
+    to[2061] = "Set them from any color in the Lab's Material theme tool"
+    to[2063] = "Phone colors are back as they were"
+    to[2064] = "Color-vision filter"
+    to[2066] = "Off. Turn it on from the Lab's color vision tool"
+    to[2070] = "Sets the phone's own colors from this seed and style: the launcher, quick settings and every app with dynamic color change with it. The phone builds them itself, so they can differ a little from the preview."
+    to[2071] = "The phone takes one seed, so the set's leading color is used."
+    to[2073] = "Phone colors set"
+    to[2077] = "Color-vision filter"
+    to[2078] = "Color-vision filter on: %1\$s"
+    to[2079] = "Every app shows colors this way"
 }
 
 private fun usStringsUx(to: Array<String>) {
-    to[2017] = "How text in the color reads on white and black"
-    to[2025] = "Color-vision preview on everywhere: %1\$s"
-    to[2041] = "Base color"
-    to[2042] = "Base color %1\$s"
-    to[2043] = "Change the base color"
-    to[2044] = "Colors"
-    to[2045] = "Options for this color"
-    to[2046] = "Change color"
-    to[2047] = "Make it the base color"
-    to[2049] = "Add a color"
-    to[2050] = "Load a set of colors"
-    to[2051] = "Colors loaded"
-    to[2056] = "Recent colors"
-    to[2058] = "The tray needs two colors or more, so for now the Lab uses colors made from your color"
-    to[2059] = "Color"
-    to[2065] = "Lab colors"
-    to[2074] = "Take this color"
-    to[2075] = "Point the ring at a color"
-    to[2077] = "Tap or drag on the photo to take a color from it"
-    to[2078] = "Take the color at the center"
-    to[2082] = "Tap a color below to use it for %1\$s"
-    to[2083] = "Make colors"
-    to[2084] = "Check colors"
-    to[2085] = "Blend colors"
-    to[2087] = "The Lab works on your color in Pick, shown at the top, and the colors in the tray. Tap the name to use a palette instead."
-    to[2091] = "Try these colors in"
-    to[2099] = "How they look with color blindness"
-    to[2100] = "Use as the Lab's colors"
-    to[2102] = "Colors"
-    to[2105] = "Built from the base color by turning its hue round the wheel. The angle of a dot is its hue, its distance from the middle how vivid it is, and the ringed dot is the base."
-    to[2110] = "First color"
-    to[2111] = "Second color"
-    to[2114] = "Arranged for you: text that reads on its background, a quiet background, the most colorful color that stands out for buttons. Tap a part to change it."
-    to[2115] = "Color for %1\$s"
-    to[2117] = "The page, cards and text added to your colors: off-white or dark gray to start, with a trace of your palette's hue. A color of your own still takes the part when it fits."
-    to[2120] = "Light gray"
-    to[2122] = "Dark gray"
-    to[2127] = "Gray"
-    to[2131] = "Browsers mix hex colors in sRGB, so this matches what a plain CSS gradient shows. Blue to yellow passes through gray here; OKLab keeps the middle bright."
-    to[2136] = "Stop color"
-    to[2138] = "Halfway to the next color at %1\$d%%"
-    to[2141] = "The last stop. Its color carries on to the end."
-    to[2142] = "Stop %1\$d of %2\$d · tap to change the color"
-    to[2151] = "Tap the bar to add a stop there. Drag a ◆ to move the point where two colors mix half and half; double-tap it to center it. Two stops in the same place make a hard edge: duplicate a stop, then change the copy's color."
-    to[2155] = "Lab colors"
-    to[2159] = "Color wheel"
-    to[2164] = "Drag on the preview to move the center."
-    to[2165] = "Use the stops as the Lab's colors"
-    to[2166] = "Any color for this point"
-    to[2167] = "Point color"
-    to[2168] = "Start over from the Lab colors"
-    to[2170] = "Match a color"
-    to[2172] = "Paint color"
-    to[2178] = "As paint: colors darken as they mix, and blue with yellow makes green. A model of paint, close but not exact for real pigments."
-    to[2180] = "Tap the left swatch to choose a color. Find works out how many parts of your paints come closest to it."
-    to[2185] = "Seed color"
-    to[2187] = "Base color"
-    to[2188] = "First Lab color"
-    to[2189] = "Put a row of colors back in order, from one end to the other"
-    to[2192] = "One square is a slightly different color. Tap it. Each find makes the next one harder."
-    to[2198] = "Set red, green and blue to the color shown, without seeing your mix"
-    to[2199] = "How much red, green and blue is in this color? Set the three sliders, then reveal your mix beside it."
-    to[2207] = "See a color for three seconds, then make it again"
-    to[2208] = "Remember this color…"
-    to[2211] = "Pick the name that belongs to the color"
-    to[2212] = "Which name belongs to this color?"
-    to[2213] = "Color names are off. Turn them on in settings to play."
-    to[2214] = "Four hex values, one color. Which one is it?"
-    to[2216] = "The color as text on white"
-    to[2217] = "The color as text on black"
-    to[2218] = "White text on the color"
-    to[2219] = "Black text on the color"
-    to[2227] = "White text reads better than black on this color"
-    to[2228] = "Black text reads better than white on this color"
-    to[2233] = "Colors sent here"
-    to[2234] = "Made from your color"
-    to[2235] = "Color changed"
-    to[2239] = "Your colors"
-    to[2241] = "No pattern: any colors that sit well together"
-    to[2242] = "Colors from opposite sides of the wheel, for strong contrast"
-    to[2243] = "Neighbors on the wheel, calm and close"
-    to[2255] = "Tap the lighter of two colors. It gets harder as you go"
-    to[2256] = "Tap the lighter color. Hue and vividness get in the way, so trust your eye, not the name."
-    to[2258] = "Find the color that sits opposite on the color wheel"
-    to[2259] = "Which of the four below sits opposite this color on the wheel?"
-    to[2261] = "Two paints, mixed half and half: which color do they make?"
-    to[2262] = "Mixed half and half as paint, these two make which color below?"
-    to[2264] = "Put a shuffled sheet of blended colors back in order"
-    to[2265] = "Four colors blend across the sheet, but its tiles are shuffled. Tap two to swap them until it runs smoothly. Tiles with a dot stay put."
-    to[2271] = "Turn cards two at a time to match the colors"
-    to[2272] = "Every color is on two cards. Turn two at a time; a match stays up. Harder boards use colors closer together."
-    to[2276] = "Color rush"
-    to[2285] = "Which is more colorful?"
-    to[2286] = "Which is grayer?"
-    to[2303] = "To pick a color from another app, WM Chroma needs a picture of your screen. Android will ask next whether to share it. WM Chroma reads only colors from it: nothing is recorded, saved or sent anywhere, and sharing stops as soon as the picture is taken or the loupe is closed."
-    to[2306] = "The button floats over the app you want a color from, and Android keeps that behind a setting: on the next page, turn on Display over other apps for WM Chroma, then come back. The button shows only while a pick waits."
-    to[2308] = "Open the app or page you want a color from, then take the picture."
-    to[2314] = "Open Quick Settings, tap the pencil and drag Pick color in. Then open what you want a color from and tap the tile."
-    to[2315] = "Open what you want a color from, then tap Pick color in Quick Settings."
+    to[2086] = "How text in the color reads on white and black"
+    to[2094] = "Color-vision preview on everywhere: %1\$s"
+    to[2110] = "Base color"
+    to[2111] = "Base color %1\$s"
+    to[2112] = "Change the base color"
+    to[2113] = "Colors"
+    to[2114] = "Options for this color"
+    to[2115] = "Change color"
+    to[2116] = "Make it the base color"
+    to[2118] = "Add a color"
+    to[2119] = "Load a set of colors"
+    to[2120] = "Colors loaded"
+    to[2125] = "Recent colors"
+    to[2127] = "The tray needs two colors or more, so for now the Lab uses colors made from your color"
+    to[2128] = "Color"
+    to[2134] = "Lab colors"
+    to[2143] = "Take this color"
+    to[2144] = "Point the ring at a color"
+    to[2146] = "Tap or drag on the photo to take a color from it"
+    to[2147] = "Take the color at the center"
+    to[2151] = "Tap a color below to use it for %1\$s"
+    to[2152] = "Make colors"
+    to[2153] = "Check colors"
+    to[2154] = "Blend colors"
+    to[2156] = "The Lab works on your color in Pick, shown at the top, and the colors in the tray. Tap the name to use a palette instead."
+    to[2160] = "Try these colors in"
+    to[2168] = "How they look with color blindness"
+    to[2169] = "Use as the Lab's colors"
+    to[2171] = "Colors"
+    to[2174] = "Built from the base color by turning its hue round the wheel. The angle of a dot is its hue, its distance from the middle how vivid it is, and the ringed dot is the base."
+    to[2179] = "First color"
+    to[2180] = "Second color"
+    to[2183] = "Arranged for you: text that reads on its background, a quiet background, the most colorful color that stands out for buttons. Tap a part to change it."
+    to[2184] = "Color for %1\$s"
+    to[2186] = "The page, cards and text added to your colors: off-white or dark gray to start, with a trace of your palette's hue. A color of your own still takes the part when it fits."
+    to[2189] = "Light gray"
+    to[2191] = "Dark gray"
+    to[2196] = "Gray"
+    to[2203] = "Stop color"
+    to[2217] = "Lab colors"
+    to[2221] = "Color wheel"
+    to[2224] = "Use the stops as the Lab's colors"
+    to[2225] = "Any color for this point"
+    to[2226] = "Point color"
+    to[2227] = "Start over from the Lab colors"
+    to[2229] = "Match a color"
+    to[2231] = "Paint color"
+    to[2237] = "As paint: colors darken as they mix, and blue with yellow makes green. A model of paint, close but not exact for real pigments."
+    to[2239] = "Tap the left swatch to choose a color. Find works out how many parts of your paints come closest to it."
+    to[2244] = "Seed color"
+    to[2246] = "Base color"
+    to[2247] = "First Lab color"
+    to[2248] = "Put a row of colors back in order, from one end to the other"
+    to[2251] = "One square is a slightly different color. Tap it. Each find makes the next one harder."
+    to[2257] = "Set red, green and blue to the color shown, without seeing your mix"
+    to[2258] = "How much red, green and blue is in this color? Set the three sliders, then reveal your mix beside it."
+    to[2266] = "See a color for three seconds, then make it again"
+    to[2267] = "Remember this color…"
+    to[2270] = "Pick the name that belongs to the color"
+    to[2271] = "Which name belongs to this color?"
+    to[2272] = "Color names are off. Turn them on in settings to play."
+    to[2273] = "Four hex values, one color. Which one is it?"
+    to[2275] = "The color as text on white"
+    to[2276] = "The color as text on black"
+    to[2277] = "White text on the color"
+    to[2278] = "Black text on the color"
+    to[2286] = "White text reads better than black on this color"
+    to[2287] = "Black text reads better than white on this color"
+    to[2292] = "Colors sent here"
+    to[2293] = "Made from your color"
+    to[2294] = "Color changed"
+    to[2298] = "Your colors"
+    to[2300] = "No pattern: any colors that sit well together"
+    to[2301] = "Colors from opposite sides of the wheel, for strong contrast"
+    to[2302] = "Neighbors on the wheel, calm and close"
+    to[2314] = "Tap the lighter of two colors. It gets harder as you go"
+    to[2315] = "Tap the lighter color. Hue and vividness get in the way, so trust your eye, not the name."
+    to[2317] = "Find the color that sits opposite on the color wheel"
+    to[2318] = "Which of the four below sits opposite this color on the wheel?"
+    to[2320] = "Two paints, mixed half and half: which color do they make?"
+    to[2321] = "Mixed half and half as paint, these two make which color below?"
+    to[2323] = "Put a shuffled sheet of blended colors back in order"
+    to[2324] = "Four colors blend across the sheet, but its tiles are shuffled. Tap two to swap them until it runs smoothly. Tiles with a dot stay put."
+    to[2330] = "Turn cards two at a time to match the colors"
+    to[2331] = "Every color is on two cards. Turn two at a time; a match stays up. Harder boards use colors closer together."
+    to[2335] = "Color rush"
+    to[2344] = "Which is more colorful?"
+    to[2345] = "Which is grayer?"
+    to[2362] = "To pick a color from another app, WM Chroma needs a picture of your screen. Android will ask next whether to share it. WM Chroma reads only colors from it: nothing is recorded, saved or sent anywhere, and sharing stops as soon as the picture is taken or the loupe is closed."
+    to[2365] = "The button floats over the app you want a color from, and Android keeps that behind a setting: on the next page, turn on Display over other apps for WM Chroma, then come back. The button shows only while a pick waits."
+    to[2367] = "Open the app or page you want a color from, then take the picture."
+    to[2373] = "Open Quick Settings, tap the pencil and drag Pick color in. Then open what you want a color from and tap the tile."
+    to[2374] = "Open what you want a color from, then tap Pick color in Quick Settings."
 }
 
 /** Every string, at its number in R.string. */
@@ -3052,7 +3097,8 @@ internal fun britishPlurals(): Array<Pair<String, String>> = arrayOf(
     "Imported %1\$d palette" to "Imported %1\$d palettes",
     "%1\$d anchor" to "%1\$d anchors",
     "%1\$d frame" to "%1\$d frames",
-    "%d pair clashes" to "%d pairs clash",
+    "%1\$d pair looks alike" to "%1\$d pairs look alike",
+    "%d pair looks alike" to "%d pairs look alike",
     "Clears every clash by changing %d colour." to "Clears every clash by changing %d colours.",
     "Clears all but %d pair." to "Clears all but %d pairs.",
     "Save as %d palette" to "Save as %d palettes",
@@ -3078,7 +3124,8 @@ internal fun americanPlurals(): Array<Pair<String, String>> = arrayOf(
     "Imported %1\$d palette" to "Imported %1\$d palettes",
     "%1\$d anchor" to "%1\$d anchors",
     "%1\$d frame" to "%1\$d frames",
-    "%d pair clashes" to "%d pairs clash",
+    "%1\$d pair looks alike" to "%1\$d pairs look alike",
+    "%d pair looks alike" to "%d pairs look alike",
     "Clears every clash by changing %d color." to "Clears every clash by changing %d colors.",
     "Clears all but %d pair." to "Clears all but %d pairs.",
     "Save as %d palette" to "Save as %d palettes",

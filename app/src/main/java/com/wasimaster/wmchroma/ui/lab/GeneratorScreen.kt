@@ -1,5 +1,7 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.nameOf
+import com.wasimaster.wmchroma.ui.kit.flightName
 import com.wasimaster.wmchroma.ui.kit.rememberFlightSpot
 import com.wasimaster.wmchroma.state.Steps
 import com.wasimaster.wmchroma.ui.pick.StepLook
@@ -451,8 +453,7 @@ private fun Stripe(s: Slot, modifier: Modifier, live: Boolean, onLock: () -> Uni
     // [live] while a finger is on the path: the band keeps up with it.
     val fill by animateColorAsState(s.colour.shown(), if (live) motion.snap() else motion.glide(), label = "stripe")
     val ink = contentOn(fill)
-    val names = rememberNames()
-    val nearest = remember(names, s.colour) { names?.nearest(s.colour)?.firstOrNull()?.name }
+    val nearest = nameOf(s.colour)
     val name = nearest ?: Describe.plain(s.colour)
     val said = spoken(host.prefs, s.colour, nearest)
     val lockedState = if (s.locked) stringResource(R.string.gen_locked) else null
@@ -476,7 +477,7 @@ private fun Stripe(s: Slot, modifier: Modifier, live: Boolean, onLock: () -> Uni
             Column(Modifier.weight(1f)) {
                 // The band itself says the colour; these would only repeat it.
                 Text(hex, Modifier.flightLabel(spot, hex, ink).clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace), color = ink)
-                Text(name, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), maxLines = 1)
+                Text(name, Modifier.flightName(spot, name, ink.copy(alpha = 0.8f)).clearAndSetSemantics {}, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), maxLines = 1)
             }
             if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Remove, stringResource(R.string.remove_colour), tint = ink.copy(alpha = 0.7f)) }
             Spacer(Modifier.width(4.dp))

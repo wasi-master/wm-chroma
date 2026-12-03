@@ -20,7 +20,7 @@
     <string name="wall_ground_colour">Boldest color</string>
     <string name="wall_tap_note">Tap the picture for a new layout in the same colors.</string>
     <string name="wall_turn">Swap colors</string>
-    <string name="guide_wall_what">Wallpapers for this phone, drawn only from the Lab\'s colors and the ground made from them, at the size of its screen.</string>
+    <string name="guide_wall_what">Wallpapers drawn only from the Lab\'s colors and the ground made from them. They start at the size of your screen.</string>
     <string name="guide_wall_1">Choose a template. Each card shows it in your colors.</string>
     <string name="guide_wall_2">Tap the picture, or New layout, for the same idea placed afresh. Swap colors moves each color to another part.</string>
     <string name="guide_wall_3">Detail sets how many pieces there are; the slider under it is the template\'s own, from softness to the angle of the stripes. Change the colors in the set at the top and the wallpaper follows.</string>

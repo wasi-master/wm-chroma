@@ -100,7 +100,8 @@ data class WallpaperSpec(
  */
 object Wallpaper {
     fun scene(spec: WallpaperSpec, palette: List<Colour>, aspect: Double): Scene {
-        val a = aspect.coerceIn(0.4, 3.0)
+        // From 5:1 on its side to 5:1 upright; a longer picture shows the middle of one of these.
+        val a = aspect.coerceIn(0.2, 5.0)
         val pal = palette.map { it.mapped(Gamut.SRGB).copy(alpha = 1.0) }.distinctBy { Formats.Hex.write(it) }
             .ifEmpty { listOf(Colour.oklch(0.55, 0.14, 250.0), Colour.oklch(0.85, 0.08, 200.0)) }
         val rnd = Random(spec.seed)
@@ -137,6 +138,12 @@ object Wallpaper {
         Ground.COLOUR -> pal.maxBy { it.oklch.c2 }
     }.mapped(Gamut.SRGB)
 
+    /**
+     * How large a template's pieces are drawn. They are sized for an upright picture, by its
+     * width; one on its side sizes them by its height, so they fit in it.
+     */
+    private fun unit(a: Double): Double = minOf(1.0, a)
+
     private fun turn(l: List<Colour>, by: Int): List<Colour> = if (l.isEmpty()) l else List(l.size) { l[(it + by).mod(l.size)] }
 
     private fun lerp(a: Colour, b: Colour, t: Double) = Mix.lerp(a, b, t, Space.OKLAB).mapped(Gamut.SRGB)
@@ -147,7 +154,7 @@ object Wallpaper {
     private fun blobs(rnd: Random, a: Double, d: Double, s: Double, ground: Colour, pal: List<Colour>): List<Shape> {
         val n = 3 + (d * 7).roundToInt()
         val soft = 0.3 + s * 0.7
-        val size = 1.25 - d * 0.55
+        val size = (1.25 - d * 0.55) * unit(a)
         val out = ArrayList<Shape>()
         out += Shape.Fill(ground)
         for (i in 0 until n) {
@@ -160,14 +167,15 @@ object Wallpaper {
     /** Bands with wavy tops, one over the other from the top down. */
     private fun waves(rnd: Random, a: Double, d: Double, s: Double, ground: Colour, pal: List<Colour>): List<Shape> {
         val k = 3 + (d * 6).roundToInt()
-        val amp = 0.015 + s * 0.11
+        val u = unit(a)
+        val amp = (0.015 + s * 0.11) * u
         val cols = pal.sortedByDescending { it.oklch.c1 }.let { if (ground.oklch.c1 > 0.6) it.reversed() else it }
         val out = ArrayList<Shape>()
         out += Shape.Fill(ground)
         for (i in 0 until k) {
             val base = a * (0.18 + 0.78 * (i + 1) / (k + 1))
-            val f1 = 0.5 + rnd.nextDouble() * 1.2; val p1 = rnd.nextDouble()
-            val f2 = 1.6 + rnd.nextDouble() * 2.0; val p2 = rnd.nextDouble()
+            val f1 = (0.5 + rnd.nextDouble() * 1.2) / u; val p1 = rnd.nextDouble()
+            val f2 = (1.6 + rnd.nextDouble() * 2.0) / u; val p2 = rnd.nextDouble()
             out += Shape.Poly(underCurve(a) { x -> base + amp * sin(2 * PI * (f1 * x + p1)) + amp * 0.4 * sin(2 * PI * (f2 * x + p2)) }, cols[i % cols.size])
         }
         return out
@@ -182,12 +190,13 @@ object Wallpaper {
         out += Shape.Linear(0.0, 0.0, 0.0, a, listOf(ground, sky))
         val near = pal.sortedBy { it.oklch.c1 }.let { if (ground.oklch.c1 > 0.6) it else it.reversed() }
         val rough = 0.3 + s * 0.4
+        val u = unit(a)
         for (i in 0 until k) {
             val far = 1.0 - i.toDouble() / (k - 1).coerceAtLeast(1)
             val colour = lerp(near[i % near.size], sky, 0.55 * far)
             val base = a * (0.42 + 0.5 * i / k)
-            val height = 0.06 + 0.2 * far
-            val noise = Ridge(rnd, 1.2 + i * 0.6, rough)
+            val height = (0.06 + 0.2 * far) * u
+            val noise = Ridge(rnd, (1.2 + i * 0.6) / u, rough)
             out += Shape.Poly(underCurve(a) { x -> base - height * noise.at(x) }, colour)
         }
         return out
@@ -217,7 +226,7 @@ object Wallpaper {
 
     /** Square cells, each with rings drawn from one of its corners. */
     private fun arcs(rnd: Random, a: Double, d: Double, s: Double, ground: Colour, pal: List<Colour>): List<Shape> {
-        val cols = 2 + (d * 3).roundToInt()
+        val cols = ((2 + (d * 3).roundToInt()) / unit(a)).roundToInt()
         val side = 1.0 / cols
         val rows = ceil(a / side).toInt()
         val rings = 2 + (s * 4).roundToInt()
@@ -245,7 +254,7 @@ object Wallpaper {
 
     /** A grid of tiles, each a plain square or with a circle, half circle, quarter or triangle on it. */
     private fun tiles(rnd: Random, a: Double, d: Double, s: Double, ground: Colour, pal: List<Colour>): List<Shape> {
-        val cols = 3 + (d * 5).roundToInt()
+        val cols = ((3 + (d * 5).roundToInt()) / unit(a)).roundToInt()
         val side = 1.0 / cols
         val rows = ceil(a / side).toInt()
         val all = listOf(ground) + pal
@@ -275,7 +284,7 @@ object Wallpaper {
 
     /** Small triangles, coloured along a gradient through the palette, each a little lighter or darker. */
     private fun facets(rnd: Random, a: Double, d: Double, s: Double, pal: List<Colour>): List<Shape> {
-        val cols = 4 + (d * 10).roundToInt()
+        val cols = ((4 + (d * 10).roundToInt()) / unit(a)).roundToInt()
         val side = 1.0 / cols
         val rows = ceil(a / side).toInt()
         val jitter = s * 0.8
@@ -338,8 +347,10 @@ object Wallpaper {
         val glow = lerp(ground, sunColour, 0.45)
         val out = ArrayList<Shape>()
         out += Shape.Linear(0.0, 0.0, 0.0, horizon, listOf(ground, glow))
-        out += Shape.Disc(0.5, horizon, 0.62, sunColour.copy(alpha = 1.0), soft = 1.0)
-        val r = 0.26 + s * 0.16
+        // A little smaller than the other templates' pieces, so the whole sun is under the top edge.
+        val u = unit(a / 1.1)
+        out += Shape.Disc(0.5, horizon, 0.62 * u, sunColour.copy(alpha = 1.0), soft = 1.0)
+        val r = (0.26 + s * 0.16) * u
         val cy = horizon - r * 0.35
         // The sun in bars: whole above its middle, then slices with widening gaps.
         val bars = 4 + (d * 6).roundToInt()
@@ -394,7 +405,7 @@ object Wallpaper {
     /** Chips of stone set in the ground, as in a terrazzo floor: a few large, many small. */
     private fun terrazzo(rnd: Random, a: Double, d: Double, s: Double, ground: Colour, pal: List<Colour>): List<Shape> {
         val n = (30 + d * 170).roundToInt()
-        val scale = 0.5 + s * 1.6
+        val scale = (0.5 + s * 1.6) * unit(a)
         val out = ArrayList<Shape>()
         out += Shape.Fill(ground)
         for (i in 0 until n) {
@@ -419,13 +430,14 @@ object Wallpaper {
         val k = 2 + (d * 5).roundToInt()
         val out = ArrayList<Shape>()
         out += Shape.Fill(ground)
-        val steps = 80
+        val u = unit(a)
+        val steps = (80 / u).roundToInt()
         for (i in 0 until k) {
             val base = a * (0.12 + 0.8 * (i + 0.5) / k) + (rnd.nextDouble() - 0.5) * a * 0.08
             val amp = a * (0.04 + s * 0.14)
-            val f = 0.4 + rnd.nextDouble() * 0.9; val ph = rnd.nextDouble() * 2 * PI
+            val f = (0.4 + rnd.nextDouble() * 0.9) / u; val ph = rnd.nextDouble() * 2 * PI
             val thick = a * (0.05 + rnd.nextDouble() * 0.06) * (1.4 - d * 0.6)
-            val tf = 0.7 + rnd.nextDouble() * 1.2; val tph = rnd.nextDouble() * 2 * PI
+            val tf = (0.7 + rnd.nextDouble() * 1.2) / u; val tph = rnd.nextDouble() * 2 * PI
             fun centre(x: Double) = base + amp * sin(2 * PI * f * x + ph)
             fun half(x: Double) = thick * (0.45 + 0.55 * (0.5 + 0.5 * sin(2 * PI * tf * x + tph)))
             val colour = pal[i % pal.size]
@@ -464,15 +476,16 @@ object Wallpaper {
             out += Shape.Poly(doubleArrayOf(cx, cy, cx + far * cos(t), cy + far * sin(t), cx + far * cos(t1), cy + far * sin(t1)), pal[(i % pal.size)])
             t = t1
         }
-        out += Shape.Disc(cx, cy, 0.5, pal.maxBy { it.oklch.c1 }, soft = 1.0)
+        out += Shape.Disc(cx, cy, 0.5 * unit(a), pal.maxBy { it.oklch.c1 }, soft = 1.0)
         return out
     }
 
     /** A halftone screen: dots in rows, growing towards one point and coloured along the palette. */
     private fun dots(rnd: Random, a: Double, d: Double, s: Double, ground: Colour, pal: List<Colour>): List<Shape> {
-        val cols = 8 + (d * 22).roundToInt()
+        val cols = ((8 + (d * 22).roundToInt()) / unit(a)).roundToInt()
         val side = 1.0 / cols
-        val rows = ceil(a / side).toInt() + 1
+        // Rows sit closer together than columns, so it takes more of them to reach the bottom.
+        val rows = ceil(a / (side * 0.866)).toInt() + 1
         val fx = rnd.nextDouble(); val fy = rnd.nextDouble() * a
         val reach = hypot(maxOf(fx, 1 - fx), maxOf(fy, a - fy))
         val colours = ramp(pal, 32)
@@ -505,7 +518,7 @@ object Wallpaper {
     }
 
     /** The polygon under the curve [y] from edge to edge, down past the bottom. */
-    private fun underCurve(a: Double, steps: Int = 72, y: (Double) -> Double): DoubleArray {
+    private fun underCurve(a: Double, steps: Int = (72 / unit(a)).roundToInt(), y: (Double) -> Double): DoubleArray {
         val pts = DoubleArray((steps + 1) * 2 + 4)
         for (i in 0..steps) {
             val x = -0.02 + 1.04 * i / steps

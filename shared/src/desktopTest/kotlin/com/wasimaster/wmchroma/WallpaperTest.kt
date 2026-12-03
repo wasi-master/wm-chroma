@@ -22,4 +22,15 @@ class WallpaperTest {
             assertTrue("${t.id} has more than one colour", pixels.distinct().size > 1)
         }
     }
+
+    @Test
+    fun `a wide picture fills its size, and the part of it an upright screen shows`() {
+        for (t in Template.entries) for ((w, h) in listOf(320 to 180, 90 to 200)) {
+            val b = drawScene(Wallpaper.scene(WallpaperSpec(t, 7), palette, 180.0 / 320), w, h = h)
+            val pixels = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+            assertEquals("${t.id}, across", w, b.width)
+            assertEquals("${t.id}, down", h, b.height)
+            assertTrue("${t.id} covers $w by $h", pixels.all { it ushr 24 == 0xFF })
+        }
+    }
 }

@@ -144,6 +144,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.core.ktx)
+    // Says where a hinge or a half-open fold is. Compose already ships this version for itself.
+    implementation("androidx.window:window:1.5.0")
     implementation(libs.androidx.appcompat)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

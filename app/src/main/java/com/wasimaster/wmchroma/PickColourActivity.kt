@@ -21,6 +21,7 @@ class PickColourActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Wiring.ready(this)
         val request = PickContract.request(intent)
         val start = request.initial ?: Wiring.session(this).committed.let { if (request.alpha) it else it.copy(alpha = 1.0) }
         val caller = callerLabel()

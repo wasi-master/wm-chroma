@@ -39,15 +39,9 @@
     <string name="ground_light_grey">Light gray</string>
     <string name="ground_dark_grey">Dark gray</string>
     <string name="neutral_grey">Gray</string>
-    <string name="gradient_space_note_srgb">Browsers mix hex colors in sRGB, so this matches what a plain CSS gradient shows. Blue to yellow passes through gray here; OKLab keeps the middle bright.</string>
     <string name="gradient_stop_colour">Stop color</string>
-    <string name="gradient_midpoint">Halfway to the next color at %1$d%%</string>
-    <string name="gradient_last_stop">The last stop. Its color carries on to the end.</string>
-    <string name="gradient_stop_of">Stop %1$d of %2$d · tap to change the color</string>
-    <string name="gradient_stops_help">Tap the bar to add a stop there. Drag a ◆ to move the point where two colors mix half and half; double-tap it to center it. Two stops in the same place make a hard edge: duplicate a stop, then change the copy\'s color.</string>
     <string name="gradient_preset_lab">Lab colors</string>
     <string name="gradient_preset_wheel">Color wheel</string>
-    <string name="gradient_centre_note">Drag on the preview to move the center.</string>
     <string name="gradient_stops_to_lab">Use the stops as the Lab\'s colors</string>
     <string name="mesh_any_colour">Any color for this point</string>
     <string name="mesh_point_colour">Point color</string>

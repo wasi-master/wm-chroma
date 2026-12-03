@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Made by tools/gen_en_us.py from ../values/strings_blends.xml. Do not edit. -->
 <resources>
-    <string name="bl_ease_note_linear">A midpoint makes one color give way sooner. Easing shapes the whole change, such as a slow start and a slow end, and takes the midpoint\'s place.</string>
+    <string name="bl_centre_across">Center across</string>
+    <string name="bl_centre_down">Center down</string>
     <string name="bl_curve_reading">Across is the way from this stop to the next; up is how far the color has changed. Drag the round handle for the start and the square one for the end, or type the numbers.</string>
-    <string name="bl_space_note_eased">Colors mix in this space. The code then writes the result as plain sRGB stops, because a gap is eased.</string>
     <string name="bl_path_sum">Colors taken along a line you draw across a disc of hue and lightness</string>
     <string name="bl_path_reading">Around the disc is hue. The center is black and the rim is white. Drag the numbered anchors; the dots are the colors, in order from anchor 1. Locked colors stay as they are.</string>
     <string name="bl_path_chroma_note">Where sRGB does not have this much chroma, a color takes as much as there is and keeps its hue and lightness.</string>
-    <string name="bl_guide_scrim">Scrim, under Start from, fades a dark color to clear with easing, shown over a scene with light text.</string>
+    <string name="bl_guide_scrim">Scrim, under Start from, fades a dark color to clear with easing, shown over a scene with light text. Any gradient you can see through has a switch for the scene.</string>
     <string name="bl_guide_ramp">Ramp puts the colors in order of lightness: dark to light, light to dark, or with the dark or light ones in the middle. Locked colors stay, and the rest fit around them.</string>
     <string name="bl_guide_path">Path takes its colors along a line on a disc of hue and lightness. Drag its 2 to 4 anchors, and set the chroma and spacing. Undo goes back a drag at a time.</string>
     <string name="bl_coach_path_body">The colors come from along this line. Shape it by its anchors, with a finger or the sliders.</string>

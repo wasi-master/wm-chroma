@@ -1,28 +1,14 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/VisionScreen.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material3.Button
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,40 +17,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import com.wasimaster.wmchroma.res.stringResource
-import androidx.compose.foundation.clickable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.stateDescription
-import com.wasimaster.wmchroma.ui.common.nameOf
-import com.wasimaster.wmchroma.ui.common.spoken
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmchroma.R
-import com.wasimaster.wmchroma.ui.common.coachTarget
-import com.wasimaster.wmchroma.engine.Gamut
 import com.wasimaster.wmchroma.engine.vision.Kind
-import com.wasimaster.wmchroma.engine.vision.Sight
-import com.wasimaster.wmchroma.engine.vision.Vision
-import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.ui.LocalHost
-import com.wasimaster.wmchroma.ui.common.EmptyNote
+import com.wasimaster.wmchroma.ui.common.coachTarget
 import com.wasimaster.wmchroma.ui.kit.Corners
-import com.wasimaster.wmchroma.ui.kit.LocalChromaColors
-import com.wasimaster.wmchroma.ui.kit.SquircleShape
+import com.wasimaster.wmchroma.ui.kit.LocalMotion
 import com.wasimaster.wmchroma.ui.kit.rememberHaptics
-import com.wasimaster.wmchroma.ui.kit.toCompose
-import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Warning
-import androidx.compose.material.icons.Icons
+import kotlin.math.roundToInt
 
 @Composable
 fun visionName(k: Kind): String = stringResource(
@@ -77,126 +40,84 @@ fun visionName(k: Kind): String = stringResource(
     },
 )
 
+/** [visionName] without the medical word, for tabs, chips and the names beside the stage's rows. */
+@Composable
+internal fun visionShort(k: Kind): String = stringResource(
+    when (k) {
+        Kind.NONE -> R.string.c_vision_none
+        Kind.PROTAN -> R.string.vis_red
+        Kind.DEUTAN -> R.string.vis_green
+        Kind.TRITAN -> R.string.vis_blue
+        Kind.ACHROMA -> R.string.c_vision_achroma
+    },
+)
+
 /**
- * A palette as people with each kind of colour-vision deficiency see it, side by side with
- * typical vision, and a warning for each pair that becomes hard to tell apart. All types puts
- * every kind on one screen, and Fix clashes offers small changes that keep the colours apart.
+ * A palette as most people see it, above the same colours as people with each kind of
+ * colour-vision deficiency see them, and how many pairs look alike. It opens on All types: a
+ * palette can be clear for one kind and not for another, so one kind alone can say all is well
+ * when it is not. Fix clashes offers small changes that keep the colours apart.
  */
 @Composable
 fun VisionScreen(onBack: () -> Unit) {
     val host = LocalHost.current
     val haptics = rememberHaptics()
+    val motion = LocalMotion.current
     var kind by rememberSaveable { mutableStateOf(Kind.DEUTAN.id) }
     var severity by rememberSaveable { mutableFloatStateOf(1f) }
-    // All types sits beside the kind, which stays chosen for when it is turned off again.
-    var all by rememberSaveable { mutableStateOf(false) }
+    // All types sits beside the kind, which stays chosen for what is shown outside this screen.
+    var all by rememberSaveable { mutableStateOf(true) }
     var editing by remember { mutableStateOf<Int?>(null) }
     var fixing by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    var sliding by remember { mutableStateOf(false) }
+    val outside = remember { OutsideState() }
     val k = Kind.of(kind)
-    // The preview and the warnings both go by this, so they always agree.
-    val sight = Sight.of(k, severity.toDouble())
+    val kinds = if (all) BLINDNESS else listOf(k)
     val colours = host.lab.set.toList()
-    val clashes = remember(colours, sight) { Vision.confusable(colours, sight.kind, severity = sight.severity) }
-    val rows = remember(colours, severity, all) { if (all) seenRows(colours, severity.toDouble()) else emptyList() }
-    val clashing = rows.any { it.clashes.isNotEmpty() }
-    val cc = LocalChromaColors.current
+    val rows = remember(colours, severity, kinds) { seenRows(colours, severity.toDouble(), kinds) }
+    // A pair that several kinds mix up is still one pair.
+    val pairs = remember(rows) { rows.flatMap { it.clashes }.distinct().size }
+    // The foot waits for the slider to be let go, so it never moves the slider under a finger.
+    val held = remember { booleanArrayOf(false) }
+    if (!sliding) held[0] = pairs > 0
+    val canFix = held[0]
+    fun choose(to: Kind?) {
+        haptics.tick()
+        sliding = false
+        all = to == null
+        if (to != null) kind = to.id
+    }
     LabScaffold(stringResource(R.string.tool_vision), onBack, guide = VISION_GUIDE, tour = VISION_TOUR, set = true) {
-        val controls: @Composable () -> Unit = {
-            // All four kinds at once, two by two, so none hides off the edge, then the four together.
-            val kinds = BLINDNESS
-            Column(Modifier.padding(horizontal = 16.dp).coachTarget("vision-kinds"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (row in kinds.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (v in row) FilterChip(!all && kind == v.id, { haptics.tick(); all = false; kind = v.id }, label = { Text(visionName(v), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
-                }
-                FilterChip(all, { haptics.tick(); all = true }, label = { Text(stringResource(R.string.vis_all)) }, modifier = Modifier.fillMaxWidth())
+        ToolStage(
+            stage = { m -> VisionStage(colours, rows, live = sliding, m) { haptics.click(); editing = it } },
+            actions = if (canFix) ({
+                Button(onClick = { haptics.click(); fixing = true }, Modifier.weight(1f), shape = Corners.pill) { Text(stringResource(R.string.vis_fix)) }
+            }) else null,
+        ) {
+            SecondaryScrollableTabRow(if (all) 0 else 1 + BLINDNESS.indexOf(k).coerceAtLeast(0), Modifier.coachTarget("vision-kinds"), edgePadding = 12.dp) {
+                Tab(all, { choose(null) }, text = { Text(stringResource(R.string.vis_all)) })
+                for (v in BLINDNESS) Tab(!all && v == k, { choose(v) }, text = { Text(visionShort(v)) })
             }
-            ToolNote(stringResource(R.string.vision_note))
-            if (all || k != Kind.ACHROMA) Column(Modifier.coachTarget("vision-severity")) {
-                val severityName = stringResource(R.string.vis_severity)
-                // The slider says the severity itself; left alone it would read a bare percentage.
-                val severitySaid = stringResource(R.string.severity_n, (severity * 100).toInt())
-                Text(severitySaid, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
-                Slider(severity, { severity = it }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = severityName; stateDescription = severitySaid }, valueRange = 0.1f..1f)
-                if (all) ToolNote(stringResource(R.string.vis_all_severity))
-            }
-        }
-        val fix: @Composable () -> Unit = {
-            FilledTonalButton(onClick = { haptics.click(); fixing = true }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), shape = Corners.pill) { Text(stringResource(R.string.vis_fix)) }
-        }
-        val bands: @Composable () -> Unit = {
-            if (all) Column(Modifier.padding(bottom = 8.dp)) {
-                if (colours.isEmpty()) EmptyNote(stringResource(R.string.contrast_need_two))
-                AllTypes(colours, rows) { haptics.click(); editing = it }
-                ToolNote(stringResource(if (clashing) R.string.vis_all_help else R.string.vis_all_clear))
-                if (clashing) { ToolNote(stringResource(R.string.vision_clash_help)); fix() }
-            } else {
-            // Each band of colours is read as the colours it shows, as seen.
-            val seen = colours.map { Vision.simulate(it, sight) }
-            Column(Modifier.coachTarget("vision-typical")) {
-                ToolHeading(R.string.vision_typical)
-                Bands(colours.map { it.mapped(Gamut.SRGB).toCompose() }, colours.map { spoken(host.prefs, it, nameOf(it)) }.joinToString(", "))
-            }
-            Column(Modifier.coachTarget("vision-seen")) {
-                ToolHeading(R.string.vision_as_seen)
-                Bands(seen.map { it.toCompose() }, seen.map { spoken(host.prefs, it, nameOf(it)) }.joinToString(", "))
-            }
-            Column(Modifier.coachTarget("vision-clash")) {
-            if (clashes.isEmpty()) {
-                ToolNote(stringResource(R.string.vision_ok))
-            } else {
-                ToolHeading(R.string.vision_clash)
-                for ((i, j) in clashes) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Warning, null, Modifier.size(20.dp), tint = cc.warn)
-                        Box(Modifier.padding(start = 12.dp).size(28.dp).clip(SquircleShape(8.dp)).background(colours[i].toCompose()))
-                        Box(Modifier.padding(start = 4.dp).size(28.dp).clip(SquircleShape(8.dp)).background(colours[j].toCompose()))
-                        Text(stringResource(R.string.vision_pair, spoken(host.prefs, colours[i], nameOf(colours[i])), spoken(host.prefs, colours[j], nameOf(colours[j]))), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                ToolNote(stringResource(R.string.vision_clash_help))
-                fix()
-            }
-            }
-            }
-        }
-        val everywhere: @Composable () -> Unit = {
-            val on = host.prefs[S.vision] == kind
-            Row(
-                Modifier.fillMaxWidth().coachTarget("vision-everywhere").toggleable(on, role = Role.Switch) { host.prefs[S.vision] = if (it) kind else "none"; haptics.click() }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            if (colours.isNotEmpty()) ClashLine(colours, pairs, Modifier.coachTarget("vision-clash")) { haptics.click(); reading = true }
+            // Seeing no colour has no milder form, so it has no slider, and on All types the label says so.
+            AnimatedVisibility(
+                all || k != Kind.ACHROMA,
+                enter = expandVertically(motion.glide()) + fadeIn(motion.fadeIn()), exit = shrinkVertically(motion.glide()) + fadeOut(motion.fadeOut()),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.vision_everywhere), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.vision_everywhere_sum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(on, onCheckedChange = null)
+                SliderRow(
+                    stringResource(if (all) R.string.vis_strength_all else R.string.vis_strength),
+                    stringResource(R.string.vis_percent, (severity * 100).roundToInt()),
+                    severity, 0.1f..1f, Modifier.coachTarget("vision-severity"), onDone = { sliding = false },
+                ) { sliding = true; severity = it }
             }
-        }
-        // With room beside them, the kind and its settings sit on one side and what they show on the other.
-        if (com.wasimaster.wmchroma.ui.common.LocalRoom.current.split) {
-            com.wasimaster.wmchroma.ui.common.SidePanes(main = {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { controls(); if (!all) everywhere() }
-            }) {
-                bands()
-                Spacer(Modifier.height(24.dp))
-            }
-        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) {
-            com.wasimaster.wmchroma.ui.common.Centred(max = 720.dp) { Column { controls(); bands(); if (!all) everywhere() } }
+            OutsideRow(outside, k, all) { kind = it.id }
         }
     }
     // The key is the set bar's own, so a colour captured for this slot comes back through it.
     editing?.let { i ->
         ColourChooser(stringResource(R.string.lab_set_change), colours.getOrNull(i) ?: host.lab.base, "lab-set-$i", { editing = null }) { host.lab.replace(i, it) }
     }
-    if (fixing && colours.size >= 2) FixClashesSheet(colours, severity.toDouble(), if (all) BLINDNESS else listOf(k)) { fixing = false }
-}
-
-@Composable
-private fun Bands(colours: List<androidx.compose.ui.graphics.Color>, said: String) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    if (colours.isEmpty()) { EmptyNote(stringResource(R.string.contrast_need_two)); return }
-    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(64.dp).clip(SquircleShape(16.dp)).border(1.dp, outline, SquircleShape(16.dp)).clearAndSetSemantics { contentDescription = said }) {
-        for (c in colours) Box(Modifier.weight(1f).height(64.dp).background(c))
-    }
+    if (reading && pairs > 0) ClashSheet(colours, rows) { reading = false }
+    if (fixing && colours.size >= 2) FixClashesSheet(colours, severity.toDouble(), kinds) { fixing = false }
 }

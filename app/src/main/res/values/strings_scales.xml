@@ -1,22 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Scale: which step of the 50 to 950 scale the colour is, and how its hue drifts. -->
-    <string name="sc_pin">Pin my colour to</string>
+    <string name="sc_pin">Your colour is</string>
     <string name="sc_pin_auto">Auto</string>
-    <string name="sc_pin_auto_said">Pin to the nearest step</string>
-    <string name="sc_pin_said">Pin to step %1$s</string>
-    <string name="sc_pin_note">Your colour is step %1$s, and the steps on each side are spread to fit. They still run from light to dark.</string>
+    <string name="sc_pin_auto_now">Step %1$s (auto)</string>
+    <string name="sc_pin_step">Step %1$s</string>
+    <string name="sc_pin_which">Which step is your colour?</string>
+    <string name="sc_pin_nearest">Step %1$s, the nearest in lightness</string>
+    <string name="sc_pin_use_auto">Use Auto</string>
+    <string name="sc_pin_lighter_short">Lighter than step %1$s usually is</string>
+    <string name="sc_pin_darker_short">Darker than step %1$s usually is</string>
+    <string name="sc_pin_same_short">Some steps are the same</string>
     <string name="sc_pin_lighter">Your colour is much lighter than a usual %1$s: lightness %2$d%%, where %1$s is usually %3$d%%. The steps are unevenly spaced to fit it.</string>
     <string name="sc_pin_darker">Your colour is much darker than a usual %1$s: lightness %2$d%%, where %1$s is usually %3$d%%. The steps are unevenly spaced to fit it.</string>
     <string name="sc_pin_same">Some steps come out the same, because there is no lightness left on that side of your colour.</string>
     <string name="sc_drift">Hue drift</string>
+    <string name="sc_drift_none">None</string>
     <string name="sc_drift_value">%1$s°</string>
-    <string name="sc_drift_said">%1$s degrees</string>
+    <string name="sc_drift_turn">Turn</string>
+    <string name="sc_drift_before">Without drift</string>
+    <string name="sc_drift_after">With drift</string>
     <string name="sc_drift_note">Turns the light steps one way round the colour wheel and the dark steps the other, a little more at each step. Your colour stays as it is.</string>
+
+    <!-- Scale: how many tints, shades or tones, and the steps by contrast. -->
+    <string name="sc_count">Steps</string>
+    <string name="sc_fewer">Fewer than %1$d steps</string>
+    <string name="sc_more">More than %1$d steps</string>
+    <string name="sc_contrast">Contrast</string>
+    <string name="sc_ground">Background</string>
+    <string name="sc_on_white">%1$s on white</string>
+    <string name="sc_on_black">%1$s on black</string>
 
     <!-- Scale: twelve steps named by what they are for. -->
     <string name="sc_ui">UI 12</string>
-    <string name="sc_ui_note">Twelve steps of your hue, one for each job in an app or site. The text and the strong border are checked against the backgrounds they go on, as 8-bit colours.</string>
+    <string name="sc_screen">Screen</string>
     <string name="sc_ui_light">Light</string>
     <string name="sc_ui_dark">Dark</string>
     <string name="sc_ui_app">App background</string>
@@ -33,15 +50,15 @@
     <string name="sc_ui_text_high">High-contrast text</string>
     <string name="sc_ui_step">%1$d %2$s</string>
     <string name="sc_ui_promise">%1$s or more on steps 1 to %2$d (target %3$s)</string>
-    <string name="sc_ui_label_white">White text on steps 9 and 10 reads at %1$s or more.</string>
-    <string name="sc_ui_label_black">Black text on steps 9 and 10 reads at %1$s or more.</string>
-    <string name="sc_ui_not_base">Your colour is not in this scale. It is too close to the app background to be seen as a solid, so step 9 is the same hue moved to %1$s against the background.</string>
+    <string name="sc_ui_label_white">White text on steps 9 and 10: %1$s or more</string>
+    <string name="sc_ui_label_black">Black text on steps 9 and 10: %1$s or more</string>
+    <string name="sc_ui_not_base">Your colour is too close to step 1 to be seen, so this is its hue moved to %1$s against it.</string>
     <string name="sc_step_said">%1$s, %2$s, %3$s</string>
     <string name="sc_opaque">Your colour is see-through. This uses it as if it were solid.</string>
 
     <!-- Scale: the see-through colour that looks like a solid one. -->
-    <string name="sc_over">Transparent over…</string>
-    <string name="sc_over_note">The most see-through colour that looks the same as a solid one over the background you choose. Over any other background it looks different.</string>
+    <string name="sc_over">Transparent version</string>
+    <string name="sc_over_colour">Colour</string>
     <string name="sc_over_white">White</string>
     <string name="sc_over_black">Black</string>
     <string name="sc_over_other">Another colour…</string>
@@ -68,7 +85,7 @@
     <string name="pg_lock">Lock %1$s</string>
     <string name="pg_unlock">Unlock %1$s</string>
     <string name="pg_role_locked">%1$s, locked</string>
-    <string name="pg_hint">Shuffle makes new colours for every part you have not locked. They stay on this screen, and your palette does not change.</string>
+    <string name="pg_hint">Shuffle makes new colours for every part you have not locked. Calm, Standard and Bold change how strong they are. They stay on this screen, and your palette does not change.</string>
     <string name="pg_all_locked">Every part is locked. Unlock one to shuffle it.</string>
     <string name="pg_met">Text and links reach 4.5:1, and the accent 3:1.</string>
     <string name="pg_ruled_out_light">With these parts locked, no colours meet every target on a light screen:</string>
@@ -78,7 +95,12 @@
     <string name="pg_miss_apart">%1$s and %2$s look too alike.</string>
     <string name="pg_said">%1$s. %2$s</string>
     <string name="pg_coach_shuffle_title">Shuffle</string>
-    <string name="pg_coach_shuffle_body">Makes new colours for the parts you have not locked, calm, standard or bold. Lock a part in the list below. Undo goes back to the colours before.</string>
-    <string name="pg_guide_shuffle">Shuffle makes new colours for every part you have not locked, so text stays readable. It says when the locked colours make that impossible. Save the result from the menu; nothing else in the app changes.</string>
-    <string name="sc_guide_ui">UI 12 gives twelve steps named by their job, for a light or dark screen. Under the steps, Transparent over… finds the see-through colour that looks the same as a step over a background you choose.</string>
+    <string name="pg_coach_shuffle_body">Makes new colours for the parts you have not locked. Calm, Standard and Bold work as soon as you tap them. Lock a part in the list below. Undo goes back to the colours before.</string>
+    <string name="pg_guide_shuffle">Shuffle makes new colours for every part you have not locked, so text stays readable. Calm, Standard or Bold then changes how strong they are, usually around the same main colour. Shuffle says when the locked colours make that impossible. Save the result from the menu; nothing else in the app changes.</string>
+
+    <!-- Scale: its guide. -->
+    <string name="sc_guide_step">50–950 follows Tailwind\'s lightness steps and keeps your hue in OKLCH. Your colour takes the step nearest its lightness, unless you choose another under Your colour is. The steps on each side are then spread to fit, still from light to dark.</string>
+    <string name="sc_guide_ui">UI 12 gives twelve steps of your hue, one for each job in an app or site, for a light or dark screen. The text and the strong border are checked against the backgrounds they go on, as 8-bit colours.</string>
+    <string name="sc_guide_contrast">Contrast keeps your hue and finds the lightness that reaches each WCAG ratio on white or black.</string>
+    <string name="sc_guide_over">Hold a step, or open the menu, for its transparent version: the most see-through colour that looks the same as the solid one over the background you choose. Over any other background it looks different.</string>
 </resources>

@@ -85,6 +85,7 @@ class FlightOrigin {
     private var downAt = -1L
     private var bounds: Rect? = null
     private var label: FlightLabel? = null
+    private var name: FlightLabel? = null
     private var shape: Shape? = null
     private var spot: FlightSpot? = null
     private var argb = 0
@@ -103,7 +104,8 @@ class FlightOrigin {
         val r = root?.takeIf { it.isAttached } ?: return
         val s = spot.swatch?.takeIf { it.isAttached } ?: return
         bounds = r.localBoundingBoxOf(s, clipBounds = false)
-        label = spot.text?.takeIf { it.isAttached }?.let { FlightLabel(r.localBoundingBoxOf(it, clipBounds = false), spot.words, spot.ink) }
+        label = spot.hex.seenFrom(r)
+        name = spot.name.seenFrom(r)
         shape = spot.shape
         this.spot = spot
         argb = colour
@@ -114,34 +116,38 @@ class FlightOrigin {
     fun take(colour: Int, now: Long, withinMs: Long = 5000): Departure? {
         val b = bounds ?: return null
         val l = label
+        val n = name
         val s = spot
         bounds = null
         label = null
+        name = null
         spot = null
-        return if (colour == argb && now - at <= withinMs) Departure(b, l, shape, s) else null
+        return if (colour == argb && now - at <= withinMs) Departure(b, l, n, shape, s) else null
     }
 
-    /** Hides where [d] set off from, its label too when [label]: the sheet shows them now. */
-    fun lift(d: Departure, label: Boolean) {
+    /** Hides where [d] set off from, its hex too when [label] and its name when [name]: the sheet shows them now. */
+    fun lift(d: Departure, label: Boolean, name: Boolean) {
         land()
         val s = d.spot ?: return
         s.away = true
-        s.labelAway = label
+        s.hex.away = label
+        s.name.away = name
         lifted = s
     }
 
     /** Shows again whatever was lifted. */
     fun land() {
-        lifted?.let { it.away = false; it.labelAway = false }
+        lifted?.let { it.away = false; it.hex.away = false; it.name.away = false }
         lifted = null
     }
 }
 
 /**
- * Where a pressed colour set off from: its [swatch], the [label] beside it when it had one
- * marked, and the [shape] it was drawn in when it said one (null: a swatch's own squircle).
+ * Where a pressed colour set off from: its [swatch], the hex ([label]) and the [name] with it
+ * when they were marked, and the [shape] it was drawn in when it said one (null: a swatch's own
+ * squircle).
  */
-data class Departure(val swatch: Rect, val label: FlightLabel?, val shape: Shape? = null, internal val spot: FlightSpot? = null)
+data class Departure(val swatch: Rect, val label: FlightLabel?, val name: FlightLabel?, val shape: Shape? = null, internal val spot: FlightSpot? = null)
 
 /** A line of text that can fly with its swatch: where it sat, what it said and in what [ink]. */
 data class FlightLabel(val bounds: Rect, val words: String, val ink: Color)
@@ -149,20 +155,31 @@ data class FlightLabel(val bounds: Rect, val words: String, val ink: Color)
 /**
  * One colour's flight parts where the press, the colour and its text are not one [Swatch]: a
  * band or tile painted in the colour, or a row whose swatch is only a part of what a finger hits.
- * Mark the coloured shape with [flightSwatch], its text with [flightLabel] and the area a press
- * lands in with [flightPress]; a sheet opening on that colour then flies both from there.
+ * Mark the coloured shape with [flightSwatch], its hex with [flightLabel], its name with
+ * [flightName] and the area a press lands in with [flightPress]; a sheet opening on that colour
+ * then flies them all from there.
  */
 @Stable
 class FlightSpot {
     internal var swatch: LayoutCoordinates? = null
-    internal var text: LayoutCoordinates? = null
-    internal var words = ""
-    internal var ink = Color.Unspecified
+    internal val hex = FlightText()
+    internal val name = FlightText()
     internal var shape: Shape? = null
 
-    /** While a sheet holds this colour: the swatch, and the label with [labelAway], are not drawn here. */
+    /** While a sheet holds this colour, the swatch is not drawn here. */
     internal var away by mutableStateOf(false)
-    internal var labelAway by mutableStateOf(false)
+}
+
+/** One of a spot's lines of text. While a sheet holds it ([away]), it is not drawn here. */
+internal class FlightText {
+    var at: LayoutCoordinates? = null
+    var words = ""
+    var ink = Color.Unspecified
+    var away by mutableStateOf(false)
+
+    /** This line where [root] sees it, or null when the spot has none in view. */
+    fun seenFrom(root: LayoutCoordinates): FlightLabel? =
+        at?.takeIf { it.isAttached }?.let { FlightLabel(root.localBoundingBoxOf(it, clipBounds = false), words, ink) }
 }
 
 @Composable
@@ -182,13 +199,18 @@ fun Modifier.flightSwatch(spot: FlightSpot, shape: Shape?): Modifier =
     onPlaced { spot.swatch = it; spot.shape = shape }
         .drawWithContent { if (!spot.away) drawContent() }
 
-/** The text that flies with it: [words] as it shows, in [ink]. Only a hex like the sheet's own is flown. */
-fun Modifier.flightLabel(spot: FlightSpot, words: String, ink: Color): Modifier =
-    onPlaced {
-        spot.text = it
-        spot.words = words
-        spot.ink = ink
-    }.drawWithContent { if (!spot.labelAway) drawContent() }
+/** The hex that flies with it: [words] as it shows, in [ink]. It flies only when the sheet's own reads the same. */
+fun Modifier.flightLabel(spot: FlightSpot, words: String, ink: Color): Modifier = flightText(spot.hex, words, ink)
+
+/** The colour's name, which flies with it as its hex does: only when the sheet's own reads the same. */
+fun Modifier.flightName(spot: FlightSpot, words: String, ink: Color): Modifier = flightText(spot.name, words, ink)
+
+private fun Modifier.flightText(text: FlightText, words: String, ink: Color): Modifier {
+    // Kept at once, not when it is next placed: new words the same size may not be placed again.
+    text.words = words
+    text.ink = ink
+    return onPlaced { text.at = it }.drawWithContent { if (!text.away) drawContent() }
+}
 
 /** Where a press on [colour] counts as a press on [spot]: watched, never taken. */
 fun Modifier.flightPress(spot: FlightSpot, colour: Colour): Modifier = composed {

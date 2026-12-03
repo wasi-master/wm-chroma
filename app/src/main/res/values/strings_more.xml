@@ -17,6 +17,10 @@
     <string name="p_hct" translatable="false">HCT</string>
     <string name="s_show_alpha">Opacity slider</string>
     <string name="s_show_alpha_sum">Show it under every picker. It also shows whenever the colour is see-through</string>
+    <string name="s_fine_drag">Fine drag</string>
+    <string name="s_fine_drag_sum">While you drag a slider, move your finger up or down off the track to slow it to a half, a quarter, then a tenth</string>
+    <string name="s_sum_keys">Keys for sums</string>
+    <string name="s_sum_keys_sum">Show + − × ÷ and brackets beside a slider\'s number while you type it. Sums work without them too</string>
     <string name="wheel_name">Colour wheel</string>
     <string name="wheel_hue_up">Turn hue on</string>
     <string name="wheel_hue_down">Turn hue back</string>

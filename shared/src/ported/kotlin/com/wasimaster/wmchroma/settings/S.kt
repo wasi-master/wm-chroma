@@ -174,6 +174,8 @@ object S : SettingsRegistry() {
         control = Control.Multi(listOf("oklch" to R.string.m_oklch, "oklab" to R.string.f_oklab, "srgb" to R.string.f_rgb, "hsl" to R.string.m_hsl, "hsv" to R.string.m_hsv, "hwb" to R.string.f_hwb, "lab" to R.string.f_lab, "lch" to R.string.m_lch, "hct" to R.string.m_hct, "p3" to R.string.f_p3)),
     ))
     val showAlpha = toggle("show_alpha", false, Page.PICKER, R.string.g_sliders, R.string.s_show_alpha, R.string.s_show_alpha_sum)
+    val fineDrag = toggle("fine_drag", false, Page.PICKER, R.string.g_sliders, R.string.s_fine_drag, R.string.s_fine_drag_sum)
+    val sumKeys = toggle("sum_keys", false, Page.PICKER, R.string.g_sliders, R.string.s_sum_keys, R.string.s_sum_keys_sum)
     val detents = toggle("hue_detents", true, Page.PICKER, R.string.g_hue, R.string.s_detents, R.string.s_detents_sum)
     val detentStep = stepper("detent_step", 30, listOf(10, 15, 30, 45, 60, 90), Page.PICKER, R.string.g_hue, R.string.s_detent_step, visibleWhen = { this[detents] }) { "$it°" }
     val detentPalette = toggle("detent_palette", true, Page.PICKER, R.string.g_hue, R.string.s_detent_palette, R.string.s_detent_palette_sum, visibleWhen = { this[detents] })

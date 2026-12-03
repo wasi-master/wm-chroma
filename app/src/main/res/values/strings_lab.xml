@@ -110,14 +110,9 @@
     <string name="scale_tints">Tints</string>
     <string name="scale_shades">Shades</string>
     <string name="scale_tones">Tones</string>
-    <string name="scale_contrast">By contrast</string>
-    <string name="scale_note_tailwind">Lightness steps like Tailwind\'s, with the hue held fixed in OKLCH. The step nearest your colour is your colour.</string>
-    <string name="scale_note_contrast">Your hue at the lightness that reaches each WCAG ratio.</string>
     <string name="scale_saved">Scale saved to the library</string>
     <string name="scale_title">Scale %1$s</string>
     <string name="steps_n">%1$d steps</string>
-    <string name="on_white">On white</string>
-    <string name="on_black">On black</string>
 
     <string name="contrast_note_wcag">The ratio WCAG 2 asks for: 4.5:1 for body text, 3:1 for large text and icons. Values are rounded down, so 4.49 never shows as a pass.</string>
     <string name="contrast_note_apca">APCA lightness contrast. Lc 60 suits body text, Lc 75 small text, Lc 45 large headings.</string>
@@ -133,16 +128,11 @@
     <string name="sample_small">SMALL LABEL · 12:45</string>
 
     <string name="vision_note">A simulation from the Machado model. Real vision differs from person to person.</string>
-    <string name="severity_n">Severity %1$d%%</string>
     <string name="vision_using_editor">The tray is empty, so these are the editor\'s colour and its tetradic harmony.</string>
-    <string name="vision_typical">Typical vision</string>
-    <string name="vision_as_seen">As seen</string>
-    <string name="vision_ok">No two colours here become hard to tell apart.</string>
     <string name="vision_clash">Hard to tell apart</string>
     <string name="vision_pair">%1$s and %2$s</string>
     <string name="vision_clash_help">Make these differ in lightness, or never use colour as the only signal between them.</string>
     <string name="vision_everywhere">Preview everywhere</string>
-    <string name="vision_everywhere_sum">Draws every colour in the app this way. A bar at the bottom says so while it is on, with a button to turn it off</string>
 
     <string name="compare_note">Tap a side to choose its colour: pick one, take a saved one, or capture one.</string>
     <string name="compare_drop">Or drag a swatch from the tray onto a side.</string>

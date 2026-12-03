@@ -56,6 +56,7 @@ import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.Centred
 import com.wasimaster.wmchroma.ui.common.ChipRow
 import com.wasimaster.wmchroma.ui.common.EmptyNote
+import com.wasimaster.wmchroma.ui.common.FoldPanes
 import com.wasimaster.wmchroma.ui.common.LocalRoom
 import com.wasimaster.wmchroma.ui.common.SidePanes
 import com.wasimaster.wmchroma.ui.common.TrayButton
@@ -156,9 +157,17 @@ internal fun PartnersView(colours: List<Colour>, method: Method, target: Double,
             }
         }
     }
-    // With room beside them, the colours found take one side and the pair picked from them the other.
-    if (LocalRoom.current.split) {
-        SidePanes(sideFraction = 0.4f, main = {
+    val room = LocalRoom.current
+    // A shorter half shows too little of it, so there the two stay side by side.
+    val fold = room.tabletop?.takeIf { it.start >= 400.dp * LocalDensity.current.fontScale }
+    // With room beside them, the colours found take one side and the pair picked from them the
+    // other. Stood like a laptop, the pair is above the fold, and it is picked below.
+    if (fold != null) FoldPanes(fold, above = {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { pair() }
+    }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { finder() }
+    } else if (room.split) {
+        SidePanes(sideWidth = room.side, main = {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp, top = 8.dp)) { finder() }
         }) {
             Spacer(Modifier.height(8.dp))

@@ -77,39 +77,38 @@ fun makeSeam(seed: Long, level: Int): SeamRound {
 
 // ---- Wheel match ----
 
-/** A wheel round: match [target]'s hue, then find its [partners] under [rule]. */
+/**
+ * Colours to find on a hue wheel: [target], then its partners under [rule]. They and the wheel
+ * all have [target]'s lightness and chroma, so an exact hue is an exact match.
+ */
 class WheelRound(val target: Colour, val rule: Rule) {
-    val hue: Double = target.c3
+    /** How far round from the first hue each partner is, counting up: 0 to 360. */
+    val steps: List<Double> = rule.offsets.filter { it != 0.0 }.map { normHue(it) }
 
-    /** The same OKLCH hue steps Harmony uses. */
-    val partners: List<Double> = rule.offsets.filter { it != 0.0 }.map { normHue(hue + it) }
+    /** The hue each marker should end on: the target's, then each partner's. */
+    val answers: List<Double> = listOf(target.c3) + steps.map { normHue(target.c3 + it) }
 
-    /** Markers to place: the hue, then each partner. */
-    val count: Int = 1 + partners.size
+    /** The wheel's colour at [hue]. */
+    fun at(hue: Double): Colour = target.copy(c3 = normHue(hue))
 
-    /**
-     * How many degrees each marker missed by. Partners may be placed in any order, so each is
-     * paired with the answer that makes the total miss smallest. A marker never placed, when time
-     * ran out, counts as 180° out.
-     */
-    fun misses(placed: List<Double>): List<Double> {
-        if (placed.isEmpty()) return List(count) { 180.0 }
-        val made = listOf(hueGap(hue, placed.first())) + pair(partners, placed.drop(1).take(partners.size))
-        return made + List(count - made.size) { 180.0 }
+    /** Where the markers begin: spread evenly round, each at least 30° from its answer. */
+    fun starts(seed: Long): List<Int> {
+        // Each marker rules out 59 of the 360 turns, so with four there are always some left.
+        val spread = { turn: Int -> answers.indices.map { (turn + it * 360 / answers.size) % 360 } }
+        return (0 until 360).map(spread).filter { at -> misses(at.map { it.toDouble() }).all { it >= 30 } }.random(Random(seed))
     }
 
-    private fun pair(answers: List<Double>, placed: List<Double>): List<Double> {
-        if (placed.isEmpty()) return emptyList()
-        return answers.indices.map { i ->
-            listOf(hueGap(answers[i], placed.first())) + pair(answers.filterIndexed { j, _ -> j != i }, placed.drop(1))
-        }.minBy { it.sum() }
-    }
+    /** How many degrees each marker is from its own answer. */
+    fun misses(markers: List<Double>): List<Double> = answers.zip(markers) { answer, marker -> hueGap(answer, marker) }
 }
 
 /** Degrees between two hues, the short way round: 0 to 180. */
 fun hueGap(a: Double, b: Double): Double = normHue(a - b).let { minOf(it, 360 - it) }
 
-/** A wheel round: one partner at [level] 0, two at 1, three at 2. Higher levels also vary the lightness and chroma. */
+/**
+ * A wheel round: one partner at [level] 0, two at 1 and three at 2. Level 0 is the most vivid the
+ * wheel can be. Higher levels vary the lightness, and the last is paler, so its hues look closer.
+ */
 fun makeWheel(seed: Long, level: Int): WheelRound {
     val r = Random(seed)
     val rule = when (level) {
@@ -118,10 +117,11 @@ fun makeWheel(seed: Long, level: Int): WheelRound {
         else -> listOf(Rule.TETRADIC, Rule.SQUARE).random(r)
     }
     val h = r.nextInt(360).toDouble()
-    val l = if (level == 0) 0.72 else 0.5 + r.nextDouble(0.35)
-    val c = if (level == 0) 0.13 else 0.06 + r.nextDouble(0.1)
-    // Held to sRGB by chroma alone, so the hue stays whole degrees and can be matched exactly.
-    return WheelRound(Colour(Space.OKLCH, l, minOf(c, GamutEdge.maxChroma(l, h, Gamut.SRGB)), h), rule)
+    val l = if (level == 0) 0.75 else 0.6 + r.nextDouble(0.2)
+    val part = if (level < 2) 0.98 else 0.6 + r.nextDouble(0.2)
+    // sRGB has this much chroma at every hue, so none of the wheel is mapped and no hue shifts.
+    val c = part * (0 until 360).minOf { GamutEdge.maxChroma(l, it.toDouble(), Gamut.SRGB) }
+    return WheelRound(Colour(Space.OKLCH, l, c, h), rule)
 }
 
 /** The shapes round the wheel, 60° apart, counting up from hue 0. */

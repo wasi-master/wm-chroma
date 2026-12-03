@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -335,10 +334,9 @@ fun RecolourScreen(onBack: () -> Unit) {
                 controls()
                 Spacer(Modifier.height(32.dp))
             }
-        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            picture(Modifier.align(Alignment.CenterHorizontally).padding(16.dp).widthIn(max = 560.dp).heightIn(max = 440.dp))
-            controls()
-        }
+        } else PinnedResult(
+            result = { picture(Modifier.padding(16.dp).widthIn(max = 560.dp).heightIn(max = 440.dp)) },
+        ) { controls() }
     }
     if (asking) WallpaperTargetDialog({ asking = false }) { target ->
         busyWith {
