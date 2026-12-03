@@ -229,7 +229,9 @@ internal fun SliderRow(
             Text(shown, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
         }
         Slider(
-            value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = shown },
+            value, onChange, // The slider lays itself out 44dp tall inside whatever holds it; its name goes on the 48dp
+            // box around it, where a finger can reach it anyway.
+            Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = shown }.heightIn(min = 48.dp),
             valueRange = range, steps = steps, onValueChangeFinished = onDone,
         )
     }

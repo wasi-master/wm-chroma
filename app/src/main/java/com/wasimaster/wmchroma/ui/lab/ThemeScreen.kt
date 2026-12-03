@@ -170,7 +170,7 @@ fun ThemeScreen(onBack: () -> Unit, from0: String = "base") {
             val contrastName = stringResource(R.string.theme_contrast)
             // The slider says the level itself.
             Text(level, Modifier.padding(horizontal = 16.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
-            Slider(contrast, { contrast = it }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).semantics { contentDescription = contrastName; stateDescription = level }, valueRange = -1f..1f, steps = 3)
+            Slider(contrast, { contrast = it }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = contrastName; stateDescription = level }.heightIn(min = 48.dp), valueRange = -1f..1f, steps = 3)
             Preview(shown.toColorScheme())
         }
         val roles: @Composable () -> Unit = {

@@ -83,6 +83,7 @@ import com.wasimaster.wmchroma.ui.LocalHost
 import com.wasimaster.wmchroma.ui.common.SaveToPaletteDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ChevronRight
@@ -282,7 +283,7 @@ fun GeneratorScreen(daily: Boolean, onBack: () -> Unit, start: List<Colour>? = n
                                 stepRoll = scope.launch { kotlinx.coroutines.delay(700); roll() }
                                 true
                             }
-                        },
+                        }.heightIn(min = 48.dp),
                         onValueChangeFinished = { roll(); haptics.click() },
                     )
                     Text(stringResource(R.string.gen_wild), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
