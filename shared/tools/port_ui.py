@@ -517,8 +517,12 @@ FILES = {
              "    // row is rather than on whether it is being dragged: flipping it mid-drag\n"
              "    // would rebuild the row and drop the grip's gesture under the finger.\n"
              "    SwipeActionsRow(\n"
-             "        actions = if (onDelete != null) listOf(deleteSwipeAction(removeDesc, onDelete)) else emptyList(),\n"
-             "        enabled = deletable,\n", "    Column(\n"),
+             "        actions = actions + if (onDelete != null && deletable) listOf(deleteSwipeAction(removeDesc, onDelete)) else emptyList(),\n"
+             "        enabled = deletable || actions.isNotEmpty(),\n", "    Column(\n"),
+        # Nor buttons behind a swipe, so no rows take them.
+        swap("    actions: ((T) -> List<SwipeAction>)? = null,\n", ""),
+        swap("                    actions = actions?.invoke(item).orEmpty(),\n", ""),
+        swap("    actions: List<SwipeAction>,\n", ""),
         swap("stringResource(R.string.rows_reorder_remove_desc, label)", '"Remove $label"'),
         swap("stringResource(R.string.rows_reorder_position_label, position)", '"$position."'),
         swap("stringResource(R.string.rows_reorder_handle_desc, label)", '"Reorder $label"'),

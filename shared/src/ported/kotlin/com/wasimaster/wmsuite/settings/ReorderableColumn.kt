@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -81,6 +82,11 @@ private val ReorderSettleSpring = spring<Float>(stiffness = Spring.StiffnessMedi
  * never removable unless [keepLast] says otherwise: a bar's rows have to keep
  * one, while a list of snippet folders is perfectly good empty.
  *
+ * [actions] puts more buttons behind each row's swipe, before the bin (a list
+ * of engines switches one off from there), and [binButton] false leaves the bin
+ * to the swipe alone, for rows whose own page also removes them and whose
+ * width is spoken for.
+ *
  * [content] replaces the one-line label with the caller's own row body (the
  * bar order draws a preview of each row); [label] still names the row for
  * the handle's description. A taller body passes its [rowHeight].
@@ -107,6 +113,7 @@ public fun <T> ReorderableColumn(
     onDelete: ((T) -> Unit)? = null,
     keepLast: Boolean = true,
     rowHeight: Dp = ReorderRowHeight,
+    binButton: Boolean = true,
     content: (@Composable RowScope.(T) -> Unit)? = null,
 ) {
     var working by remember { mutableStateOf(items) }
@@ -187,6 +194,7 @@ public fun <T> ReorderableColumn(
                     position = row.number,
                     label = row.name,
                     onDelete = onDelete?.let { delete -> { delete(item) } },
+                    binButton = binButton,
                     // A closing row keeps the bin it was deleted with: flipping
                     // it would rebuild the row halfway out.
                     deletable = leaving || !keepLast || working.size > 1,
@@ -364,6 +372,7 @@ private fun ReorderRow(
     position: Int,
     label: String,
     onDelete: (() -> Unit)?,
+    binButton: Boolean,
     deletable: Boolean,
     handle: Modifier,
     modifier: Modifier = Modifier,
@@ -407,14 +416,16 @@ private fun ReorderRow(
                 .fillMaxWidth()
                 .height(rowHeight),
         ) {
+            // The place in the list, in the gutter a list row's leading icon would have.
             Text(
                 "$position.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(28.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(start = 12.dp, end = 4.dp).width(24.dp),
             )
             content()
-            if (onDelete != null) {
+            if (onDelete != null && binButton) {
                 IconButton(onClick = onDelete, enabled = deletable) {
                     Icon(
                         Icons.Outlined.Delete,
@@ -423,14 +434,21 @@ private fun ReorderRow(
                     )
                 }
             }
-            Icon(
-                Icons.Outlined.DragHandle,
-                contentDescription = "Reorder $label",
+            // A full 48 dp grip, clear of the screen's edge; the icon in its middle.
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(28.dp)
+                    .padding(end = 4.dp)
+                    .size(48.dp)
                     .then(handle),
-            )
+            ) {
+                Icon(
+                    Icons.Outlined.DragHandle,
+                    contentDescription = "Reorder $label",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }
