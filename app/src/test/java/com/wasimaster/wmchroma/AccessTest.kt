@@ -92,7 +92,11 @@ class AccessTest(private val screen: String, private val route: String?) {
             // Scrolled out of sight or clipped away: it has no size until it is shown, and is checked on the screens that show it.
             if (b.width <= 0f || b.height <= 0f) continue
             // A row that scrolls clips the item at its edge; what a finger gets once it is scrolled in is its own size.
-            val w = maxOf(b.width, n.size.width.toFloat()) / density; val h = maxOf(b.height, n.size.height.toFloat()) / density
+            // A Material slider names its 44dp core, but lays out and takes touches across the 48dp it
+            // reserves round it (minimumInteractiveComponentSize): for a slider that box is what counts.
+            val slider = n.config.contains(SemanticsActions.SetProgress)
+            val boxW = if (slider) n.layoutInfo.width.toFloat() else 0f; val boxH = if (slider) n.layoutInfo.height.toFloat() else 0f
+            val w = maxOf(b.width, n.size.width.toFloat(), boxW) / density; val h = maxOf(b.height, n.size.height.toFloat(), boxH) / density
             if (name.isEmpty()) unnamed += "at (%.0f, %.0f) %.0f×%.0f dp".format(b.left / density, b.top / density, w, h)
             // The name goes in after formatting: a label can hold a % of its own.
             if ((w < 47.5f || h < 47.5f) && SMALL_ON_PURPOSE.none { it.containsMatchIn(name) }) small += "\"" + name + "\" " + "%.0f×%.0f dp".format(w, h)
