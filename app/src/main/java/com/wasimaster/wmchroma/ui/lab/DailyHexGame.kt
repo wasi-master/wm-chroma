@@ -374,7 +374,7 @@ private fun HexGuessRow(guess: Int, hints: List<HexHint>, said: String) {
 @Composable
 private fun HexTypedRow(typed: String) {
     val said = if (typed.isEmpty()) stringResource(R.string.g2_hex_typing_none) else stringResource(R.string.g2_hex_typing, typed.toList().joinToString(" "))
-    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = said }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = said; liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         // As wide as the colour on the rows above, so the digits line up.
         Box(Modifier.size(28.dp))
         repeat(HexPuzzle.DIGITS) { i ->

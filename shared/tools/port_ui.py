@@ -182,9 +182,9 @@ FILES = {
              'SurveyNames.parse(com.wasimaster.wmchroma.Wiring.platform.asset("xkcdnames.txt")!!.decodeToString())'),
     ],
     APP + "ui/lab/Games.kt": [
-        swap("    val context = LocalContext.current\n    return remember(context) {\n"
-             "        (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true\n    }\n",
-             "    return false\n"),
+        drop("    val context = LocalContext.current\n    val manager = remember(context) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }",
+             "    return on\n}"),
+        swap("    return on\n}", "    return false\n}"),
     ],
     APP + "ui/lab/WheelGame.kt": [
         drop("    val context = LocalContext.current\n    val manager = remember(context)", "}\n\n/** A switch kept in the store"),

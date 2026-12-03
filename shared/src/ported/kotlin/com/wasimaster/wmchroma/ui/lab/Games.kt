@@ -124,7 +124,7 @@ internal fun rememberBest(key: String): Pair<Int, (Int) -> Unit> {
     return best to { v: Int -> if (v > best) { best = v; host.write { host.store.sessionPut(key, v.toString()) } } }
 }
 
-/** True while TalkBack or another reader explores by touch. Read once: the games only use it for a note. */
+/** True while TalkBack or another reader explores by touch, kept up to date: a reader turned on mid-game still gets the note. */
 @Composable
 internal fun touchExploring(): Boolean {
     return false

@@ -1,6 +1,7 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/ScaleScreen.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -495,6 +496,7 @@ private fun ScaleBand(s: Step, at: Int, note: ScaleNote, side: Dp, onAuto: () ->
     Column(
         Modifier.fillMaxWidth().heightIn(min = BAND).flightSwatch(spot, 0.dp).flightPress(spot, s.colour).background(fill)
             .combinedClickable(
+                role = Role.Button,
                 onClickLabel = stringResource(R.string.open_details), onLongClickLabel = stringResource(R.string.sc_over),
                 onLongClick = onHold,
             ) { haptics.click(); host.openDetail(s.colour) }

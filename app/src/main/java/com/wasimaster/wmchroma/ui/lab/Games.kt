@@ -123,13 +123,18 @@ internal fun rememberBest(key: String): Pair<Int, (Int) -> Unit> {
     return best to { v: Int -> if (v > best) { best = v; host.write { host.store.sessionPut(key, v.toString()) } } }
 }
 
-/** True while TalkBack or another reader explores by touch. Read once: the games only use it for a note. */
+/** True while TalkBack or another reader explores by touch, kept up to date: a reader turned on mid-game still gets the note. */
 @Composable
 internal fun touchExploring(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true
+    val manager = remember(context) { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
+    var on by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    androidx.compose.runtime.DisposableEffect(manager) {
+        val listener = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
     }
+    return on
 }
 
 /** For games whose colours can't be put in words without giving the answer away, said only to a screen reader's user. */

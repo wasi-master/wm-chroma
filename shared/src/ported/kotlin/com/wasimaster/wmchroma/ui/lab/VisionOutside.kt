@@ -1,6 +1,7 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/VisionOutside.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,7 +80,7 @@ internal fun OutsideRow(state: OutsideState, kind: Kind, all: Boolean, onKind: (
         state.open = true
     }
     if (state.open) OptionSheet(stringResource(R.string.vis_out), { state.open = false }) {
-        Text(stringResource(R.string.vis_out_kind), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.vis_out_kind), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge)
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (k in BLINDNESS) FilterChip(k == kind, { haptics.tick(); onKind(k) }, label = { Text(visionShort(k)) })
         }

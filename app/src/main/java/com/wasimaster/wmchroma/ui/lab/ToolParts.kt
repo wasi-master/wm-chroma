@@ -1,5 +1,6 @@
 package com.wasimaster.wmchroma.ui.lab
 
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,7 +183,9 @@ internal fun OptionSheet(
         onDismissRequest = onDismiss,
         // The sheet centres itself in the width it is given, so it is given only its own, at the
         // end, clear of a bar or a cutout there.
-        modifier = if (atSide) Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)).wrapContentWidth(Alignment.End) else Modifier,
+        // Named as its title, so a reader says which sheet opened.
+        modifier = (if (atSide) Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)).wrapContentWidth(Alignment.End) else Modifier)
+            .semantics { paneTitle = title },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetMaxWidth = if (atSide) room.side else BottomSheetDefaults.SheetMaxWidth,
         scrimColor = if (atSide || underStage) Color.Transparent else BottomSheetDefaults.ScrimColor,

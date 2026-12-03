@@ -318,7 +318,8 @@ private fun PairRow(fg: Colour, bg: Colour, label: String, modifier: Modifier) {
                 .border(1.dp, scheme.outlineVariant, SquircleShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Aa", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = fg.shown())
+            // A sample of the text on its ground, which says nothing read aloud.
+            Text("Aa", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = fg.shown())
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

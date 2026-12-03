@@ -1,6 +1,7 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/WallpaperSize.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
+import androidx.compose.ui.semantics.error
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -97,12 +98,13 @@ private fun CustomSize(start: PixelSize, onSize: (PixelSize) -> Unit) {
         return PixelSize(across, down).takeIf(PictureSizes::allowed)
     }
     val wrong = read() == null
+    val range = stringResource(R.string.wall_size_range, PictureSizes.MIN_SIDE, PictureSizes.MAX_SIDE)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SideField(stringResource(R.string.wall_size_width), w, wrong, ImeAction.Next, Modifier.weight(1f)) { w = it; read()?.let(onSize) }
-        SideField(stringResource(R.string.wall_size_height), h, wrong, ImeAction.Done, Modifier.weight(1f)) { h = it; read()?.let(onSize) }
+        SideField(stringResource(R.string.wall_size_width), w, wrong, range, ImeAction.Next, Modifier.weight(1f)) { w = it; read()?.let(onSize) }
+        SideField(stringResource(R.string.wall_size_height), h, wrong, range, ImeAction.Done, Modifier.weight(1f)) { h = it; read()?.let(onSize) }
     }
     Text(
-        stringResource(R.string.wall_size_range, PictureSizes.MIN_SIDE, PictureSizes.MAX_SIDE),
+        range,
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -110,9 +112,10 @@ private fun CustomSize(start: PixelSize, onSize: (PixelSize) -> Unit) {
 }
 
 @Composable
-private fun SideField(label: String, text: String, wrong: Boolean, ime: ImeAction, modifier: Modifier, onText: (String) -> Unit) {
+private fun SideField(label: String, text: String, wrong: Boolean, range: String, ime: ImeAction, modifier: Modifier, onText: (String) -> Unit) {
+    // A reader hears why the size is not taken, not only that it is wrong.
     OutlinedTextField(
-        text, { t -> onText(t.filter { it in '0'..'9' }.take(4)) }, modifier,
+        text, { t -> onText(t.filter { it in '0'..'9' }.take(4)) }, modifier.semantics { if (wrong) error(range) },
         singleLine = true,
         label = { Text(label) },
         isError = wrong,

@@ -1,6 +1,8 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/GradientSheets.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
+import com.wasimaster.wmchroma.ui.common.nameOf
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,7 +102,10 @@ private fun Stepper(label: String, previous: String, next: String, onPrevious: (
         IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) { Icon(Icons.Outlined.ChevronLeft, previous) }
         Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             for (c in colours) Swatch(c, Modifier.size(24.dp), CircleShape)
-            Text(label, Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
+            // The colours go with the label, so stepping says what the stop or gap is, not only where.
+            val prefs = com.wasimaster.wmchroma.ui.LocalHost.current.prefs
+            val said = (listOf(label) + colours.map { spoken(prefs, it, nameOf(it)) }).joinToString(", ")
+            Text(label, Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said }, style = MaterialTheme.typography.titleSmall)
         }
         IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) { Icon(Icons.Outlined.ChevronRight, next) }
     }
@@ -272,7 +277,7 @@ private fun CentreSlider(label: Int, at: Double, onChange: (Double) -> Unit) {
 @Composable
 private fun <T> WordChips(title: String, options: List<T>, chosen: T, word: (T) -> String, onPick: (T) -> Unit) {
     val haptics = rememberHaptics()
-    Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge)
+    Text(title, Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge)
     FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (o in options) {
             val on = o == chosen
@@ -396,8 +401,11 @@ internal fun CodeOptions(g: CssGradient, output: String, onOutput: (String) -> U
     }
     // Written off the main thread when a gap is eased: its stops take a moment to work out.
     // One language's code is never left up under another's tab, where it could be copied as it.
-    val eased by key(output) { produceState("", g) { value = if (g.eased) withContext(Dispatchers.Default) { gradientCode(g, output) } else "" } }
-    val code = if (g.eased) eased else remember(g, output) { gradientCode(g, output) }
+    // Kept with the gradient it was made for: while a newer one is worked out the last code stays
+    // up, but Copy waits, so it never takes the last gradient's code as this one's.
+    val eased by key(output) { produceState<Pair<Any?, String>>(null to "", g) { value = g to (if (g.eased) withContext(Dispatchers.Default) { gradientCode(g, output) } else "") } }
+    val code = if (g.eased) eased.second else remember(g, output) { gradientCode(g, output) }
+    val current = !g.eased || eased.first == g
     CodeBlock(code, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
     // Why the code is not just the stops, while it is not.
     if (g.eased) ToolNote(stringResource(R.string.bl_code_eased))
@@ -411,7 +419,7 @@ internal fun CodeOptions(g: CssGradient, output: String, onOutput: (String) -> U
         copied = false
     }
     val copy: @Composable (Modifier) -> Unit = { sizing ->
-        Button(onClick = { haptics.confirm(); host.copy(code, name); copies++ }, sizing, enabled = code.isNotEmpty(), shape = Corners.pill) {
+        Button(onClick = { haptics.confirm(); host.copy(code, name); copies++ }, sizing, enabled = code.isNotEmpty() && current, shape = Corners.pill) {
             Crossfade(copied, animationSpec = motion.fadeIn(), label = "copied") { done ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (done) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))

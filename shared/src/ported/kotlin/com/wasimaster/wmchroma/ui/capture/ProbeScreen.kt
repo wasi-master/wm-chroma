@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,24 +81,31 @@ suspend fun findPalette(state: ProbeState, count: Int) {
 fun PhotoScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val shared by Wiring.pendingImage.collectAsState()
+    // Where the photo came from is kept, not its pixels: after the phone turns, or the app is
+    // ended in the background, the photo is read again instead of the picker opening once more.
+    var source by rememberSaveable { mutableStateOf<String?>(null) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    fun load(uri: Uri) {
+    fun load(uri: String) {
+        source = uri
         loading = true; failed = false
         scope.launch {
-            val b = withContext(Dispatchers.Default) { decodeImage(context, uri) }
+            val b = withContext(Dispatchers.Default) { decodeImage(context, Uri.parse(uri)) }
             loading = false
             if (b == null) failed = true else bitmap = b
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { load(it) } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { load(it.toString()) } }
     fun choose() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     LaunchedEffect(shared) {
-        shared?.let { load(it); Wiring.pendingImage.value = null }
+        shared?.let { load(it.toString()); Wiring.pendingImage.value = null }
     }
-    LaunchedEffect(Unit) { if (shared == null && bitmap == null) choose() }
+    LaunchedEffect(Unit) {
+        val kept = source
+        if (shared == null) { if (kept != null) load(kept) else choose() }
+    }
     val b = bitmap
     ToolScaffold(stringResource(R.string.capture_photo), onBack, actions = {
         IconButton(onClick = { choose() }) { Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.choose_photo)) }

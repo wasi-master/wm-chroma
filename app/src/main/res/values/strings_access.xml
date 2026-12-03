@@ -144,6 +144,8 @@
 
     <!-- Lab: games, try -->
     <string name="game_belongs_at">Belongs at %1$d</string>
+    <string name="game_card_down">Card %1$d, face down</string>
+    <string name="game_card_matched">Matched</string>
     <string name="game_cell">Square %1$d</string>
     <string name="game_cell_said">%1$d: hue %2$d°, lightness %3$d%%</string>
     <string name="game_colour_said">Colour to guess: %1$s</string>
@@ -158,6 +160,8 @@
     <string name="game_paint_said">Paint %1$d: %2$s</string>
     <string name="game_pick">Pick</string>
     <string name="game_right">Right</string>
+    <string name="game_rush_left">Left colour</string>
+    <string name="game_rush_right">Right colour</string>
     <string name="game_right_streak">Right. Streak %1$d</string>
     <string name="game_swap">Swap here</string>
     <string name="game_visual_only">This game is about what the eye sees. A screen reader can\'t describe its colours without giving the answer away.</string>

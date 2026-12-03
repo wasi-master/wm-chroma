@@ -18,6 +18,8 @@
     <string name="use_colour">Use this color</string>
     <plurals name="probe_found_n"><item quantity="one">Found %1$d color</item><item quantity="other">Found %1$d colors</item></plurals>
     <string name="game_colour_said">Color to guess: %1$s</string>
+    <string name="game_rush_left">Left color</string>
+    <string name="game_rush_right">Right color</string>
     <string name="game_visual_only">This game is about what the eye sees. A screen reader can\'t describe its colors without giving the answer away.</string>
     <string name="poster_said">A sample poster in these colors</string>
     <string name="recolour_showing_new">Showing the recolored photo</string>

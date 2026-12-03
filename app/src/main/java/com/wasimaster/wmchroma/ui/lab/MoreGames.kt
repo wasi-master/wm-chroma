@@ -37,7 +37,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,8 +63,16 @@ import com.wasimaster.wmchroma.ui.kit.shown
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import com.wasimaster.wmchroma.ui.kit.Corners
+
+/** A colour said by numbers, hue then lightness, so tiles and cards can be told apart and matched by ear. */
+@Composable
+private fun saidByNumbers(at: Int, c: Colour): String {
+    val ok = c.oklch
+    return stringResource(R.string.game_cell_said, at, (if (ok.c3.isNaN()) 0.0 else (ok.c3 % 360.0 + 360.0) % 360.0).roundToInt(), (ok.c1 * 100).roundToInt())
+}
 
 // ---- Mosaic ----
 
@@ -119,9 +134,12 @@ fun MosaicGame() {
                     val fixed = at in round.fixed
                     val fill by animateColorAsState(round.truth[order[at]].shown(), motion.glide(), label = "tile")
                     val grow by animateFloatAsState(if (picked == at) 0.86f else 1f, motion.snap(), label = "pick")
+                    val said = saidByNumbers(at + 1, round.truth[order[at]])
+                    val fixedSaid = stringResource(R.string.game_fixed)
+                    val label = stringResource(if (picked == null) R.string.game_pick else R.string.game_swap)
                     Box(
                         Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = grow; scaleY = grow }.background(fill)
-                            .clickable(enabled = !fixed && !solved) {
+                            .clickable(enabled = !fixed && !solved, role = Role.Button, onClickLabel = label) {
                                 val p = picked
                                 if (p == null) { picked = at; haptics.tick() }
                                 else if (p == at) picked = null
@@ -131,7 +149,11 @@ fun MosaicGame() {
                                     if (order.withIndex().all { (i, v) -> i == v }) { haptics.confirm(); keep(1000 - moves) }
                                 }
                             }
-                            .semantics { contentDescription = if (fixed) "Fixed tile" else "Tile ${at + 1}" },
+                            .semantics {
+                                contentDescription = said
+                                selected = picked == at
+                                if (fixed) stateDescription = fixedSaid
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (fixed) Box(Modifier.size(6.dp).clip(SquircleShape(3.dp)).background(contentOn(fill).copy(alpha = 0.6f)))
@@ -141,7 +163,7 @@ fun MosaicGame() {
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (solved) R.string.game_mosaic_done else R.string.game_moves, moves), style = MaterialTheme.typography.titleMedium, color = if (solved) cc.pass else MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(if (solved) R.string.game_mosaic_done else R.string.game_moves, moves), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, color = if (solved) cc.pass else MaterialTheme.colorScheme.onSurface)
                 if (best > 0) Text(stringResource(R.string.game_fewest, 1000 - best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(if (solved) R.string.game_next else R.string.game_new)) }
@@ -183,12 +205,13 @@ fun PairsGame() {
     var turns by remember(seed, level) { mutableIntStateOf(0) }
     val (best, keep) = rememberBest("best_pairs_$level")
     val done = found.size == cards.size
-    // Two cards that do not match turn back after a moment.
+    // Two cards that do not match turn back after a moment, longer where the phone's accessibility settings ask for more.
+    val turnBack = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(750L, containsText = true)?.coerceAtMost(30_000L) ?: 750L
     LaunchedEffect(up.toList()) {
         if (up.size == 2) {
             val (a, b) = up
             if (cards[a] == cards[b]) { found += a; found += b; up.clear(); haptics.confirm(); if (found.size == cards.size) keep(1000 - turns) }
-            else { delay(750); up.clear(); haptics.tick() }
+            else { delay(turnBack); up.clear(); haptics.tick() }
         }
     }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -202,14 +225,21 @@ fun PairsGame() {
                     val faceUp = i in up || i in found
                     val turn by animateFloatAsState(if (faceUp) 180f else 0f, LocalMotion.current.snap(), label = "card")
                     val showFace = turn > 90f
+                    val said = if (faceUp) saidByNumbers(i + 1, cards[i]) else stringResource(R.string.game_card_down, i + 1)
+                    val matched = stringResource(R.string.game_card_matched)
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
                             .graphicsLayer { rotationY = turn; cameraDistance = 12f * density }
                             .clip(SquircleShape(12.dp))
                             .background(if (showFace) cards[i].shown() else MaterialTheme.colorScheme.surfaceContainerHighest)
                             .then(if (i in found) Modifier.border(2.dp, cc.pass.copy(alpha = 0.7f), SquircleShape(12.dp)) else Modifier)
-                            .clickable(enabled = !faceUp && up.size < 2) { up += i; haptics.click(); if (up.size == 2) turns++ }
-                            .semantics { contentDescription = if (faceUp) "Card ${i + 1}, turned" else "Card ${i + 1}" },
+                            .clickable(enabled = !faceUp && up.size < 2, role = Role.Button) { up += i; haptics.click(); if (up.size == 2) turns++ }
+                            .semantics {
+                                contentDescription = said
+                                if (i in found) stateDescription = matched
+                                // A turned card says its colour as it turns.
+                                if (i in up) liveRegion = LiveRegionMode.Polite
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (!showFace) Text("?", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -219,7 +249,7 @@ fun PairsGame() {
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (done) R.string.game_pairs_done else R.string.game_turns, turns), style = MaterialTheme.typography.titleMedium, color = if (done) cc.pass else MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(if (done) R.string.game_pairs_done else R.string.game_turns, turns), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, color = if (done) cc.pass else MaterialTheme.colorScheme.onSurface)
                 if (best > 0) Text(stringResource(R.string.game_fewest_turns, 1000 - best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = { seed = System.nanoTime(); haptics.click() }, shape = Corners.pill) { Text(stringResource(if (done) R.string.game_next else R.string.game_new)) }
@@ -266,7 +296,10 @@ fun RushGame() {
     var running by rememberSaveable { mutableStateOf(false) }
     var over by rememberSaveable { mutableStateOf(false) }
     var score by rememberSaveable { mutableIntStateOf(0) }
-    var left by rememberSaveable { mutableIntStateOf(300) } // tenths of a second
+    // Thirty seconds, or longer where the phone's accessibility settings ask for more (ten minutes at most).
+    val total = ((LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(30_000L, containsText = true, containsControls = true) ?: 30_000L)
+        .coerceIn(30_000L, 600_000L) / 100).toInt()
+    var left by rememberSaveable { mutableIntStateOf(total) } // tenths of a second
     var seed by rememberSaveable { mutableLongStateOf(System.nanoTime()) }
     var flash by remember { mutableStateOf<Boolean?>(null) }
     val (best, keep) = rememberBest("best_rush")
@@ -278,7 +311,7 @@ fun RushGame() {
     LaunchedEffect(flash) { if (flash != null) { delay(220); flash = null } }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text(stringResource(R.string.game_rush_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LinearProgressIndicator({ left / 300f }, Modifier.fillMaxWidth().padding(vertical = 10.dp).height(6.dp).clip(SquircleShape(3.dp)))
+        LinearProgressIndicator({ left / total.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 10.dp).height(6.dp).clip(SquircleShape(3.dp)))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.game_rush_score, score), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.game_best, best), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,21 +319,23 @@ fun RushGame() {
         val border = when (flash) { true -> cc.pass; false -> cc.fail; null -> Color.Transparent }
         Text(
             if (running) stringResource(round.ask.prompt) else if (over) stringResource(R.string.game_rush_over, score) else stringResource(R.string.game_rush_ready),
-            Modifier.fillMaxWidth().padding(vertical = 12.dp), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
         )
+        VisualOnlyNote()
+        val sides = listOf(stringResource(R.string.game_rush_left), stringResource(R.string.game_rush_right))
         Row(Modifier.weight(1f).fillMaxWidth().border(3.dp, border, SquircleShape(28.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (i in 0..1) Box(
                 Modifier.weight(1f).fillMaxHeight().clip(SquircleShape(24.dp))
                     .background(if (running) round.pair[i].shown() else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(enabled = running) {
+                    .clickable(enabled = running, role = Role.Button) {
                         if (i == round.right) { score++; flash = true; haptics.tick() }
                         else { left = (left - 30).coerceAtLeast(0); flash = false; haptics.reject() }
                         seed = System.nanoTime()
                     }
-                    .semantics { contentDescription = if (i == 0) "Left colour" else "Right colour" },
+                    .semantics { contentDescription = sides[i] },
             )
         }
-        if (!running) Button(onClick = { score = 0; left = 300; over = false; seed = System.nanoTime(); running = true; haptics.click() }, Modifier.fillMaxWidth().padding(top = 12.dp), shape = Corners.pill) {
+        if (!running) Button(onClick = { score = 0; left = total; over = false; seed = System.nanoTime(); running = true; haptics.click() }, Modifier.fillMaxWidth().padding(top = 12.dp), shape = Corners.pill) {
             Text(stringResource(if (over) R.string.game_again_play else R.string.game_start))
         }
     }
@@ -344,13 +379,15 @@ fun ReadableGame() {
     val passes = round.ratio >= 4.5
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text(stringResource(R.string.game_read_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        VisualOnlyNote()
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).clip(SquircleShape(24.dp)).background(round.ground.shown()).padding(20.dp)) {
             Column {
                 Text(stringResource(R.string.game_read_sample_title), color = round.text.shown(), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.game_read_sample), Modifier.padding(top = 8.dp), color = round.text.shown(), style = MaterialTheme.typography.bodyMedium)
             }
             if (said != null) Text(
-                Contrast.wcagText(round.ratio), Modifier.align(Alignment.BottomEnd).clip(SquircleShape(10.dp)).background(if (passes) cc.pass else cc.fail).padding(horizontal = 10.dp, vertical = 4.dp),
+                // The line under the buttons says the ratio with the result.
+                Contrast.wcagText(round.ratio), Modifier.align(Alignment.BottomEnd).clearAndSetSemantics {}.clip(SquircleShape(10.dp)).background(if (passes) cc.pass else cc.fail).padding(horizontal = 10.dp, vertical = 4.dp),
                 color = contentOn(if (passes) cc.pass else cc.fail), style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -360,6 +397,7 @@ fun ReadableGame() {
             OutlinedButton(onClick = { answer(false) }, Modifier.weight(1f), shape = Corners.pill) { Text(stringResource(R.string.game_read_no)) }
         } else Text(
             stringResource(if (said == passes) R.string.game_read_right else R.string.game_read_wrong, Contrast.wcagText(round.ratio)),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium, color = if (said == passes) cc.pass else cc.fail,
         )
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

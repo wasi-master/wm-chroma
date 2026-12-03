@@ -1,6 +1,9 @@
 // Copied from app/src/main/java/com/wasimaster/wmchroma/ui/lab/ScaleSheets.kt by shared/tools/port_ui.py. Do not edit.
 package com.wasimaster.wmchroma.ui.lab
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -154,12 +157,13 @@ private fun StepCell(s: Step, on: Boolean, modifier: Modifier, onClick: () -> Un
     val name = stringResource(R.string.sc_pin_step, s.name)
     val baseWord = stringResource(R.string.base)
     val said = if (s.isBase) stringResource(R.string.scale_step_desc_plain, name, baseWord) else name
+    val colourSaid = spoken(com.wasimaster.wmchroma.ui.LocalHost.current.prefs, s.colour, nameOf(s.colour))
     val shape = SquircleShape(12.dp)
     Column(
         modifier.heightIn(min = 56.dp).clip(shape).background(fill)
             .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, shape)
             .selectable(on, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = said }
+            .semantics { contentDescription = said; stateDescription = colourSaid }
             .padding(4.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -269,7 +273,7 @@ internal fun ScaleOverSheet(
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Swatch(t.colour, Modifier.size(48.dp))
-            Text(outcome, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(outcome, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
         }
         if (solid.alpha < 0.9995) ToolNote(stringResource(R.string.sc_opaque))
         if (!solid.inGamut(Gamut.SRGB) || !background.inGamut(Gamut.SRGB)) ToolNote(stringResource(R.string.sc_over_wide))
