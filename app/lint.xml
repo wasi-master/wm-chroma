@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The suite's shared settings screens: their translations are kept in wm-suite, and a
+         missing plural quantity falls back to "other". -->
+    <issue id="MissingQuantity">
+        <ignore regexp=".*vendor/wm-suite/.*" />
+    </issue>
+</lint>

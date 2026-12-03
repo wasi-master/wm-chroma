@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 /** The process: one settings store and one session, made on first use. No DI, as in the other WM apps. */
 @OptIn(kotlinx.coroutines.FlowPreview::class)
-class ChromaApp : Application() {
+open class ChromaApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {

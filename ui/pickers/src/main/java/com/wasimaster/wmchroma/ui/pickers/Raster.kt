@@ -54,6 +54,8 @@ val LocalDeepColour = staticCompositionLocalOf { false }
 
 /** Linear-light extended sRGB floats (RGBA, from the engine's linear renderers) into a half-float bitmap. */
 fun linearToBitmap(floats: FloatArray, w: Int, h: Int): ImageBitmap {
+    // Half.toHalf gives the half-float's bits as a Short, which is what the buffer holds.
+    @Suppress("HalfFloat")
     val halves = ShortArray(w * h * 4) { android.util.Half.toHalf(floats[it]) }
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGBA_F16, true, ColorSpace.get(ColorSpace.Named.LINEAR_EXTENDED_SRGB))
     bmp.copyPixelsFromBuffer(java.nio.ShortBuffer.wrap(halves))

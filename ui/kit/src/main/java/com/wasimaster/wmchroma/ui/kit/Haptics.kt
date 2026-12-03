@@ -36,6 +36,8 @@ data class HapticSpec(
  * What the vibrator supports is asked once, here, not on every tick: a drag across a hue ring
  * can cross a detent every few frames, and each question is a call into the system.
  */
+// The primitives are plain numbers (see the companion), which lint cannot match to their names.
+@Suppress("WrongConstant")
 @Stable
 class Haptics(private val view: View, context: Context, private val spec: HapticSpec) {
     private val vibrator: Vibrator? = context.getSystemService(Vibrator::class.java)

@@ -97,6 +97,13 @@ android {
         abortOnError = true
         checkDependencies = true
         baseline = file("lint-baseline.xml")
+        lintConfig = file("lint.xml")
+        // values-en-rUS holds only the strings whose American spelling differs; the rest fall back
+        // to values, so lint's "not translated in en" is every other string.
+        disable += "MissingTranslation"
+        // Every activity is made again on a configuration change, so a resource read through
+        // LocalContext is never stale here.
+        warning += setOf("LocalContextGetResourceValueCall", "LocalContextConfigurationRead")
     }
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {

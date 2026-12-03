@@ -200,6 +200,8 @@ private class SliceClip {
  *
  * [handoff] is for a switch to or from another kind of area, as on the planes and the wheel.
  */
+// The shader is made only on Android 13 and on, and every use of it waits for it to be there.
+@Suppress("NewApi")
 @Composable
 fun SliceView(
     slice: Slice,

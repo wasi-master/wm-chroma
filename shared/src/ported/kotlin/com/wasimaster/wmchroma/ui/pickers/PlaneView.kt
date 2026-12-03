@@ -223,6 +223,8 @@ private fun renderPlane(k: PlaneKey, coarse: Int = 1): PlaneImage? {
  * Without a finger: TalkBack's actions step lighter, darker, more and less vivid, and zoom in
  * round the thumb; with focus, the arrow keys do the same steps, smaller, larger with Shift.
  */
+// The shader is made only on Android 13 and on, and every use of it waits for it to be there.
+@Suppress("NewApi")
 @Composable
 fun PlaneView(
     plane: Plane,
