@@ -6,7 +6,8 @@
 
 A colour picker and colour toolbox for Android, from the WM Suite. Pick a colour from anywhere,
 keep it, build palettes and themes from it, check that it reads, and take it into your code.
-No ads, no account, and no internet permission.
+No ads, no account, and no internet permission. The same app also runs on a computer and
+[in a browser](https://wmchroma.pages.dev/app/).
 
 <a href="https://github.com/wasi-master/wm-chroma/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/wasi-master/wm-chroma/ci.yml?style=flat-square&label=CI&logo=githubactions&logoColor=white" alt="CI"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later"></a>
@@ -66,17 +67,19 @@ drag it into a tool.
 
 ### Pick
 
-- **Ways to pick.** A wheel, a square, a spectrum, a grid of ready colours, or plain sliders: RGB,
-  HSL, OKLCH or CIE LCH. The Okhsv square keeps its hue as you see it, and the HCT plane lays out
-  Material's own space, tone down the side.
-- **Small steps.** Pinch a plane to zoom in. Move your finger up or down off a slider and it slows
-  to a half, a quarter, then a tenth. Tap any number to type it.
-- **Hue stops.** The hue slider pauses at colours that go with the one you started from, and at hues
-  already in your tray, then lets go a few degrees past. Where a slider's track runs past what your
+- **Ways to pick.** A wheel, a square, a spectrum, a grid of ready colours, RGB sliders, or a plane
+  in HSL, Okhsv, Okhsl, OKLCH or CIE LCH. OKLCH can also be laid out as hue by chroma or hue by
+  lightness. The Okhsv square keeps its hue as you see it, and the HCT plane lays out Material's own
+  space, tone down the side.
+- **Small steps.** Pinch a plane to zoom in. Turn on fine drag in Settings, and a slider slows to
+  a half, a quarter, then a tenth as your finger moves up or down off it. Tap any number to type it.
+- **Hue stops.** The hue slider pauses at even steps (every 30° unless you change it), at colours
+  that go with the one you started from, and at hues already in your tray, then lets go a few
+  degrees past. Where a slider's track runs past what your
   screen can show, that stretch is hatched.
 - **Before and after.** The big swatch keeps the old colour beside the new one; tap the old side to
   go back. Undo and Redo walk back through what you picked.
-- **Every detail.** Tap the swatch to copy. Hold it for each format, the nearest of about 30,000
+- **Every detail.** Tap the swatch to copy. Hold it for each format, the nearest of about 32,000
   colour names, contrast and harmonies. An Aa chip tells you how text reads in and on your colour.
 
 ### Capture
@@ -86,9 +89,10 @@ drag it into a tool.
   the torch, or freeze the frame and drop pins on it.
 - **Photo.** Choose a photo (no permission needed) and pins land on its main colours, one to eight
   of them. Drag a pin, with a loupe, to wherever you like.
-- **Screen.** Open what you want to pick from, then take a picture from the notification or a Quick
-  Settings tile. The live loupe floats over any app and reads the pixel under its crosshair as you
-  move it.
+- **Screen.** Open what you want to pick from, then take a picture from the notification or a
+  floating button. The Quick Settings tile takes one straight away, and from Android 17 it opens
+  the system eyedropper instead. The live loupe floats over any app and reads the pixel under its
+  crosshair as you move it.
 - **Wallpaper.** Your wallpaper's own colours and, from Android 12, the system palettes made from
   it, saved as a palette in one tap.
 
@@ -98,7 +102,8 @@ drag it into a tool.
   history of every colour by day and by where it came from. Deleting, reordering and contrast fixes
   can all be undone.
 - **Sharing.** A palette goes out as a link or QR code. The page at wmchroma.pages.dev shows it to
-  anyone without the app, and the colours stay in the link.
+  anyone without the app, and the colours stay in the link. Scan a palette's QR code from Import to
+  bring it in.
 - **Export** to CSS (with `oklch()` if you like), SCSS, Tailwind 3 and 4, Jetpack Compose, Android
   XML, SwiftUI, Flutter, design tokens, SVG and a plain hex list, or as ASE, ACO, GPL and Procreate
   swatch files, or a PNG or PDF sheet.
@@ -108,15 +113,16 @@ drag it into a tool.
 
 ### Lab
 
-The Lab works on your colour from Pick and the colours in your tray, or a palette you choose.
+The Lab works on your colour from Pick and the colours in your tray, or a palette you choose. Above
+its tools sits Today's palette: five colours from the day's mood, the same on every phone, with a
+strip of the days before it.
 
 | | |
 |---|---|
-| **Make** | **Generator:** whole palettes; pull down or shake for a new one, and lock the ones you like. **Harmonies:** colours that go with the base, found by turning its hue round the wheel. **Scales:** steps from 50 to 950 like Tailwind's, tints, shades, tones, or steps that each meet a contrast ratio. **Material theme:** a whole Material 3 scheme from one seed, in nine styles, light and dark, with the code. |
-| **Check** | **Contrast grid:** every pair as text on background, scored by WCAG 2 or APCA; a fix changes only lightness, so the hue stays yours. **Colour vision:** your colours as people with each common kind of colour blindness see them, and the pairs that become hard to tell apart. **Compare:** two colours side by side, how different they look in plain words, and in ΔE. **Playground:** your colours on a sample app screen. |
+| **Make** | **Generator:** whole palettes; pull down or shake for a new one, and lock the ones you like. Ramp and Path modes lay colours out by lightness or along a line across the OKLCH wheel. **Harmonies:** colours that go with the base, found by turning its hue round the wheel. **Scales:** steps from 50 to 950 like Tailwind's, tints, shades, tones, steps that each meet a contrast ratio, or twelve steps named for their job in an interface. **Chart colours:** ordered, two-sided and category palettes for charts, kept apart for colour-blind readers, and ColorBrewer's schemes. **Material theme:** a whole Material 3 scheme from one seed, in nine styles and four contrast levels, light and dark, with the code. **Code themes:** your colours as an editor and terminal theme, every text colour checked to read on the ground, for VS Code, Neovim, Helix, Zed, Sublime Text, Base16, Alacritty, Kitty, WezTerm, Ghostty, Windows Terminal, iTerm2, Termux, Xresources and foot. |
+| **Check** | **Contrast grid:** every pair as text on background, scored by WCAG 2 or APCA; a fix changes only lightness, so the hue stays yours. System builds hues that meet set contrast targets on one background, and Find partners lists colours that pass beside one you keep. **Colour vision:** your colours as people with each common kind of colour blindness see them, and the pairs that become hard to tell apart; Fix clashes pulls those pairs apart and keeps the colours you lock. **Compare:** two colours side by side, how different they look in plain words, and in ΔE. **Gamut:** OKLCH or CIE LCH cut three ways through your colour, with the edges of sRGB, Display P3 and Rec. 2020, and a 3D model to turn. |
 | **Blend** | **Gradients:** linear, radial or conic, drawn as a browser draws them, with CSS, Tailwind, Compose or SVG to copy. **Mesh:** a grid of points, each with its own colour; drag one to bend the colours round it. **Mixer:** mixes like paint, so blue and yellow make green, not grey; Match finds the parts for a colour you aim at. |
-| **Play** | **Games:** seventeen small games that train your eye, from putting hues in order to guessing the hex. Each keeps your best score. **Wallpaper:** eight kinds drawn from your colours at your screen's size, set on the home or lock screen. **Recolour a photo:** swap its main colours for yours with the shading kept, or make a gradient map, duotone or poster. |
-| **Code themes** | Your colours as an editor and terminal theme, every text colour checked to read on the ground, for VS Code, Neovim, Helix, Zed, Sublime Text, Base16, Alacritty, Kitty, WezTerm, Ghostty, Windows Terminal, iTerm2, Termux, Xresources and foot. |
+| **Try them out** | **Playground:** your colours on ten sample app screens, with text that fails marked in place. **Wallpaper:** fourteen kinds drawn from your colours at your screen's size, or at another shape and resolution, set on the home or lock screen. **Recolour a photo:** grade it in your colours, swap its main colours for yours with the shading kept, or make a gradient map, duotone or poster. **Games:** seventeen small games that train your eye, from putting hues in order to a daily hex puzzle that is the same for everyone. Each keeps your best score. |
 
 ### Around your phone
 
@@ -124,8 +130,11 @@ The Lab works on your colour from Pick and the colours in your tray, or a palett
   generator that makes a new one at a tap, and Odd one out, the game, played on the home screen.
   Tap a colour to copy it.
 - **Quick Settings tiles** to pick from the screen, read the camera, or copy the current colour.
+- **App shortcuts:** hold the icon to pick from the screen, open the camera or make a palette.
 - **From other apps:** select a colour code anywhere and "Open in WM Chroma" takes it to Pick. Text,
   pictures and palette files can be shared to the app.
+- **WM Keyboard** can type a colour by name or in your chosen formats, offer your palettes, tray and
+  recent colours, and start a screen pick. Turn it off under Settings › System.
 
 ### With Shizuku or root
 
@@ -136,6 +145,7 @@ Settings › System page.
 - Give your phone's own system colours the theme you made in the Material theme tool. Restore puts
   back exactly what was there.
 - Show the whole phone through a colour blindness filter, with a notification to turn it off.
+- Keep changing the phone colours and the filter when Shizuku is not running.
 
 [`FEATURES.md`](FEATURES.md) lists every feature, with what is built and what has been checked on a phone.
 
@@ -174,11 +184,12 @@ before Android asks.
 | Permission | Why |
 |---|---|
 | Camera | The camera colour meter and the QR scanner. Each explains and waits for your tap before asking |
-| Notifications, foreground service (screen capture) | The screen picker below Android 17 and the live loupe. Android requires a visible notification while the screen is captured, and the "Take picture" and "Stop" buttons live there |
+| Notifications, foreground service (screen capture) | The screen picker and the live loupe. Android requires a visible notification while the screen is captured, and the "Take picture" and "Stop" buttons live there |
 | Display over other apps | The live loupe, which floats over whatever app is open. Granted in system settings when you first start the loupe |
 | Vibrate | Small taps as the hue slider crosses a mark, at the edge of what hex can hold, and on confirmations |
 | Set wallpaper | The wallpaper maker, the mesh tool and Recolour set your wallpaper, only when you tap Set as wallpaper. Android grants it at install and never asks |
 | Write secure settings | Never granted on install. Only the System page grants it, through Shizuku or root, for phone colours and the whole-phone filter |
+| Shizuku | Asked for only when you turn on Shizuku on the System page |
 
 Android's backup, which on most phones keeps app data in a Google account, is off for WM Chroma
 until you turn on "Include in Android's backup" under Settings › Library. With it on, the library
@@ -188,12 +199,21 @@ the phone that restores them.
 CameraX's video module asks for network state through media3. The manifest removes it, since Chroma
 never records or streams.
 
+The desktop app has no network code. The web app loads its own files from wmchroma.pages.dev and
+nothing else; a content security policy blocks every other address. It then keeps working offline,
+and its palettes stay in the browser's storage, so clearing the site's data deletes them.
+
 ## Install
 
 WM Chroma is at 0.1.0 and has no packaged release yet. Until the first one, [build it from
 source](#build-it-yourself). Release APKs will be on the
 [GitHub releases page](https://github.com/wasi-master/wm-chroma/releases), and Google Play and
 F-Droid listings will follow. F-Droid will list it as WM Color Picker.
+
+The web app needs no install: open [wmchroma.pages.dev/app](https://wmchroma.pages.dev/app/) in a
+browser. The desktop app for macOS, Windows and Linux has no download yet; run it from source with
+`./gradlew :desktop:run`. Both lack the phone-only parts: the camera, widgets, tiles, the live loupe
+and the Shizuku features.
 
 Needs Android 8.0 or later. On a phone with a wide-colour screen the picker shows Display P3, with
 the edge of ordinary sRGB drawn on top.
@@ -252,8 +272,14 @@ git submodule update --init
 ```
 
 `fast` is the release build without R8, signed with the family key when `local.properties` names
-it. `unitTests` runs every test, including the screenshot stills written to
-`app/build/outputs/roborazzi`.
+it. `unitTests` runs the tests of the phone app and the core modules, including the screenshot
+stills written to `app/build/outputs/roborazzi`. The desktop and web apps' tests run with
+`./gradlew :shared:desktopTest :desktop:test`.
+
+The desktop and web apps are part of the build by default, so the first build downloads Node.js
+for the web target. Add `-Pwm.kmp.targets=jvm` to leave them out, as the F-Droid recipe does.
+`./gradlew :desktop:run` starts the desktop app. [`MULTIPLATFORM.md`](MULTIPLATFORM.md) covers
+both apps: building and packaging them, where they keep their data, and what only the phone can do.
 
 A few stills are compared with the pictures in `app/src/test/goldens`. After a change you meant,
 record them again with
@@ -295,8 +321,12 @@ The first renders the app's screens to `app/build/play-shots/`; the second frame
 | `prefs/` | The settings registry |
 | `ui/kit/`, `ui/pickers/` | Theme, motion, vibration, swatches, the picker planes and sliders |
 | `app/` | Screens, navigation, widgets, tiles |
+| `shared/` | The desktop and web apps' screens, copied from `app/` by `shared/tools/port_ui.py` |
+| `desktop/` | The desktop app: window, menus, file dialogs, screen capture and installers |
+| `web/` | The web app: the page, sql.js storage, the service worker and the script that assembles the site |
+| `site/` | wmchroma.pages.dev: the homepage, the shared-palette page and the privacy page |
 | `vendor/wm-suite/` | The suite's shared theme, settings screens and icons (git submodule) |
-| `tools/` | Generators for the launcher icon, the colour-name table, the widget previews and the American spellings |
+| `tools/` | Generators for the launcher icon, the colour-name tables, the widget previews and the American spellings, and the font subsetter |
 | `play/` | `slides.py`, which draws the store art |
 | `fastlane/` | Store listings: `metadata/` is F-Droid's, `play/metadata/` is Google Play's |
 | `packaging/fdroid/` | The F-Droid build recipe |
@@ -325,6 +355,8 @@ worth a look.
 - material-color-utilities (Apache 2.0) for Material colour.
 - ZXing (Apache 2.0) for reading QR codes.
 - Material Symbols (Apache 2.0) for icons, and Simple Icons (CC0) for the export formats' marks.
+- Inter and Manrope (SIL Open Font License) for the phone app's text.
+- [sql.js](https://github.com/sql-js/sql.js) (MIT) for the web app's database.
 
 ## License
 
