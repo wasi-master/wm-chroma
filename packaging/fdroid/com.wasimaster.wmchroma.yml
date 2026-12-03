@@ -1,13 +1,16 @@
 Categories:
-  - Graphics
   - Development
+  - Graphics
 License: MIT
 AuthorName: Wasi Master
+AuthorWebSite: https://github.com/wasi-master
+WebSite: https://wmchroma.pages.dev
 SourceCode: https://github.com/wasi-master/wm-chroma
 IssueTracker: https://github.com/wasi-master/wm-chroma/issues
+Changelog: https://github.com/wasi-master/wm-chroma/releases
 
-AutoName: WM Chroma
 Name: WM Color Picker
+AutoName: WM Chroma
 
 RepoType: git
 Repo: https://github.com/wasi-master/wm-chroma.git
@@ -15,15 +18,18 @@ Repo: https://github.com/wasi-master/wm-chroma.git
 Builds:
   - versionName: 0.1.0
     versionCode: 1
-    commit: v0.1.0
+    commit: 91567159adfa261197d5fecae24a0abd8107d4a0
     subdir: app
     submodules: true
     gradle:
       - yes
+    prebuild: sed -i -e '/org.gradle.toolchains.foojay-resolver-convention/d' ../settings.gradle.kts
+    scanignore:
+      - app/src/main/assets/colornames.bin
     gradleprops:
       - wm.kmp.targets=jvm
 
-AutoUpdateMode: Version v%v
-UpdateCheckMode: Tags ^v.*$
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
 CurrentVersion: 0.1.0
 CurrentVersionCode: 1
