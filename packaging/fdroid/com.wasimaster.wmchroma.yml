@@ -9,11 +9,11 @@ SourceCode: https://github.com/wasi-master/wm-chroma
 IssueTracker: https://github.com/wasi-master/wm-chroma/issues
 Changelog: https://github.com/wasi-master/wm-chroma/releases
 
-Name: WM Color Picker
 AutoName: WM Chroma
 
 RepoType: git
 Repo: https://github.com/wasi-master/wm-chroma.git
+Binaries: https://github.com/wasi-master/wm-chroma/releases/download/v%v/wm-chroma-v%v.apk
 
 Builds:
   - versionName: 0.1.0
@@ -28,6 +28,8 @@ Builds:
       - app/src/main/assets/colornames.bin
     gradleprops:
       - wm.kmp.targets=jvm
+
+AllowedAPKSigningKeys: d6c1f30a6116d33e4e778b372f335faa91dad35f657a84e4e7077b29641e7cad
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
