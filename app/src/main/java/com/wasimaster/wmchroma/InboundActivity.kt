@@ -83,7 +83,7 @@ class InboundActivity : ComponentActivity() {
             found.size == 1 -> {
                 val c = found.first()
                 record(c)
-                open(MainActivity.EXTRA_EDIT, Formats.Oklch.write(c))
+                open(MainActivity.EXTRA_EDIT, com.wasimaster.wmchroma.data.ColourText.encode(c))
             }
             else -> lifecycleScope.launch {
                 val id = withContext(Dispatchers.IO) { Wiring.store(this@InboundActivity).createPalette(getString(R.string.palette_from_text), found.take(200)) }

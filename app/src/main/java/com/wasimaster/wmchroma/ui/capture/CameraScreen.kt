@@ -143,6 +143,14 @@ fun CameraScreen(onBack: () -> Unit, openPick: () -> Unit) {
     }
 }
 
+/** A copy of [frame] balanced to the white card, as the live reading is. */
+private fun whiteBalanced(frame: Bitmap, gains: DoubleArray): Bitmap {
+    val px = IntArray(frame.width * frame.height)
+    frame.getPixels(px, 0, frame.width, 0, 0, frame.width, frame.height)
+    CameraMaths.balance(px, gains)
+    return Bitmap.createBitmap(px, frame.width, frame.height, Bitmap.Config.ARGB_8888)
+}
+
 @Composable
 private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered: () -> Unit) {
     val host = LocalHost.current
@@ -175,7 +183,8 @@ private fun Meter(onFrozen: (Bitmap) -> Unit, openPick: () -> Unit, onDelivered:
         ColourMeter(
             window = { window },
             onReading = { lin -> main.execute { current.add(lin); reading = current.mean(); steady = current.steadiness(); held = current.readings() } },
-            onFrozen = { b -> main.execute { onFrozen(b) } },
+            // The pins read the picture itself, so the white card's balance goes into it.
+            onFrozen = { b -> val picture = gains?.let { whiteBalanced(b, it) } ?: b; main.execute { onFrozen(picture) } },
             onSample = { s -> main.execute { sample = s } },
             onBackdrop = { ys -> main.execute { lightStart = stillLight(lightStart, ys.getOrElse(0) { -1.0 }); lightEnd = stillLight(lightEnd, ys.getOrElse(1) { -1.0 }) } },
         )

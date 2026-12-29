@@ -46,8 +46,8 @@
     </plurals>
     <string name="loupe_started">Live loupe is on. Stop it from its notification</string>
     <plurals name="snap_countdown">
-        <item quantity="one">The picture is taken in %1$d second</item>
-        <item quantity="other">The picture is taken in %1$d seconds</item>
+        <item quantity="one">The picture is taken in %1$d second. Then open WM Chroma to pick from it</item>
+        <item quantity="other">The picture is taken in %1$d seconds. Then open WM Chroma to pick from it</item>
     </plurals>
     <string name="snap_taken">Screen picture taken. Open WM Chroma to pick from it</string>
 

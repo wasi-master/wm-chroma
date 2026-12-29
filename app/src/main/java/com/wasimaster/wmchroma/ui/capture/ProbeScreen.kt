@@ -68,7 +68,6 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PhotoLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import com.wasimaster.wmchroma.ui.kit.Corners
 
 /** Reads a picture at no more than [maxSide] pixels on its long side, as a software bitmap. */
@@ -232,17 +231,7 @@ fun ProbeBody(bitmap: Bitmap, source: Source, autoFind: Boolean, onDelivered: ()
         val cs = state.colours
         SaveToPaletteDialog(cs, kind = if (source == Source.PHOTO) Kind.IMAGE else Kind.PALETTE, onCreated = { id ->
             cs.forEach { host.remember(it, source) }
-            if (host.prefs[S.keepPhotos]) keepPhoto(context, bitmap, id)?.let { path -> host.store.setExtra(id, "{\"photo\":\"$path\"}") }
+            if (host.prefs[S.keepPhotos]) com.wasimaster.wmchroma.system.KeptPhotos.keep(context, host.store, bitmap, source, id)
         }) { saving = false }
     }
 }
-
-/** Keeps a small copy of the picture with the palette made from it, in the app's own files. */
-private fun keepPhoto(context: Context, bitmap: Bitmap, paletteId: Long): String? = runCatching {
-    val dir = File(context.filesDir, "photos").apply { mkdirs() }
-    val f = File(dir, "$paletteId.jpg")
-    val k = 1024f / maxOf(bitmap.width, bitmap.height)
-    val small = if (k < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * k).toInt(), (bitmap.height * k).toInt(), true) else bitmap
-    f.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-    f.name
-}.getOrNull()

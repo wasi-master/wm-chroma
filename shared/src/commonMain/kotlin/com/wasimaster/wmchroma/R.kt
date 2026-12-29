@@ -2394,6 +2394,7 @@ object R {
         const val bubble_no_overlay = 2387
         const val export_not_made = 2388
         const val export_png_first_n = 2389
+        const val export_procreate_first_n = 2390
     }
 
     object plurals {

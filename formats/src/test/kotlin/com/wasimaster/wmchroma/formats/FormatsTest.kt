@@ -117,6 +117,28 @@ class FormatsTest {
         for (f in CodeFormat.entries) assertTrue(f.id, CodeExport.write(f, sample).isNotBlank())
     }
 
+    private fun named(palette: String, vararg names: String) = PaletteFile(palette, names.map { Entry(it, Parse.colour("#ff0000")!!) })
+
+    @Test fun numberedNamesNeverMeetOneAnother() {
+        val p = named("P", "New", "New", "New 2", "New 2", "new")
+        for (style in listOf(CodeExport::kebab, CodeExport::snake, CodeExport::camel, CodeExport::pascal)) {
+            val names = CodeExport.names(p, style)
+            assertEquals("$names", names.size, names.toSet().size)
+        }
+    }
+
+    @Test fun codeNamesCanBeCompiled() {
+        val p = named("90s neon", "New", "Default", "Color")
+        assertTrue(CodeExport.write(CodeFormat.COMPOSE, p).contains("object Palette90sNeon {"))
+        assertTrue(CodeExport.write(CodeFormat.COMPOSE, p).contains("val ColorColor = Color("))
+        assertTrue(CodeExport.write(CodeFormat.FLUTTER, p).contains("class Palette90sNeon {"))
+        assertTrue(CodeExport.write(CodeFormat.FLUTTER, p).contains("Color newColor = "))
+        assertTrue(CodeExport.write(CodeFormat.SWIFTUI, p).contains("static let defaultColor = "))
+        assertTrue(CodeExport.write(CodeFormat.ANDROID_XML, p).contains("name=\"new_color\""))
+        assertTrue(CodeExport.write(CodeFormat.SCSS, p).contains("\$palette-90s-neon: ("))
+        assertTrue(CodeExport.write(CodeFormat.COMPOSE, named("Color", "Red")).contains("object PaletteColor {"))
+    }
+
     @Test fun themeCodeHasEveryRole() {
         val seed = 0xFF6750A4.toInt()
         val light = M3.scheme(seed); val dark = M3.scheme(seed, dark = true)

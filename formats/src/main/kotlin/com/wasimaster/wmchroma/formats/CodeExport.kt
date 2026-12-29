@@ -39,16 +39,38 @@ object CodeExport {
     fun camel(name: String) = words(name).mapIndexed { i, w -> if (i == 0) w else w.replaceFirstChar { it.uppercase() } }.joinToString("")
     fun pascal(name: String) = words(name).joinToString("") { w -> w.replaceFirstChar { it.uppercase() } }
 
-    /** Identifiers for each entry in [style], numbered where blank and suffixed where repeated. */
-    fun names(p: PaletteFile, style: (String) -> String, prefix: String = "color"): List<String> {
-        val seen = HashMap<String, Int>()
+    /** Words a colour cannot be called in Swift, Dart or Java, the last of which Android's resource names must fit. */
+    private val KEYWORDS = (
+        "abstract as assert associatedtype boolean break byte case catch char class const continue default defer deinit do double else enum extends extension " +
+            "fallthrough false fileprivate final finally float for func goto guard if implements import in init inout instanceof int interface internal is let long " +
+            "native new nil null open operator package precedencegroup private protected protocol public repeat rethrow rethrows return self short static strictfp " +
+            "struct subscript super switch synchronized this throw throws transient true try typealias var void volatile where while with"
+        ).split(' ').toSet()
+
+    /** In Kotlin a colour called Color would hide the class that makes it. */
+    private val COMPOSE_TAKEN = setOf("Color")
+
+    /** The palette's name for a class or an object, with [fallback] before it when it cannot stand alone. */
+    fun typeName(name: String, fallback: String): String {
+        val n = pascal(name)
+        return if (n.isEmpty() || n.first().isDigit() || n in COMPOSE_TAKEN) fallback + n else n
+    }
+
+    /** Identifiers for each entry in [style], numbered where blank, suffixed where repeated and kept off the [taken] words. */
+    fun names(p: PaletteFile, style: (String) -> String, prefix: String = "color", taken: Set<String> = emptySet()): List<String> {
+        val used = HashSet<String>()
+        val counts = HashMap<String, Int>()
         val sep = style("a b").let { if (it.contains('-')) "-" else if (it.contains('_')) "_" else "" }
         return p.entries.mapIndexed { i, e ->
             var n = style(e.name).ifEmpty { style("$prefix ${i + 1}") }
             if (n.first().isDigit()) n = style("$prefix $n")
-            val k = (seen[n] ?: 0) + 1
-            seen[n] = k
-            if (k > 1) "$n$sep$k" else n
+            if (n in taken) n = style("$n $prefix")
+            // Counted on past any number another colour already has: New, New and New 2 are three names.
+            var k = counts[n] ?: 1
+            var out = n
+            while (!used.add(out)) out = "$n$sep${++k}"
+            counts[n] = k
+            out
         }
     }
 
@@ -85,7 +107,7 @@ object CodeExport {
         }
         CodeFormat.SCSS -> buildString {
             names(p, ::kebab).zip(p.entries).forEach { (n, e) -> append("\$$n: ${hex(e.colour)};\n") }
-            append("\n\$${kebab(p.name).ifEmpty { "palette" }}: (\n")
+            append("\n\$${kebab(p.name).let { if (it.isEmpty()) "palette" else if (it.first().isDigit()) "palette-$it" else it }}: (\n")
             names(p, ::kebab).zip(p.entries).forEach { (n, e) -> append("  \"$n\": ${hex(e.colour)},\n") }
             append(");\n")
         }
@@ -103,18 +125,18 @@ object CodeExport {
         }
         CodeFormat.COMPOSE -> buildString {
             append("import androidx.compose.ui.graphics.Color\n\n")
-            append("object ${pascal(p.name).ifEmpty { "Palette" }} {\n")
-            names(p, ::pascal).zip(p.entries).forEach { (n, e) -> append("    val $n = Color(0x${argbHex(e.colour)})\n") }
+            append("object ${typeName(p.name, "Palette")} {\n")
+            names(p, ::pascal, taken = COMPOSE_TAKEN).zip(p.entries).forEach { (n, e) -> append("    val $n = Color(0x${argbHex(e.colour)})\n") }
             append("}\n")
         }
         CodeFormat.ANDROID_XML -> buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
-            names(p, ::snake).zip(p.entries).forEach { (n, e) -> append("    <color name=\"$n\">#${argbHex(e.colour)}</color>\n") }
+            names(p, ::snake, taken = KEYWORDS).zip(p.entries).forEach { (n, e) -> append("    <color name=\"$n\">#${argbHex(e.colour)}</color>\n") }
             append("</resources>\n")
         }
         CodeFormat.SWIFTUI -> buildString {
             append("import SwiftUI\n\nextension Color {\n")
-            names(p, ::camel).zip(p.entries).forEach { (n, e) ->
+            names(p, ::camel, taken = KEYWORDS).zip(p.entries).forEach { (n, e) ->
                 val wideOne = wide(e.colour)
                 val s = e.colour.mapped(if (wideOne) Gamut.DISPLAY_P3 else Gamut.SRGB).to(if (wideOne) Space.DISPLAY_P3 else Space.SRGB)
                 val space = if (wideOne) ".displayP3" else ".sRGB"
@@ -123,8 +145,8 @@ object CodeExport {
             append("}\n")
         }
         CodeFormat.FLUTTER -> buildString {
-            append("import 'package:flutter/material.dart';\n\nclass ${pascal(p.name).ifEmpty { "Palette" }} {\n")
-            names(p, ::camel).zip(p.entries).forEach { (n, e) -> append("  static const Color $n = Color(0x${argbHex(e.colour)});\n") }
+            append("import 'package:flutter/material.dart';\n\nclass ${typeName(p.name, "Palette")} {\n")
+            names(p, ::camel, taken = KEYWORDS).zip(p.entries).forEach { (n, e) -> append("  static const Color $n = Color(0x${argbHex(e.colour)});\n") }
             append("}\n")
         }
         CodeFormat.TOKENS -> Json.write(mapOf(camel(p.name).ifEmpty { "palette" } to LinkedHashMap<String, Any?>().also { m ->

@@ -79,6 +79,20 @@ private fun reasonText(r: Reason): String = stringResource(
 )
 
 /**
+ * What the import screen found and is showing, before anything is saved. It can be a whole
+ * library, too much for saved state, so it is held here and the screen saves only [key]: turned,
+ * the screen finds its preview again, and a new visit starts empty.
+ */
+private class ImportPreview(val key: Long) {
+    val found = mutableStateListOf<PaletteFile>()
+    val chosen = mutableStateListOf<Boolean>()
+    var backup by mutableStateOf<Backup.Data?>(null)
+    var problem by mutableStateOf<Reason?>(null)
+}
+
+private var lastPreview: ImportPreview? = null
+
+/**
  * Brings palettes in from files (ASE, ACO, GPL, Procreate, tokens, CSS, text), pasted text,
  * share codes and QR codes, and backs the library up and restores it.
  */
@@ -88,11 +102,13 @@ fun ImportScreen(open: (String) -> Unit, onBack: () -> Unit) {
     val haptics = rememberHaptics()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val found = remember { mutableStateListOf<PaletteFile>() }
-    val chosen = remember { mutableStateListOf<Boolean>() }
-    var backup by remember { mutableStateOf<Backup.Data?>(null) }
-    var withSettings by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<Reason?>(null) }
+    val previewKey = rememberSaveable { kotlin.random.Random.nextLong() }
+    val preview = remember { lastPreview?.takeIf { it.key == previewKey } ?: ImportPreview(previewKey).also { lastPreview = it } }
+    val found = preview.found
+    val chosen = preview.chosen
+    var backup by preview::backup
+    var withSettings by rememberSaveable { mutableStateOf(false) }
+    var problem by preview::problem
     var text by rememberSaveable { mutableStateOf("") }
     var asReference by rememberSaveable { mutableStateOf(false) }
     val pendingFile by Wiring.pendingFile.collectAsState()

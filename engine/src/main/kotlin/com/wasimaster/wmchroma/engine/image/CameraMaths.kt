@@ -150,6 +150,15 @@ object CameraMaths {
         return g
     }
 
+    /** Balances a whole picture's ARGB pixels in place, each to the colour [colour] gives its reading with [gains]. */
+    fun balance(argb: IntArray, gains: DoubleArray) {
+        val to = Array(3) { c -> IntArray(256) { v -> encode(toLinear[v] * gains[c], 0.0, 0.0) shr 16 and 0xFF } }
+        for (i in argb.indices) {
+            val p = argb[i]
+            argb[i] = (p and 0xFF000000.toInt()) or (to[0][p shr 16 and 0xFF] shl 16) or (to[1][p shr 8 and 0xFF] shl 8) or to[2][p and 0xFF]
+        }
+    }
+
     /** A linear reading as a colour, with [gains] applied when the reading is balanced. */
     fun colour(linear: DoubleArray, gains: DoubleArray? = null): Colour {
         val l = if (gains == null) linear else DoubleArray(3) { linear[it] * gains[it] }

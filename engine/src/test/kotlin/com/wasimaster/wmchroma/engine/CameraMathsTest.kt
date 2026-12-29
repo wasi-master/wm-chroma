@@ -39,6 +39,16 @@ class CameraMathsTest {
         assertEquals("#336699", Formats.Hex.write(c))
     }
 
+    @Test fun aBalancedPictureReadsAsTheBalancedReading() {
+        val gains = CameraMaths.whiteGains(doubleArrayOf(0.80, 0.70, 0.50))!!
+        for (p in listOf(0xFFC8B496, 0xFF336699, 0xFF000000, 0xFFFFFFFF).map { it.toInt() }) {
+            val px = intArrayOf(p)
+            val live = CameraMaths.colour(CameraMaths.windowMean(px, 1, 1, 0, 0, 1), gains)
+            CameraMaths.balance(px, gains)
+            assertEquals(Formats.Hex.write(live), Formats.Hex.write(Colour.fromArgb(px[0])))
+        }
+    }
+
     @Test fun whiteCardNeutralises() {
         val warmWhite = doubleArrayOf(0.80, 0.70, 0.50)
         val g = CameraMaths.whiteGains(warmWhite)!!

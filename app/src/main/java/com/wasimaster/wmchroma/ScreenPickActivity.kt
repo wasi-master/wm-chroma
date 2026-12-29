@@ -23,7 +23,6 @@ import com.wasimaster.wmchroma.capture.Snapshots
 import com.wasimaster.wmchroma.data.Source
 import com.wasimaster.wmchroma.engine.Colour
 import com.wasimaster.wmchroma.engine.Space
-import com.wasimaster.wmchroma.engine.format.Formats
 import com.wasimaster.wmchroma.settings.S
 import com.wasimaster.wmchroma.shell.ScreenCap
 import com.wasimaster.wmchroma.shell.ShellAccess
@@ -62,13 +61,14 @@ class ScreenPickActivity : ComponentActivity() {
         val grab = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ScreenSnapService.grabIntent = grab
         // With the button as the cue, the notification Android needs during a screen share stays quiet.
-        ScreenSnapService.start(this, r.resultCode, r.data!!, wait, loud = trigger != "button")
+        val button = trigger == "button" && ScreenBubble.allowed(this)
+        ScreenSnapService.start(this, r.resultCode, r.data!!, wait, loud = !button)
         if (wait) {
             // The service's notification stays (Android shows one for any screen share); the
             // button floats beside it when chosen.
-            if (trigger == "button") ScreenBubble.show(this, grab) { ctx ->
+            if (button) ScreenBubble.show(this, grab) { ctx ->
                 runCatching { ctx.startService(Intent(ctx, ScreenSnapService::class.java).setAction(ScreenSnapService.ACTION_CANCEL)) }
-            }
+            } else if (!canNotify()) sayCountdown()
             // Step aside so the person can open what they want to pick from.
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
@@ -87,7 +87,7 @@ class ScreenPickActivity : ComponentActivity() {
             // When a Lab tool asked for this colour it goes there (via the edit link below), not to Pick.
             if (com.wasimaster.wmchroma.ui.lastHost?.collecting == null) Wiring.session(this).commit(c)
             Wiring.store(this).let { store -> Wiring.io.launch { runCatching { store.addHistory(c, Source.SCREEN, "", 0L, Wiring.prefs(this@ScreenPickActivity)[S.historyLimit]) } } }
-            open(MainActivity.EXTRA_EDIT, Formats.Oklch.write(c))
+            open(MainActivity.EXTRA_EDIT, com.wasimaster.wmchroma.data.ColourText.encode(c))
         } else {
             finish()
         }
@@ -353,11 +353,10 @@ class ScreenPickActivity : ComponentActivity() {
      */
     private fun waitForShellTake() {
         val take = Intent(this, ScreenPickActivity::class.java).setAction(ACTION_SHELL_TAKE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val canNotify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         // Nothing to stop on a hold: no screen share is running while the shell waits.
         if (trigger == "button" && ScreenBubble.show(this, take) { }) {
             // The button is the cue; no notification beside it.
-        } else if (canNotify) {
+        } else if (canNotify()) {
             val nm = getSystemService(android.app.NotificationManager::class.java)
             nm.createNotificationChannel(android.app.NotificationChannel(SHELL_CHANNEL, getString(R.string.shell_snap_channel), android.app.NotificationManager.IMPORTANCE_HIGH))
             val pi = android.app.PendingIntent.getActivity(this, 3, take, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
@@ -373,11 +372,9 @@ class ScreenPickActivity : ComponentActivity() {
             nm.notify(SHELL_NOTE_ID, note)
         } else {
             val app = applicationContext
-            val seconds = (COUNTDOWN_MS / 1000).toInt()
-            // Without a notification the countdown is the only cue, so it is said as well as shown.
-            Toast.makeText(this, resources.getQuantityString(R.plurals.snap_countdown, seconds, seconds), Toast.LENGTH_LONG).show()
+            sayCountdown()
             Wiring.io.launch {
-                delay(COUNTDOWN_MS)
+                delay(ScreenSnapService.COUNTDOWN_MS)
                 val b = ScreenCap.take(app)?.takeUnless { ScreenCap.blank(it) }
                 if (b != null) {
                     // The app opens it when it is next shown; see ChromaApp.
@@ -391,6 +388,18 @@ class ScreenPickActivity : ComponentActivity() {
         }
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
+    }
+
+    private fun canNotify() = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Says when the picture will be taken and what to do after. Without notifications this is the
+     * only cue, and it has to come before this screen steps aside: Android drops the toasts of an
+     * app that is in the background with its notifications off.
+     */
+    private fun sayCountdown() {
+        val seconds = (ScreenSnapService.COUNTDOWN_MS / 1000).toInt()
+        Toast.makeText(this, resources.getQuantityString(R.plurals.snap_countdown, seconds, seconds), Toast.LENGTH_LONG).show()
     }
 
     private fun awaitSnapshot() {
@@ -440,7 +449,6 @@ class ScreenPickActivity : ComponentActivity() {
         private const val SHADE_SETTLE_MS = 450L
         /** The notification shade closing after the notification is tapped. */
         private const val NOTIFICATION_SETTLE_MS = 700L
-        private const val COUNTDOWN_MS = 6000L
         private const val WAIT_LIMIT_MS = 5 * 60_000L
         // Android 17's system eyedropper, named by value so the app builds against any SDK.
         private const val ACTION_EYE_DROPPER = "android.intent.action.OPEN_EYE_DROPPER"

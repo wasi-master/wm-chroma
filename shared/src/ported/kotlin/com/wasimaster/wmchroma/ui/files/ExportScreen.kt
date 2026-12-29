@@ -175,11 +175,18 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
     val saver = rememberSaver { ok -> host.say(if (ok) saved else failed) }
     val notMade = stringResource(R.string.export_not_made)
     val pngCut = stringResource(R.string.export_png_first_n, PNG_MOST)
+    val procreateCut = stringResource(R.string.export_procreate_first_n, PaletteFiles.PROCREATE_MOST)
     ToolScaffold(stringResource(R.string.export_title), onBack) {
         if (p == null) return@ToolScaffold
         val code = (target as? Target.Code)?.let { remember(p, it.f) { CodeExport.write(it.f, p) } }
         val cut = target == Target.Png && p.entries.size > PNG_MOST
         val sheet = if (cut) p.copy(entries = p.entries.take(PNG_MOST)) else p
+        // What will be left out, if anything, said before the file goes.
+        val leftOut = when {
+            cut -> pngCut
+            (target as? Target.File)?.f == FileFormat.PROCREATE && p.entries.size > PaletteFiles.PROCREATE_MOST -> procreateCut
+            else -> null
+        }
         fun file(): OutFile {
             val base = CodeExport.kebab(p.name).ifEmpty { "palette" }
             return when (val t = target) {
@@ -200,7 +207,7 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
         // The file is made off the main thread: a long PDF takes a while, and a picture too large
         // to allocate fails here, said so, instead of taking the app down.
         fun handOver(to: (OutFile) -> Unit) {
-            if (cut) host.say(pngCut)
+            leftOut?.let { host.say(it) }
             host.scope.launch {
                 val f = withContext(Dispatchers.Default) { runCatching { file() }.getOrNull() }
                 if (f == null) host.say(notMade) else to(f)
@@ -250,7 +257,7 @@ fun ExportScreen(paletteId: Long?, onBack: () -> Unit) {
                     }
                     target == Target.Png || target == Target.Pdf -> SheetPreview(sheet, pdf = target == Target.Pdf)
                     else -> Text(
-                        stringResource(R.string.export_file_sum),
+                        listOfNotNull(stringResource(R.string.export_file_sum), leftOut).joinToString("\n\n"),
                         Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

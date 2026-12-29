@@ -2,6 +2,9 @@ package com.wasimaster.wmchroma
 
 import android.content.Intent
 import android.net.Uri
+import com.wasimaster.wmchroma.data.ColourText
+import com.wasimaster.wmchroma.engine.Colour
+import com.wasimaster.wmchroma.engine.Gamut
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,7 +36,14 @@ class InboundActivityTest {
     @Test fun oneColourInSelectedTextOpensInTheEditor() {
         val out = send(selected("the brand is #ff5500 here"))!!
         assertEquals(MainActivity::class.java.name, out.component?.className)
-        assertTrue(out.getStringExtra(MainActivity.EXTRA_EDIT)!!.startsWith("oklch("))
+        assertEquals(Colour.srgb(1.0, 0x55 / 255.0, 0.0), ColourText.decode(out.getStringExtra(MainActivity.EXTRA_EDIT)!!))
+    }
+
+    @Test fun aPrimaryStaysInsideSrgbOnTheWay() {
+        for (hex in listOf("#ff0000", "#00ff00", "#0000ff")) {
+            val c = ColourText.decode(send(selected(hex))!!.getStringExtra(MainActivity.EXTRA_EDIT)!!)!!
+            assertEquals(hex, Gamut.SRGB, com.wasimaster.wmchroma.ui.common.fits(c))
+        }
     }
 
     @Test fun textWithNoColourGoesNowhere() {

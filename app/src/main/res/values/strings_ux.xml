@@ -340,4 +340,5 @@
     <string name="bubble_no_overlay">Not allowed to display over other apps, so this pick uses the notification.</string>
     <string name="export_not_made">That file could not be made</string>
     <string name="export_png_first_n">Only the first %1$d fit in the picture. The PDF holds them all.</string>
+    <string name="export_procreate_first_n">A Procreate palette holds %1$d colours, so only the first %1$d go in the file.</string>
 </resources>

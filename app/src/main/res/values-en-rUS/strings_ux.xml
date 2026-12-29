@@ -94,4 +94,5 @@
     <string name="trigger_body">Open the app or page you want a color from, then take the picture.</string>
     <string name="trigger_tile_how_manual">Open Quick Settings, tap the pencil and drag Pick color in. Then open what you want a color from and tap the tile.</string>
     <string name="trigger_tile_how">Open what you want a color from, then tap Pick color in Quick Settings.</string>
+    <string name="export_procreate_first_n">A Procreate palette holds %1$d colors, so only the first %1$d go in the file.</string>
 </resources>

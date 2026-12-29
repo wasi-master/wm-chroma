@@ -150,9 +150,10 @@ class ScreenSnapService : Service() {
         }, handler)
         display = p.createVirtualDisplay("chroma-snap", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler)
         if (waiting) {
-            // Without a way to tap the notification, take the picture after a countdown.
+            // Without a way to tap the notification, take the picture after a countdown. A floating
+            // button needs none: the picture waits for its tap.
             val canNotify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!canNotify) handler.postDelayed({ if (current()) { waiting = false; grab() } }, COUNTDOWN_MS)
+            if (!canNotify && loud) handler.postDelayed({ if (current()) { waiting = false; grab() } }, COUNTDOWN_MS)
             handler.postDelayed({ if (!done && current()) finish(Snap.Failed) }, WAIT_LIMIT_MS)
         } else {
             // A still screen sends no new frames, so look at the newest one once the wait is over.
@@ -248,7 +249,8 @@ class ScreenSnapService : Service() {
         private const val SETTLE_MS = 450L
         private const val TIMEOUT_MS = 4000L
         private const val GRAB_DELAY_MS = 650L
-        private const val COUNTDOWN_MS = 6000L
+        /** How long a waiting snapshot with nothing to tap gives the person before it is taken. */
+        const val COUNTDOWN_MS = 6000L
         private const val WAIT_LIMIT_MS = 5 * 60_000L
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"

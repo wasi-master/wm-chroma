@@ -238,8 +238,12 @@ object PaletteFiles {
         return ok(out)
     }
 
+    /** The most colours a Procreate palette holds. */
+    const val PROCREATE_MOST = 30
+
+    /** Writes the first [PROCREATE_MOST] colours; whoever calls this says so when there are more. */
     fun writeProcreate(p: PaletteFile): ByteArray {
-        val swatches = p.entries.take(30).map { e ->
+        val swatches = p.entries.take(PROCREATE_MOST).map { e ->
             val hsv = e.colour.mapped().to(Space.HSV)
             mapOf("hue" to (if (hsv.c1.isNaN()) 0.0 else hsv.c1 / 360.0), "saturation" to hsv.c2, "brightness" to hsv.c3, "alpha" to 1, "origin" to 1, "colorSpace" to 0, "colorModel" to 0, "brightnessAppPerceptual" to 1)
         }

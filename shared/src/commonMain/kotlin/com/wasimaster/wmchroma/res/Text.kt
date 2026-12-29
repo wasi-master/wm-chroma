@@ -343,7 +343,7 @@ private fun textStringsCapture() = arrayOf(
     "No screen picture yet.",
     "That screen is protected, so Android shows it as black",
     "The screen picture did not come through",
-    "The camera reads colours from the world. Pictures stay on the phone and are never saved unless you freeze one.",
+    "The camera reads colours from the world. Pictures stay on the phone and are never saved.",
     "Allow camera",
     "Ask again",
     "Frozen frame",
@@ -1754,7 +1754,7 @@ private fun textStringsSettings() = arrayOf(
     "Light on when the camera opens",
     "Colours from a photo",
     "Keep photos with their palette",
-    "So the pins can be moved later. Photos stay in the app's own storage.",
+    "A small copy in the app's own storage, removed after its palette is deleted. Pictures of the screen are never kept.",
     "Add picks to history",
     "Order colours by",
     "History keeps",
@@ -2452,6 +2452,7 @@ private fun textStringsUx() = arrayOf(
     "Not allowed to display over other apps, so this pick uses the notification.",
     "That file could not be made",
     "Only the first %1\$d fit in the picture. The PDF holds them all.",
+    "A Procreate palette holds %1\$d colours, so only the first %1\$d go in the file.",
 )
 
 private fun usStrings(to: Array<String>) {
@@ -2513,7 +2514,7 @@ private fun usStringsCapture(to: Array<String>) {
     to[312] = "Copy color"
     to[317] = "No color found in that text"
     to[320] = "Choose a photo to find its colors."
-    to[332] = "The camera reads colors from the world. Pictures stay on the phone and are never saved unless you freeze one."
+    to[332] = "The camera reads colors from the world. Pictures stay on the phone and are never saved."
 }
 
 private fun usStringsChart(to: Array<String>) {
@@ -3040,6 +3041,7 @@ private fun usStringsUx(to: Array<String>) {
     to[2371] = "Open the app or page you want a color from, then take the picture."
     to[2377] = "Open Quick Settings, tap the pencil and drag Pick color in. Then open what you want a color from and tap the tile."
     to[2378] = "Open what you want a color from, then tap Pick color in Quick Settings."
+    to[2390] = "A Procreate palette holds %1\$d colors, so only the first %1\$d go in the file."
 }
 
 /** Every string, at its number in R.string. */
@@ -3095,7 +3097,7 @@ internal fun americanText(): Array<String> = britishText().also {
 /** Every plural, at its number in R.plurals: its text for one, then for any other number. */
 internal fun britishPlurals(): Array<Pair<String, String>> = arrayOf(
     "%1\$d pixel across" to "%1\$d pixels across",
-    "The picture is taken in %1\$d second" to "The picture is taken in %1\$d seconds",
+    "The picture is taken in %1\$d second. Then open WM Chroma to pick from it" to "The picture is taken in %1\$d seconds. Then open WM Chroma to pick from it",
     "%1\$s gradient, %2\$d stop" to "%1\$s gradient, %2\$d stops",
     "Picture with %1\$d pin" to "Picture with %1\$d pins",
     "Pin added. %1\$d pin in all" to "Pin added. %1\$d pins in all",
@@ -3122,7 +3124,7 @@ internal fun britishPlurals(): Array<Pair<String, String>> = arrayOf(
 
 internal fun americanPlurals(): Array<Pair<String, String>> = arrayOf(
     "%1\$d pixel across" to "%1\$d pixels across",
-    "The picture is taken in %1\$d second" to "The picture is taken in %1\$d seconds",
+    "The picture is taken in %1\$d second. Then open WM Chroma to pick from it" to "The picture is taken in %1\$d seconds. Then open WM Chroma to pick from it",
     "%1\$s gradient, %2\$d stop" to "%1\$s gradient, %2\$d stops",
     "Picture with %1\$d pin" to "Picture with %1\$d pins",
     "Pin added. %1\$d pin in all" to "Pin added. %1\$d pins in all",

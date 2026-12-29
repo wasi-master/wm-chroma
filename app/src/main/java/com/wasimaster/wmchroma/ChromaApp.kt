@@ -33,6 +33,7 @@ open class ChromaApp : Application() {
         // Opens the database and reads the last colour while the activity is still being made, so
         // the first frame finds the session ready instead of reading the disk on the main thread.
         scope.launch(Dispatchers.IO) { Wiring.session(this@ChromaApp) }
+        scope.launch(Dispatchers.IO) { com.wasimaster.wmchroma.system.KeptPhotos.sweep(this@ChromaApp, Wiring.store(this@ChromaApp)) }
         // Widgets follow the library and the editor, at most once a second.
         scope.launch {
             kotlinx.coroutines.flow.merge(Wiring.store(this@ChromaApp).changes, Wiring.commits)

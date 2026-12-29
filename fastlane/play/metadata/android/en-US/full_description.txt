@@ -26,7 +26,7 @@ Colour vision: your colours as people with each common kind of colour blindness 
 Compare two colours, in plain words and in ΔE.
 Gradients as browsers draw them, mesh gradients you can bend, and a mixer that mixes like paint.
 A playground that puts your colours on a sample app screen.
-Nine small games that train your eye.
+Seventeen small games that train your eye.
 
 Every tool explains itself: a short tour the first time, and a ? for the whole guide.
 

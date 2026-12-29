@@ -36,7 +36,7 @@
     <string name="snap_secure">That screen is protected, so Android shows it as black</string>
     <string name="snap_failed">The screen picture did not come through</string>
 
-    <string name="camera_why">The camera reads colours from the world. Pictures stay on the phone and are never saved unless you freeze one.</string>
+    <string name="camera_why">The camera reads colours from the world. Pictures stay on the phone and are never saved.</string>
     <string name="camera_allow">Allow camera</string>
     <string name="camera_ask_again">Ask again</string>
     <string name="camera_frozen">Frozen frame</string>

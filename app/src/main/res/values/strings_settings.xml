@@ -119,7 +119,7 @@
     <string name="s_torch">Light on when the camera opens</string>
     <string name="s_photo_count">Colours from a photo</string>
     <string name="s_keep_photos">Keep photos with their palette</string>
-    <string name="s_keep_photos_sum">So the pins can be moved later. Photos stay in the app\'s own storage.</string>
+    <string name="s_keep_photos_sum">A small copy in the app\'s own storage, removed after its palette is deleted. Pictures of the screen are never kept.</string>
     <string name="s_history_capture">Add picks to history</string>
     <string name="s_sort">Order colours by</string>
     <string name="s_history_limit">History keeps</string>

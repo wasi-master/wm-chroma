@@ -28,7 +28,7 @@ object ThemeCode {
     private fun snake(s: String) = s.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
 
     fun write(f: ThemeFormat, light: Scheme, dark: Scheme, name: String = "App"): String {
-        val theme = CodeExport.pascal(name).ifEmpty { "App" }
+        val theme = CodeExport.typeName(name, "App")
         return when (f) {
             ThemeFormat.COMPOSE_COLORS -> buildString {
                 append("package com.example.ui.theme\n\nimport androidx.compose.ui.graphics.Color\n\n")

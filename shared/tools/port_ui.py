@@ -345,8 +345,7 @@ FILES = {
     APP + "ui/capture/ProbeScreen.kt": [
         # commonMain reads the pictures, and no copy is kept.
         drop("/** Reads a picture at no more than", "/** Places pins on the picture's main colours"),
-        swap('            if (host.prefs[S.keepPhotos]) keepPhoto(context, bitmap, id)?.let { path -> host.store.setExtra(id, "{\\"photo\\":\\"$path\\"}") }\n', ""),
-        end_at("/** Keeps a small copy of the picture"),
+        swap("            if (host.prefs[S.keepPhotos]) com.wasimaster.wmchroma.system.KeptPhotos.keep(context, host.store, bitmap, source, id)\n", ""),
     ],
     APP + "ui/capture/CaptureScreen.kt": [
         # Photos everywhere, and the screen where the platform can.

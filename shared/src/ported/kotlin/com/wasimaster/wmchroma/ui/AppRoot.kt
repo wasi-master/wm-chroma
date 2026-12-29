@@ -279,7 +279,9 @@ private fun Shell(onNav: suspend (NavHostController) -> Unit) {
                 // Applied here, not in the Pick screen: this collector clears the value, so a second
                 // one there would miss it whenever this ran first or Pick was not on screen yet.
                 is Pending.Edit -> {
-                    val c = com.wasimaster.wmchroma.engine.parse.Parse.colour(pending.text)
+                    // The app's own doors send the exact numbers: written as text, a colour is rounded,
+                    // and one at the edge of sRGB came back just outside it.
+                    val c = com.wasimaster.wmchroma.data.ColourText.decode(pending.text) ?: com.wasimaster.wmchroma.engine.parse.Parse.colour(pending.text)
                     // A colour picked from the screen for a Lab tool goes back to that tool.
                     if (c != null && host.deliver(c)) return@collect
                     if (c != null) host.session.commit(c)
