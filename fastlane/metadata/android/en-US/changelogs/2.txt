@@ -1,0 +1,9 @@
+Pictures of your screen are no longer kept, and those 0.1.0 kept are removed on the first start.
+
+Fixed:
+• Editing a colour picked from the screen or another app keeps its exact value.
+• A frozen camera picture keeps the white card's balance.
+• Picking from the screen announces its countdown when notifications are off.
+• Code exports compile whatever a colour is called.
+• Export says which colours a PNG or Procreate file leaves out.
+• An import stays open when the phone turns.
